@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-status",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "状态栏信息：显示当前文件的编码、换行符与大小。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

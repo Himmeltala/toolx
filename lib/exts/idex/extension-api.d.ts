@@ -1,0 +1,466 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-12-04 22:07:32
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-13 01:57:40
+ * @FilePath: \lib\exts\idex\extension-api.d.ts
+ * @Description: idex 扩展接口类型：贡献点、上下文与宿主契约。
+ */
+
+// idex 扩展接口（第 3 版）。扩展默认导出一个 Extension 对象。
+
+export interface ExtensionThemeState {
+  dark: boolean
+  name: string
+  colors: Record<string, string>
+}
+
+export interface ExtensionUi {
+  // 弹层层级：Dock 面板、右键菜单、浮层对话框。
+  zIndex: { dock: number; menu: number; dialog: number }
+  theme: {
+    // 当前主题快照：深浅色、主题名与调色板。
+    current: () => ExtensionThemeState
+    // 换主题或深浅色时回调；返回退订函数。
+    onChange: (callback: (state: ExtensionThemeState) => void) => () => void
+  }
+  // 往页面注入全局样式，供第三方组件库覆盖与主题桥接；返回清理函数。
+  injectStyle: (css: string) => () => void
+}
+
+export interface EditorPosition {
+  // 行号从 1 起。
+  line: number
+  // 列从 0 起。
+  character: number
+}
+
+export interface EditorRange {
+  from: EditorPosition
+  // 省略时是插入点。
+  to?: EditorPosition
+}
+
+export interface EditorSelection {
+  path: string
+  from: EditorPosition
+  to: EditorPosition
+  text: string
+}
+
+export interface WorkspaceInfo {
+  id: string
+  root: string
+  alias: string
+  vcs: string
+}
+
+export interface ExtensionCommandInfo {
+  id: string
+  label: string
+  description?: string
+}
+
+export interface ExtensionEventApi {
+  on(name: string, callback: (payload: unknown) => void): () => void
+  once(name: string, callback: (payload: unknown) => void): () => void
+  // 只给插件用：只能发 ext.<扩展 id>.* 命名空间的事件。
+  emit?(name: string, payload?: unknown): number
+}
+
+export interface ExtensionServices {
+  // 发一条全局提示。
+  notify?: (text: string, color?: string) => void
+  // 在资源管理器里按行打开文件。
+  openFile?: (path: string, line?: number) => void
+  // 工作区快照。
+  workspace?: {
+    current: () => WorkspaceInfo | null
+    list: () => WorkspaceInfo[]
+  }
+  // 编辑器入口：当前活动文件、打开文件、选区与文本替换。
+  editor?: {
+    active: () => string
+    open: (path: string, line?: number) => void
+    // 当前编辑器选区；没开编辑器或当前视图不支持时为 null。
+    selection: () => EditorSelection | null
+    // 替换区间文本；返回是否应用。行号 1 起、列 0 起。
+    applyEdit: (range: EditorRange, text: string) => boolean
+  }
+  // 命令互调：id 与命令面板里看到的一致。
+  commands?: {
+    list: () => ExtensionCommandInfo[]
+    execute: (id: string, args?: Record<string, unknown>) => unknown
+  }
+  // 终端入口：按工作区与目录新开一个终端并展开 Dock。
+  terminal?: { open: (options: { wsId?: string; dir?: string }) => void }
+  // 宿主设置只读入口；扩展自己的设置在 context.settings。
+  settings?: { host: { get: (key: string) => unknown } }
+  // 事件总线：宿主事件与 ext.<id>.* 自定义事件。
+  events?: ExtensionEventApi
+  // 后端插件主动推来的事件，键是「<扩展 id>:<事件名>」。
+  backend?: { on: (key: string, callback: (payload: unknown) => void) => () => void }
+  // 插件界面桥接；组件里用 settings、services 两个 prop 拿同一份。
+  ui?: ExtensionUi
+  [key: string]: unknown
+}
+
+export interface ExtensionContext {
+  wsId?: string
+  path?: string
+  text?: string
+  // 行号从 1 起；装饰提供者拿到的是光标所在行。
+  line?: number
+  character?: number
+  trigger?: string
+  // 工作区符号查询词。
+  query?: string
+  // 磁盘上的换行风格（`LF` / `CRLF`）；只有状态栏条目拿得到。
+  newline?: string
+  settings: { get(key: string): unknown }
+  services: ExtensionServices
+}
+
+/**
+ * 资源管理器右键菜单拿到的上下文。
+ */
+export interface ExplorerContext extends ExtensionContext {
+  // 右键节点的文件名。
+  name: string
+  isDir: boolean
+  // 当前多选的相对路径。
+  selected: string[]
+}
+
+export interface SettingRow {
+  key: string
+  label?: string
+  description?: string
+  type: 'bool' | 'int' | 'float' | 'string' | 'enum' | 'dir_list'
+  default: unknown
+  choices?: { title: string; value: string }[]
+  minimum?: number
+  maximum?: number
+  // 'workspace' 时每个工作区各存一份。
+  scope?: 'workspace'
+  // 'textarea' 时用多行输入。
+  renderer?: 'textarea'
+}
+
+export interface MenuItem {
+  id: string
+  label: string
+  icon?: string
+  // 右侧提示文字，例如快捷键。
+  hint?: string
+  // 同一扩展内的排序，小的在前。
+  order?: number
+  when?: (ctx: ExtensionContext) => boolean
+  disabled?: boolean | ((ctx: ExtensionContext) => boolean)
+  run: (ctx: ExtensionContext) => void
+  // 子菜单。
+  children?: MenuItem[]
+}
+
+export interface Formatter {
+  id: string
+  extensions?: string[]
+  test?: (path: string) => boolean
+  format: (ctx: ExtensionContext) => string | null | Promise<string | null>
+}
+
+export interface DockView {
+  id: string
+  title: string
+  icon?: string
+  placement?: 'bottom' | 'top' | 'left' | 'right'
+  available?: (ws: unknown) => boolean
+  // 组件拿 wsId、services（notify、openFile 等）与 settings（本扩展的设置入口）。
+  load: () => Promise<unknown>
+}
+
+export interface LanguageHandler {
+  id: string
+  title?: string
+  extensions: string[]
+  server?: string | null
+  label?: (path: string) => string
+  cmLanguage?: (path: string) => string
+  // 返回 CodeMirror 语言扩展；给了就不再走 cmLanguage 的内置映射。
+  grammar?: (path: string) => unknown
+  formatOptions?: (path: string) => { tabSize?: number; insertSpaces?: boolean }
+}
+
+export interface EditorTheme {
+  id: string
+  title: string
+  // 调色板字段见 lib/exts/idex/themes-ext/README.md
+  palette: Record<string, unknown>
+}
+
+export interface ViewerView {
+  id: string
+  // 预览时切回源码的按钮文字。
+  label?: string
+  // raw 取原文件地址，preview 取后端转换后的预览地址。
+  source?: 'raw' | 'preview'
+  extensions?: string[]
+  test?: (path: string) => boolean
+  // 组件拿 url、name、path、size、settings（本扩展的设置入口）与 services 几个 prop。
+  load: () => Promise<unknown>
+}
+
+export interface FilePosition {
+  line: number
+  character: number
+}
+
+export interface FileHandlerViewApi {
+  locate?: (line: number, column?: number) => void
+  resetScroll?: () => void
+  selection?: () => {
+    path: string
+    from: FilePosition
+    to: FilePosition
+    text: string
+  } | null
+  applyEdit?: (range: { from: FilePosition; to?: FilePosition }, text: string) => boolean
+}
+
+// 交给插件视图的只读上下文；要写回文本走 modelValue/update:modelValue。
+export interface FileHandlerEditorContext {
+  settings: Record<string, unknown>
+  viewProps: Record<string, unknown>
+  // 行号（从 1 起）-> error / warning / info，语言服务与扩展诊断的结果。
+  markers: Record<number, string>
+  canDefine: ((ctx: unknown) => unknown) | null
+}
+
+export interface FileHandlerActionContext {
+  // 当前草稿，包含未保存的修改。
+  text: string
+  path: string
+  editor: FileHandlerEditorContext
+}
+
+export interface FileHandlerAction {
+  id: string
+  title: string
+  icon?: string
+  // 文件页签右键菜单里的平铺动作；抛出的错误由宿主统一提示。
+  run: (ctx: FileHandlerActionContext) => void | Promise<void>
+}
+
+export interface FileHandlerMode {
+  id: string
+  title: string
+  icon?: string
+  // 组件 prop：modelValue、path、markers、editor（FileHandlerEditorContext）、
+  // register（收 locate/resetScroll/selection/applyEdit）。
+  // 事件：update:modelValue 回写；edit、caret、symbol、menu、rename、hover、
+  // hover-end、diffhunk 与代码编辑器同名同载荷，宿主统一补 path 后转给扩展与语言服务。
+  load: () => Promise<unknown>
+}
+
+// 可编辑文件类型：核心只负责文件头、草稿、保存与视图切换，怎么显示由这里给。
+export interface FileHandler {
+  id: string
+  title?: string
+  // extensions 与 test 至少写一个。
+  extensions?: string[]
+  test?: (path: string) => boolean
+  // 必须是 modes 里的 id；不写就用第一项。
+  defaultMode?: string
+  // 必须包含 source 模式；其它视图由插件自由增加。
+  modes: FileHandlerMode[]
+  // 文件页签右键菜单里的文档级动作，比如导出；按声明顺序排列。
+  actions?: FileHandlerAction[]
+}
+
+export interface IconRule {
+  icon: string
+  color?: string
+}
+
+export interface IconResolveState {
+  dir: boolean
+  open: boolean
+}
+
+export interface IconSet {
+  names?: Record<string, IconRule>
+  extensions?: Record<string, IconRule>
+  // 目录图标：open / closed 是通用样子；names 按目录名特判，命中优先，可以是固定图标，
+  // 也可以分 open / closed。都不写就回落内置文件夹图标。
+  folders?: {
+    open?: IconRule
+    closed?: IconRule
+    names?: Record<string, IconRule | { open?: IconRule; closed?: IconRule }>
+  }
+  default?: IconRule
+  // 自定义解析；目录与展开状态在 state 里。返空时回落上面几张表与共享库。
+  resolve?: (name: string, state: IconResolveState) => IconRule | null | undefined
+}
+
+export interface StatusbarItem {
+  id: string
+  // 文案；给函数时按当前文件上下文实时取值，返回空串就不显示。
+  text?: string | ((ctx: ExtensionContext) => string)
+  // 悬停提示；同样可以给函数。
+  title?: string | ((ctx: ExtensionContext) => string)
+  icon?: string
+  // 要自己画整块界面时给组件插槽；给了就不用 text / icon。
+  component?: ComponentSlot
+  run: (ctx: ExtensionContext) => void
+}
+
+export interface Command {
+  id: string
+  label: string
+  description?: string
+  run: (ctx: ExtensionContext) => void
+}
+
+export interface Keybinding {
+  // 扩展内部的命令 id。
+  command: string
+  // 形如 'Ctrl+Alt+K'。
+  key: string
+}
+
+/**
+ * 保存前改写文本；返回空表示这次不接。
+ */
+export interface SaveHook {
+  id: string
+  // 按文件后缀认领；不写就接所有文件。
+  extensions?: string[]
+  test?: (path: string) => boolean
+  // 返回新文本即改写，返回空表示不动。
+  beforeSave?: (ctx: ExtensionContext) => string | null | Promise<string | null>
+  afterSave?: (ctx: ExtensionContext) => void | Promise<void>
+}
+
+/**
+ * 资源管理器右键菜单项：跑的时候拿当前节点与多选。
+ */
+export interface ExplorerMenuItem {
+  id: string
+  label: string
+  icon?: string
+  hint?: string
+  extensions?: string[]
+  test?: (path: string) => boolean
+  when?: (ctx: ExplorerContext) => boolean
+  disabled?: boolean | ((ctx: ExtensionContext) => boolean)
+  run: (ctx: ExplorerContext) => void | Promise<void>
+}
+
+/**
+ * 插件 UI 插槽：宿主只给定位、层级、挂载点与主题变量，界面由插件组件自己画。
+ * 组件拿 `props`；加载器相同就复用同一个异步组件。
+ */
+export interface ComponentSlot {
+  load: () => Promise<{ default: unknown }>
+  props?: Record<string, unknown>
+}
+
+/**
+ * 悬停卡片就是组件插槽。
+ */
+export type DecorationHover = ComponentSlot
+
+export interface DecorationLine {
+  // 行号从 1 起。
+  line: number
+  class?: string
+  style?: string
+  title?: string
+  // 行尾追加的一段文字，像 blame 那样。
+  text?: string
+  // 结构化悬停卡片；给了就不再用 title。
+  hover?: DecorationHover
+}
+
+export interface DecorationMark {
+  // 行号从 1 起，列从 0 起；to 缺省到行尾。
+  line: number
+  from?: number
+  to?: number
+  class?: string
+  style?: string
+  title?: string
+}
+
+export interface DecorationGutter {
+  line: number
+  text?: string
+  class?: string
+  style?: string
+  title?: string
+  hover?: DecorationHover
+}
+
+export interface DecorationSet {
+  lines?: DecorationLine[]
+  marks?: DecorationMark[]
+  gutter?: DecorationGutter[]
+}
+
+export interface WorkspaceSymbol {
+  name: string
+  // 工作副本相对路径。
+  path: string
+  // 行从 0 起。
+  line?: number
+  character?: number
+  kind?: string
+  container?: string
+}
+
+export interface Extension {
+  id: string
+  // 必须等于当前宿主接口版本 3。
+  apiVersion: number
+  name?: string
+  defaultEnabled?: boolean
+  permissions?: ('files' | 'network' | 'clipboard' | 'shell' | string)[]
+  settings?: {
+    // 设置弹窗左侧「扩展」下的分类路径：字符串一层，数组可嵌套任意层；缺省用扩展名。
+    category?: string | string[]
+    icon?: string
+    // 绑定语言服务器 id；分类自动带启用、命令、参数、初始化选项与环境变量五项。
+    server?: string
+    schema: SettingRow[]
+  }
+  contributes?: {
+    'editor.menus'?: MenuItem[]
+    'editor.formatters'?: Formatter[]
+    'editor.completions'?: ((ctx: ExtensionContext) => unknown)[]
+    'editor.hovers'?: ((ctx: ExtensionContext) => string | null | Promise<string | null>)[]
+    'editor.diagnostics'?: ((ctx: ExtensionContext) => unknown[] | Promise<unknown[]>)[]
+    'editor.decorations'?: ((ctx: ExtensionContext) => DecorationSet | null | Promise<DecorationSet | null>)[]
+    'editor.saveHooks'?: SaveHook[]
+    'explorer.menus'?: ExplorerMenuItem[]
+    'workspace.symbols'?: ((ctx: ExtensionContext) => WorkspaceSymbol[] | Promise<WorkspaceSymbol[]>)[]
+    'editor.languages'?: LanguageHandler[]
+    'editor.themes'?: EditorTheme[]
+    'editor.viewers'?: ViewerView[]
+    'editor.fileHandlers'?: FileHandler[]
+    'ui.fileIcons'?: IconSet[]
+    'dock.views'?: DockView[]
+    'statusbar.items'?: StatusbarItem[]
+    commands?: Command[]
+    keybindings?: Keybinding[]
+  }
+  // 可选：返回的函数在卸载或重载前调用。
+  activate?: (context: {
+    extension: Extension
+    settings: ExtensionContext['settings']
+    // 与视图组件拿到的是同一份能力，事件按扩展 id 包了命名空间。
+    services: ExtensionServices
+    // 清理函数登记处；卸载或停用时统一执行。
+    subscriptions: { add: (fn: () => void) => void }
+    log: (...args: unknown[]) => void
+  }) => (() => void) | void
+}

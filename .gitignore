@@ -1,0 +1,65 @@
+# 编辑器与系统杂物
+.idea/
+.vscode/
+.history/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*~
+
+# 安装脚本跑到一半留下的东西
+*.bak
+*.bak.*
+*.orig
+*.rej
+*.tmp
+*.part
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# 前端构建产物：安装时由 install.sh 按当前源码重建，不入库
+lib/web-shared/dist/
+llmx/web/dist/
+idex/web/dist/
+
+# Node 依赖、日志与构建缓存
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+.vite/
+coverage/
+
+# Java / Gradle / Maven
+target/
+build/
+.gradle/
+
+# 运行产物与本地配置
+*.log
+logs/
+*.pid
+.env
+.env.*
+!.env.example
+
+# AI 工具本地状态
+.serena/
+.superpowers/

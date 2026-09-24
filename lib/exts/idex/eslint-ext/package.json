@@ -1,0 +1,20 @@
+{
+  "name": "@toolx/idex-ext-eslint",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ESLint 诊断：浏览器内按推荐规则检查 JS，结果并入编辑器问题列表。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\"",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint-linter-browserify": "^10.16.0",
+    "globals": "^17.15.0"
+  }
+}

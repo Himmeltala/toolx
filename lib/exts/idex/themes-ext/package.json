@@ -1,0 +1,20 @@
+{
+  "name": "@toolx/idex-ext-themes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "编辑器配色预设：GitHub Light、GitHub Dark、One Dark、Dracula。",
+  "main": "./src/index.js",
+  "files": [
+    "src",
+    "backend"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  },
+  "dependencies": {
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/view": "^6.43.15",
+    "@lezer/highlight": "^1.2.5"
+  }
+}

@@ -1,0 +1,122 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-12-12 00:00:00
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-12 00:00:00
+ * @FilePath: \idex\web\src\composables\useExtensionHost.js
+ * @Description: 扩展宿主接线：界面桥接、工作区与编辑器入口、内置命令与命令互调。
+ */
+
+import { useTheme } from 'vuetify'
+import { extensionCommands } from '../features/extensions/index.js'
+import { setExtensionServices } from '../features/extensions/lib/services.js'
+import { createUiBridge } from '../features/extensions/lib/ui.js'
+import { activeFile } from '../features/browse/lib/activeFile.js'
+import { activeEditorSelection, applyActiveEditorEdit } from '../features/editor/lib/activeEditor.js'
+import { useCommandsStore } from '../stores/commands'
+import { toast } from '../utils/notice'
+
+export function useExtensionHost({
+  preferences,
+  settings,
+  settingsOpen,
+  commandOpen,
+  currentId,
+  current,
+  state,
+  terminals,
+  dock,
+  extensions,
+  toggleTheme,
+}) {
+  // 插件界面桥接：主题快照、变更订阅、弹层层级与样式注入，随应用一起常驻。
+  const ui = createUiBridge(useTheme())
+
+  function openFile(path, line = 0) {
+    const target = String(path || '')
+    if (!target) return
+    preferences.activeTab = 'browse'
+    preferences.pendingOpen = { path: target, line: Number(line) || 0, seq: Date.now() }
+  }
+
+  const commands = useCommandsStore()
+
+  function commandList() {
+    return [...commands.items, ...extensionCommands.list(extensions.installed)]
+  }
+
+  setExtensionServices({
+    notify: (text, color = 'info') => toast(String(text ?? ''), color),
+    openFile,
+    // 工作区快照：插件不用自己拼路径，按 id 或当前项取。
+    workspace: {
+      current: () => current.value,
+      list: () =>
+        state.workspaces.map(({ id, root, alias, vcs }) => ({ id, root, alias: alias || '', vcs })),
+    },
+    editor: {
+      active: () => activeFile.value,
+      open: (path, line = 0) => openFile(path, line),
+      // 当前选区与替换：浏览页挂载时登记，没开编辑器时选择为空、改写抛错。
+      selection: () => activeEditorSelection(),
+      applyEdit: (range, text) => applyActiveEditorEdit(range, text),
+    },
+    // 按工作区与目录新开终端：目录是工作副本相对路径，空串就用根。
+    terminal: {
+      open: ({ wsId, dir = '' } = {}) => {
+        const target = wsId || currentId.value
+        if (!target) throw new Error('先选一个工作区')
+        terminals.openTerminal(target, dir)
+        dock.show('terminal')
+      },
+    },
+    // 命令互相调用走这一份；id 与命令面板里看到的一致。
+    commands: {
+      list: commandList,
+      execute: async (id, args = {}) => {
+        const hit = commandList().find((item) => item.id === id)
+        if (!hit) throw new Error(`没有这个命令：${id}`)
+        return hit.run(args)
+      },
+    },
+    // 宿主设置只读入口：扩展自己的设置在 ctx.settings 里。
+    settings: { host: { get: (key) => settings.get(key) } },
+    ui,
+  })
+
+  // 内置命令：快速打开的 > 模式先列这一批，再接扩展提供的命令。
+  commands.register([
+    {
+      id: 'idex.theme.toggle',
+      label: '切换深浅色',
+      description: '在浅色与深色之间切换',
+      run: () => toggleTheme(),
+    },
+    {
+      id: 'idex.settings.open',
+      label: '打开设置',
+      description: '编辑器、终端与快捷键设置',
+      run: () => {
+        settingsOpen.value = true
+      },
+    },
+    {
+      id: 'idex.palette.open',
+      label: '打开命令面板',
+      description: '列出扩展提供的命令',
+      run: () => {
+        commandOpen.value = true
+      },
+    },
+    {
+      id: 'idex.terminal.toggle',
+      label: '显示/收起终端',
+      description: 'Dock 里的终端面板',
+      run: () => {
+        if (currentId.value) dock.toggle('terminal')
+      },
+    },
+  ])
+
+  return { openFile }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-vscode-icons",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "vscode-icons 风格图标主题：茶色文件夹与 VS Code 常用配色。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

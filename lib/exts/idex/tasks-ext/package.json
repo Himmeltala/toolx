@@ -1,0 +1,15 @@
+{
+  "name": "@toolx/idex-ext-tasks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "任务面板：Dock 里列 npm scripts、Maven 与 Gradle 任务，后台起进程并显示输出。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\"",
+    "test": "node --test tests/*.test.js"
+  }
+}

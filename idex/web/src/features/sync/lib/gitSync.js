@@ -1,0 +1,32 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-12-12 00:00:00
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-12 00:00:00
+ * @FilePath: \idex\web\src\features\sync\lib\gitSync.js
+ * @Description: Git 专有的同步界面数据：拉取方式与分支下拉，SVN 没有这些。
+ */
+
+export const GIT_PULL_MODES = [
+  { title: '只快进（推荐）', value: 'ff' },
+  { title: '合并', value: 'merge' },
+  { title: '变基', value: 'rebase' },
+]
+
+// 分支下拉：本地分支直接切，远端分支选中的是从远端新建同名跟踪分支。
+export function gitBranchItemsOf(branches) {
+  return (branches || []).map((item) => ({
+    title: item.remote
+      ? `${item.start_point}（远端，新建跟踪分支）`
+      : item.current
+        ? `${item.name}（当前）`
+        : item.name,
+    value: item.remote ? `remote:${item.start_point}` : `local:${item.name}`,
+  }))
+}
+
+export function findGitBranchOf(branches, value) {
+  return (branches || []).find(
+    (item) => (item.remote ? `remote:${item.start_point}` : `local:${item.name}`) === value,
+  )
+}

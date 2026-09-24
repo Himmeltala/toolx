@@ -1,0 +1,31 @@
+{
+  "name": "llmx-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "llmx 的网页界面，由 vite 打包进 llmx/web/dist",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@toolx/web-shared": "file:../../lib/web-shared",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/roboto": "^5.3.0",
+    "@mdi/font": "^7.4.47",
+    "@vueuse/core": "^15.0.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "echarts": "^6.0.0",
+    "highlight.js": "^11.12.0",
+    "vue": "^3.5.44",
+    "vue-router": "^4.6.5",
+    "vuetify": "^3.13.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.10",
+    "vite": "^8.3.6"
+  }
+}

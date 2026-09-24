@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-symbols",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "跨文件符号：按常见语言的声明写法补工作区符号，快速打开里按 @ 查。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

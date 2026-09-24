@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "idex 扩展模板：复制成 lib/exts/idex/<名称>-ext 再改。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

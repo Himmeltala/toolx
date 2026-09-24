@@ -1,0 +1,49 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-11-17 00:15:49
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-11-17 23:14:15
+ * @FilePath: \lib\web-shared\src\components\commons\FileEditor\FileEditor.css
+ * @Description: 文件编辑器的布局与提示样式。
+ */
+
+.file-editor {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* 压回 24px。 */
+.views {
+  flex: 0 0 auto;
+  height: 24px !important;
+  min-height: 0;
+}
+.views :deep(.v-btn) {
+  height: 24px !important;
+  min-height: 24px;
+}
+.edit-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.edit-error {
+  margin: 8px 12px 0;
+}
+.hint {
+  margin: 16px;
+  font-size: 0.84rem;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+.hint.bad {
+  color: rgb(var(--v-theme-error));
+}

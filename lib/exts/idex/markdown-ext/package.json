@@ -1,0 +1,19 @@
+{
+  "name": "@toolx/idex-ext-markdown",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Markdown 编辑器：源码、视图、双栏与 Mermaid 预览。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@toolx/web-shared": "file:../../../web-shared",
+    "markdown-it": "^15.0.3",
+    "mermaid": "^12.4.1"
+  },
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

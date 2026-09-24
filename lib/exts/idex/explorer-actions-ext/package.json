@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-explorer-actions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "资源管理器动作：在此打开终端。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

@@ -1,0 +1,81 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-11-26 10:20:00
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-12 00:00:00
+ * @FilePath: \idex\web\src\features\terminal\lib\groups.js
+ * @Description: 终端分组：组名、组数量、查看组回落与持久化布局。
+ */
+
+// 工作区显示名：有别名用别名，否则用目录名。
+export function displayName(ws) {
+  if (!ws) return ''
+  if (ws.alias) return ws.alias
+  const parts = String(ws.root || '').split('/').filter(Boolean)
+  return parts[parts.length - 1] || String(ws.root || '')
+}
+
+// 只列有终端的组，工作区之间按列表顺序，同一工作区的组按创建顺序。
+// 组名优先用改过的名字，没改过就用工作区名，第二组起带序号。
+export function groupRows(groups, workspaces, names) {
+  const rows = []
+  for (const ws of workspaces || []) {
+    const own = Object.values(groups || {}).filter(
+      (found) => found.wsId === ws.id && (found.items?.length || 0) > 0,
+    )
+    own.forEach((found, index) => {
+      const base = displayName(ws)
+      const fallback = index === 0 ? base : `${base} ${index + 1}`
+      rows.push({
+        groupId: found.id,
+        wsId: ws.id,
+        name: names?.[found.id] || fallback,
+        count: found.items.length,
+      })
+    })
+  }
+  return rows
+}
+
+// 只有所有工作区都没终端时，打开面板才自动建一个；之后一律等用户点 +。
+export function hasAnyTerminal(groups) {
+  return Object.values(groups || {}).some((found) => (found?.items?.length || 0) > 0)
+}
+
+// Dock 当前该显示哪一组：查看组还有终端就用它，否则回到当前工作区的第一组。
+export function resolveView(viewGroupId, currentId, groups) {
+  const found = viewGroupId ? groups?.[viewGroupId] : null
+  if (found?.items?.length) return viewGroupId
+  const own = Object.values(groups || {}).find(
+    (item) => item.wsId === currentId && (item.items?.length || 0) > 0,
+  )
+  return own?.id || ''
+}
+
+// 组的持久化布局：组 id、所属工作区、会话 id 与当前标签的会话 id。
+// 刷新后服务端只按工作区给会话，靠这份布局把会话分回原来的组。
+export function layoutOf(groups) {
+  return Object.values(groups || {}).map((found) => {
+    const active = (found.items || []).find((item) => item.key === found.activeKey)
+    return {
+      id: found.id,
+      wsId: found.wsId,
+      ids: (found.items || []).map((item) => item.id).filter(Boolean),
+      active: (active && active.id) || '',
+    }
+  })
+}
+
+// 布局里的组属于哪个工作区；组可能还没接回本地，先查布局。
+export function layoutWsOf(layouts, groupId) {
+  const hit = (layouts || []).find((entry) => entry && entry.id === groupId)
+  return hit?.wsId || ''
+}
+
+// 只替换已经接回本窗口的工作区的布局，别的工作区原样保留。
+// 独立窗口只接了它那一组，不合并就会把主窗口别的分组从布局里抹掉。
+export function mergeLayouts(saved, snapshot, loadedWs) {
+  const loaded = new Set(loadedWs || [])
+  const kept = (saved || []).filter((entry) => entry && !loaded.has(entry.wsId))
+  return [...kept, ...(snapshot || [])]
+}

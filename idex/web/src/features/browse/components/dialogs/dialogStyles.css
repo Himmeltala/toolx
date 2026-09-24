@@ -1,0 +1,140 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-12-06 00:03:12
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-13 02:16:41
+ * @FilePath: \idex\web\src\features\browse\components\dialogs\dialogStyles.css
+ * @Description: 
+ */
+
+
+.ask-path {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  word-break: break-all;
+}
+
+.ask-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
+.ask-error {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: rgb(var(--v-theme-error));
+}
+
+.dialog-filter {
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+}
+
+.def-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.def-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.def-item:hover,
+.def-item.active {
+  background: rgba(var(--v-theme-primary), 0.12);
+}
+
+.def-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.def-line {
+  flex: 0 0 auto;
+  font-size: 0.74rem;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
+.problem-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 0.78rem;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
+.problem-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.problem-stat.error {
+  color: rgb(var(--v-theme-error));
+}
+
+.problem-stat.warning {
+  color: rgb(var(--v-theme-warning));
+}
+
+.problem-stat.info {
+  color: rgb(var(--v-theme-info));
+}
+
+.props-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.props-row {
+  display: flex;
+  gap: 12px;
+  font-size: 0.84rem;
+}
+
+.props-key {
+  flex: 0 0 72px;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
+.props-val {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.up-conflict {
+  margin: 0;
+  font-family: var(--bash-font-mono);
+  font-size: 0.84rem;
+  word-break: break-all;
+}
+
+.hover-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.8rem;
+  overflow: auto;
+  min-height: 0;
+}

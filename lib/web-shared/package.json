@@ -1,0 +1,78 @@
+{
+  "name": "@toolx/web-shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "idex、llmx 两个网页界面共用的组件、组合式函数与纯工具",
+  "files": [
+    "dist",
+    "vite-preset.js",
+    "src/styles/commons/tailwind.css"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./highlight": "./dist/highlight.js",
+    "./diff": "./dist/diff.js",
+    "./metrics": "./dist/metrics.js",
+    "./theme": "./dist/theme.js",
+    "./format": "./dist/format.js",
+    "./http": "./dist/http.js",
+    "./tool-api": "./dist/toolApi.js",
+    "./logs": "./dist/logs.js",
+    "./text": "./dist/text.js",
+    "./split": "./dist/split.js",
+    "./markdown": "./dist/markdown.js",
+    "./editor": "./dist/editor.js",
+    "./layouts": "./dist/layouts.js",
+    "./feedbacks": "./dist/feedbacks.js",
+    "./vite-preset": "./vite-preset.js",
+    "./style.css": "./dist/web-shared.css",
+    "./tailwind.css": "./src/styles/commons/tailwind.css"
+  },
+  "scripts": {
+    "build": "vite build",
+    "test": "node --test tests/*.test.js"
+  },
+  "peerDependencies": {
+    "@vueuse/core": "^15.0.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "echarts": "^6.0.0",
+    "highlight.js": "^11.12.0",
+    "vue": "^3.5.0",
+    "vuetify": "^3.13.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.10",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "echarts": "^6.1.0",
+    "highlight.js": "^11.12.0",
+    "vite": "^8.3.6",
+    "vue": "^3.5.44",
+    "vuetify": "^3.13.7"
+  },
+  "peerDependenciesMeta": {
+    "highlight.js": {
+      "optional": true
+    },
+    "echarts": {
+      "optional": true
+    },
+    "@xterm/xterm": {
+      "optional": true
+    },
+    "@xterm/addon-fit": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "markdown-it": "^15.0.3",
+    "mermaid": "^12.4.1",
+    "motion-v": "^2.13.0",
+    "tailwindcss": "^4.3.5"
+  }
+}

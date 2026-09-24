@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-blame",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Git blame：行尾作者与日期，左侧 gutter 放短哈希。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

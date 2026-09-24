@@ -1,0 +1,14 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-11-21 01:32:50
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-13 02:16:41
+ * @FilePath: \lib\web-shared\src\styles\commons\tailwind.css
+ * @Description: 
+ */
+
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css";
+
+@source "../..";

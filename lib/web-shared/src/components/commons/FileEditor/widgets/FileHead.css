@@ -1,0 +1,53 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-11-13 23:44:05
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-13 02:16:41
+ * @FilePath: \lib\web-shared\src\components\commons\FileEditor\widgets\FileHead.css
+ * @Description: 
+ */
+
+.file-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+.crumbs {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.seg {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.78rem;
+  color: rgb(var(--v-theme-primary));
+  cursor: default;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seg.last {
+  color: rgb(var(--v-theme-on-surface));
+  cursor: default;
+}
+.sep {
+  color: rgb(var(--v-theme-on-surface-variant));
+  font-size: 0.78rem;
+}
+.meta {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  color: rgb(var(--v-theme-on-surface-variant));
+}

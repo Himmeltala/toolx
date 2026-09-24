@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-todo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "待办视图：扫描工作区里的 TODO/FIXME 注释，点一条跳到文件。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

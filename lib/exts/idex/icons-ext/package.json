@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-icons",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "资源管理器文件图标：按文件名与扩展名映射 MDI 图标与语言配色。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

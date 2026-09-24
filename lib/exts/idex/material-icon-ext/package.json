@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-material-icons",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Material 图标主题：实心文件夹与 Material 配色。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

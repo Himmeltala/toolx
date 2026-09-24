@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-snippets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "代码片段补全：按语言给常用模板，走 editor.completions。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

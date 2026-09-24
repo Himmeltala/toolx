@@ -1,0 +1,113 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-11-12 12:37:40
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-13 02:16:41
+ * @FilePath: \lib\web-shared\src\styles\commons\base.css
+ * @Description: 
+ */
+
+
+html,
+body,
+.v-application,
+.v-application :where(input, textarea, select, option, button) {
+  font-family: Roboto, 'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+}
+
+:root {
+  --bash-font-mono: 'JetBrains Mono', Roboto, 'Noto Sans SC', 'Source Han Sans SC',
+    'PingFang SC', 'Microsoft YaHei', sans-serif;
+  
+  --bash-code-size: 0.86rem;
+  
+  --bash-anim-dur: 220ms;
+  --bash-anim-dur-fast: 132ms;
+  --bash-anim-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* 系统关掉动画时 Vuetify 把对话框的时长与起止状态都停掉，这里整套自己写，统一跟设置里的动画方案走。 */
+html .dialog-transition-enter-active,
+html .dialog-bottom-transition-enter-active,
+html .dialog-top-transition-enter-active,
+html .dialog-transition-leave-active,
+html .dialog-bottom-transition-leave-active,
+html .dialog-top-transition-leave-active {
+  transition-property: transform, opacity !important;
+  transition-duration: var(--bash-anim-dur-fast) !important;
+  transition-timing-function: var(--bash-anim-ease) !important;
+}
+html .dialog-transition-enter-active,
+html .dialog-bottom-transition-enter-active,
+html .dialog-top-transition-enter-active {
+  transition-duration: var(--bash-anim-dur) !important;
+}
+html .dialog-transition-enter-from,
+html .dialog-transition-leave-to {
+  opacity: 0;
+  transform: scale(0.9);
+}
+html .dialog-transition-enter-to,
+html .dialog-transition-leave-from {
+  opacity: 1;
+}
+html .dialog-bottom-transition-enter-from,
+html .dialog-bottom-transition-leave-to {
+  transform: translateY(calc(50vh + 50%));
+}
+html .dialog-top-transition-enter-from,
+html .dialog-top-transition-leave-to {
+  transform: translateY(calc(-50vh - 50%));
+}
+html .v-snackbar-transition-enter-active,
+html .v-snackbar-transition-leave-active {
+  transition-duration: var(--bash-anim-dur-fast) !important;
+  transition-timing-function: var(--bash-anim-ease) !important;
+}
+
+/* 按钮文字按中间线排：只有文字的和带前置图标的中文字形都不会偏低。 */
+.v-btn .v-btn__content {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+code,
+kbd,
+samp,
+pre,
+.hljs,
+.mono {
+  font-family: var(--bash-font-mono);
+}
+
+body.web-shared-resizing {
+  user-select: none;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(var(--v-theme-on-surface, 110, 110, 110), 0.26);
+  border-radius: 8px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(var(--v-theme-on-surface, 110, 110, 110), 0.42);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--v-theme-on-surface, 110, 110, 110), 0.26) transparent;
+  }
+}

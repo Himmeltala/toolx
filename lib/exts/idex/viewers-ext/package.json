@@ -1,0 +1,17 @@
+{
+  "name": "@toolx/idex-ext-viewers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "文件预览：图片按原文件显示，Office/PDF 用后端转好的页面渲染。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}

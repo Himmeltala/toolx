@@ -1,0 +1,16 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-11-13 23:44:05
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-13 02:16:41
+ * @FilePath: \lib\web-shared\src\components\commons\Metrics\Metrics.css
+ * @Description: 
+ */
+
+.metrics {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 16px;
+  flex: 0 0 auto;
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@toolx/idex-ext-java",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Java 语言支持：语法着色、语言服务器与格式化选项。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  },
+  "dependencies": {
+    "@codemirror/lang-java": "^6.0.0"
+  }
+}
