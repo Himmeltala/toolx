@@ -6,6 +6,7 @@
 
 - 图片：`png` `jpg` `jpeg` `gif` `webp` `bmp` `ico` `svg` `avif`。默认缩进窗口，点一下看原始大小；SVG 可切回源码。
 - 文档：`doc` `docx` `xls` `ppt` `pptx` `pdf`。Office 由后端转成 PDF 后按页渲染，支持缩放与下载。
+- Word：`docx`，预览同上；页签右键「导出为 Markdown」用 pandoc 转 GFM，图片以 data URI 内嵌。旧版 `doc` 只预览。
 - 表格：`xlsx` `xlsm`，预览同上；页签右键「导出为 CSV」只导第一张工作表，UTF-8 带 BOM。旧版 `xls` 只预览，不导出。
 
 ## 贡献点

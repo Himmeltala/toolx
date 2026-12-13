@@ -10,13 +10,19 @@ PDF 直接下发，不转换。
 
 ## 依赖
 
-本机装 LibreOffice（`soffice`）；可用环境变量 `IDEX_SOFFICE` 指定可执行文件。
+- 预览与 CSV 导出：本机装 LibreOffice（`soffice`），可用 `IDEX_SOFFICE` 指定。
+- docx 转 Markdown：本机装 pandoc 3.x，可用 `IDEX_PANDOC` 指定。
 
 ## 贡献点
 
 后端 `preview.converters`：后缀 → `preview_pdf(root, rel, cache_dir)`，返回转换后的 PDF 路径。
 
-后端 `routes.read`：`office/sheet-csv`，按查询参数 `ws` 与 `path` 把 `xlsx`/`xlsm` 的第一张工作表转成 CSV 并返回 base64；编码 UTF-8 带 BOM，路径限定在工作区内。
+后端 `routes.read`：
+
+- `office/sheet-csv`：按 `ws` 与 `path` 把 `xlsx`/`xlsm` 第一张工作表转 CSV，UTF-8 带 BOM。
+- `office/docx-markdown`：把 `docx` 用 pandoc 转 GFM，图片以 data URI 内嵌；不能内嵌的类型在文末注明。
+
+两个接口都返回 base64，路径限定在工作区内。
 
 缓存放在 idex 的 previews 目录，按文件指纹失效；并发转换最多两个。
 

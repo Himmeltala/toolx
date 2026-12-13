@@ -1,14 +1,16 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 20:10:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-13 20:08:00
+# @LastEditTime: 2026-12-13 20:14:00
 # @FilePath: \lib\exts\idex\office-ext\backend\office_converter.py
 # @Description: Office 三件套预览：用 LibreOffice 无头转 PDF，按文件指纹缓存。
 
 """只做只读转换，字体缺失会改变排版；缓存放 state 目录的 previews 下，源文件指纹变化自动重转。"""
 
+import base64
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -27,6 +29,20 @@ SHEET_EXTS = {"xlsx", "xlsm"}
 CSV_FILTER = "csv:Text - txt - csv (StarCalc):44,34,76,1"
 OFFICE_MAX = 50 * 1024 * 1024
 CONVERT_TIMEOUT = 120
+PANDOC_TIMEOUT = 60
+# 导出为单文件 Markdown 时，图片按 data URI 内嵌，避免同目录散落 media/。
+MEDIA_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+}
+MARKDOWN_MAX = 30 * 1024 * 1024
+# pandoc 的 GFM 图片可能写成 `](media/x.png)` 或 `<img src=".../x.png">`。
+MEDIA_LINK = re.compile(r"\]\(([^)\s]+)\)")
+MEDIA_SRC = re.compile(r'src="([^"]+)"')
 CACHE_TTL = 7 * 24 * 3600
 CACHE_MAX_BYTES = 1024 ** 3
 # 同时只让少量 LibreOffice 进程跑，避免一次预览把整机 CPU 吃满。
@@ -244,3 +260,108 @@ def sheet_csv(root, rel):
         data = data[3:]
     name = os.path.splitext(os.path.basename(target))[0] + ".csv"
     return name, b"\xef\xbb\xbf" + data
+
+
+def pandoc_path():
+    """先看环境变量，再按 PATH 与常用位置找 pandoc；没有就明确报错。"""
+    candidates = [
+        os.environ.get("IDEX_PANDOC", ""),
+        shutil.which("pandoc") or "",
+        os.path.expanduser("~/.local/bin/pandoc"),
+        os.path.expanduser("~/opts/pandoc/pandoc"),
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return ""
+
+
+def _embed_media(text, folder):
+    """把 pandoc 抽出的媒体换成 data URI；不能识别的类型保留引用并在文末注明。"""
+    media = Path(folder) / "media"
+    files = {path.name: path for path in media.rglob("*") if path.is_file()} if media.is_dir() else {}
+    missing = []
+
+    def embed(raw):
+        name = os.path.basename(raw.split("?", 1)[0])
+        path = files.get(name)
+        if path is None:
+            return None
+        mime = MEDIA_TYPES.get(path.suffix.lower())
+        if not mime:
+            missing.append(raw)
+            return None
+        data = base64.b64encode(path.read_bytes()).decode("ascii")
+        return "data:%s;base64,%s" % (mime, data)
+
+    def link(match):
+        data = embed(match.group(1))
+        return match.group(0) if data is None else "](%s)" % data
+
+    def src(match):
+        data = embed(match.group(1))
+        return match.group(0) if data is None else 'src="%s"' % data
+
+    output = MEDIA_LINK.sub(link, MEDIA_SRC.sub(src, text))
+    if missing:
+        output += "\n\n> 未能内嵌的图片：%s\n" % "、".join(sorted(set(missing)))
+    return output
+
+
+def docx_markdown(root, rel):
+    """把工作区里的 docx 用 pandoc 转成 GFM；图片内嵌为 data URI。"""
+    rel = str(rel or "").strip().lstrip("/")
+    if not rel:
+        raise ApiError(400, "要给一个文件")
+    target = os.path.join(root, rel)
+    if not within(target, root):
+        raise ApiError(400, "路径要在工作副本里：%s" % rel)
+    if not os.path.isfile(target):
+        raise ApiError(404, "没有这个文件：%s" % rel)
+    if os.path.splitext(target)[1].lower() != ".docx":
+        raise ApiError(400, "只支持 docx 导出 Markdown：%s" % rel)
+    if os.path.getsize(target) > OFFICE_MAX:
+        raise ApiError(413, "文件超过 %d MB，请下载后处理" % (OFFICE_MAX // (1024 * 1024)))
+    pandoc = pandoc_path()
+    if not pandoc:
+        raise ApiError(503, "找不到 pandoc，装好 pandoc 3.x 后再试")
+
+    with tempfile.TemporaryDirectory(prefix="idex-md-") as folder:
+        output = Path(folder) / "out.md"
+        command = [
+            pandoc,
+            "-f",
+            "docx",
+            "-t",
+            "gfm",
+            "--wrap=none",
+            "--extract-media",
+            str(Path(folder) / "media"),
+            str(target),
+            "-o",
+            str(output),
+        ]
+        with _CONVERT_SLOTS:
+            try:
+                result = subprocess.run(
+                    command,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    timeout=PANDOC_TIMEOUT,
+                )
+            except subprocess.TimeoutExpired:
+                raise ApiError(504, "pandoc 超过 %d 秒没转完" % PANDOC_TIMEOUT)
+            except OSError as exc:
+                raise ApiError(503, "起不了 pandoc：%s" % exc)
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "").strip()
+            raise ApiError(422, (detail or "pandoc 转换失败")[-500:])
+        if not output.is_file():
+            raise ApiError(422, "pandoc 没有生成 Markdown")
+        text = _embed_media(output.read_text(encoding="utf-8"), folder)
+    data = text.encode("utf-8")
+    if len(data) > MARKDOWN_MAX:
+        raise ApiError(413, "导出内容超过 %d MB" % (MARKDOWN_MAX // (1024 * 1024)))
+    name = os.path.splitext(os.path.basename(target))[0] + ".md"
+    return name, data
