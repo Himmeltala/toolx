@@ -40,6 +40,8 @@ cleanup_temp() {
   for dir in "${STAGE_DIR:-}" "${DOWNLOAD_TMP:-}" "${BASH_TUI_DOWNLOAD_TMP:-}"; do
     [[ -n "$dir" ]] && rm -rf "$dir"
   done
+  # 三个变量都为空时循环最后一次判断返回 1，EXIT trap 会把它变成脚本退出码。
+  return 0
 }
 
 usage() {
