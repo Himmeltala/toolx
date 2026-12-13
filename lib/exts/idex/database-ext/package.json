@@ -1,0 +1,19 @@
+{
+  "name": "@toolx/idex-ext-database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "数据库连接浏览：Dock 里查看库、表、列与分页数据，首版接 MySQL。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\"",
+    "test": "python3 tests/test_adapters.py"
+  },
+  "dependencies": {
+    "@toolx/web-shared": "file:../../../web-shared",
+    "vuetify": "^3.13.8"
+  }
+}
