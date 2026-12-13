@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-13 20:20:00
 # @FilePath: \idex\src\idex\web\lsp\servers.py
 # @Description: 语言服务器注册表：每种语言怎么拉起，本机装了没有。
 
@@ -78,7 +78,8 @@ def which_node():
 def server_key(path):
     """按后缀找语言，找不到返回空串。"""
     suffix = os.path.splitext(str(path or ""))[1].lower()
-    for key, entry in SERVERS.items():
+    # 插件启停会整体换掉 SERVERS，迭代用快照避免 dictionary changed size。
+    for key, entry in list(SERVERS.items()):
         if suffix in entry["suffixes"]:
             return key
     return ""

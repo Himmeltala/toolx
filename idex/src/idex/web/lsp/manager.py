@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-13 20:20:00
 # @FilePath: \idex\src\idex\web\lsp\manager.py
 # @Description: 按（工作区, 语言）管理语言服务器：懒启动、空闲回收、五种操作与重命名。
 
@@ -72,18 +72,21 @@ class LspManager:
         self.stopped = False
         threading.Thread(target=self._reap, daemon=True).start()
 
-    def _command(self, key):
+    def _command(self, key, entry=None):
         """当前命令：测试可以按服务器 id 覆盖，其余取插件登记的定义。"""
         override = self.commands.get(key)
-        return tuple(override or SERVERS[key]["command"])
+        base = entry if entry is not None else SERVERS[key]
+        return tuple(override or base["command"])
 
     def status(self):
         rows = []
-        for key, entry in SERVERS.items():
-            command = self._command(key)
+        # 插件启停会整体换掉 SERVERS，先取快照再逐项算。
+        for key, entry in list(SERVERS.items()):
+            command = self._command(key, entry)
             if entry.get("uses_bridge"):
                 # Vue 除了自己那个语言服务器，还要起带插件的那份 tsserver。
-                script = self._command("typescript") if "typescript" in SERVERS else ()
+                ts_entry = SERVERS.get("typescript")
+                script = self._command("typescript", ts_entry) if ts_entry else ()
                 available = (
                     bool(script)
                     and self._bridge_ready()

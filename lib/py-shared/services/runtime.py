@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-14 20:58:46
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-13 20:20:00
 # @FilePath: \lib\py-shared\services\runtime.py
 # @Description: 网页进程的启动骨架：检查打包目录、起监听、打印就绪行与信号处理。
 
@@ -64,7 +64,15 @@ def serve(
     if on_ready is not None:
         on_ready(url, port)
 
+    # 连按两次 Ctrl+C 时第二个信号会在第一个处理函数打印途中重入，
+    # 同一个 stderr 写两次会抛 reentrant call；第一次收到后直接忽略后续信号。
+    closing = False
+
     def shutdown(signum, frame):
+        nonlocal closing
+        if closing:
+            return
+        closing = True
         log("收到信号 %d，退出" % signum)
         threading.Thread(target=httpd.shutdown, daemon=True).start()
 
