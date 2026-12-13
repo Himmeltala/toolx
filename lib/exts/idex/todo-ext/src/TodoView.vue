@@ -44,7 +44,7 @@ const props = defineProps({
   wsId: { type: String, default: '' },
   // Dock 宿主传下来的 idex 能力：openFile 用来跳到对应文件。
   services: { type: Object, default: () => ({}) },
-  // 本扩展的设置入口，值来自设置弹窗的「待办」分类。
+  // 本插件的设置入口，值来自设置弹窗的「待办」分类。
   settings: { type: Object, default: () => ({}) },
 })
 

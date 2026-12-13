@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-04 18:00:00
  * @FilePath: \idex\web\src\features\extensions\lib\extensionSettings.js
- * @Description: 扩展设置的校验、展平与取值。
+ * @Description: 插件设置的校验、展平与取值。
  */
 
 export const SETTING_TYPES = ['bool', 'int', 'float', 'string', 'enum', 'dir_list']
@@ -54,7 +54,7 @@ const SERVER_SETTING_TYPES = Object.fromEntries(
   SERVER_SETTING_ROWS.map((row) => [row.key, row.type]),
 )
 
-// 设置键：extension.<扩展 id>.<扩展自己的键>。
+// 设置键：extension.<插件 id>.<插件自己的键>。
 export function extensionSettingKey(pluginId, key) {
   return `extension.${pluginId}.${key}`
 }
@@ -105,7 +105,7 @@ export function normalizeSettingValue(row, value) {
   return typeof value === 'string' ? value : row.default
 }
 
-// 设置行摊平成按扩展 id 收拢的值表，供后端同步。
+// 设置行摊平成按插件 id 收拢的值表，供后端同步。
 export function extensionSettingValues(rows, read) {
   const out = {}
   for (const row of rows || []) {
@@ -131,7 +131,7 @@ function serverSettingRows(schema) {
   return rows.concat([...declared.values()])
 }
 
-// 分类路径：去空白、丢掉非字符串与空段；一层都没有就用扩展名。
+// 分类路径：去空白、丢掉非字符串与空段；一层都没有就用插件名。
 function settingCategory(value, fallback) {
   const parts = Array.isArray(value) ? value : [value]
   const path = []
@@ -143,7 +143,7 @@ function settingCategory(value, fallback) {
   return path.length ? path : [fallback]
 }
 
-// 已安装扩展的设置项摊平成登记表。
+// 已安装插件的设置项摊平成登记表。
 export function extensionSettingRows(catalog, installed, warn = null) {
   const set = new Set(installed || [])
   const rows = []
@@ -152,17 +152,17 @@ export function extensionSettingRows(catalog, installed, warn = null) {
     const settings = item.extension && item.extension.settings
     if (!settings || !Array.isArray(settings.schema)) continue
     const server = typeof settings.server === 'string' ? settings.server.trim() : ''
-    // 分类路径由插件声明：字符串一层，数组可嵌套任意层；缺省或写坏就用扩展名。
+    // 分类路径由插件声明：字符串一层，数组可嵌套任意层；缺省或写坏就用插件名。
     const category = settingCategory(settings.category, item.name)
     const declared = []
     for (const row of settings.schema) {
       if (!validSettingRow(row)) {
-        if (warn) warn(`[idex] 扩展 ${item.id} 的设置项 ${row && row.key} 不合法，已忽略`)
+        if (warn) warn(`[idex] 插件 ${item.id} 的设置项 ${row && row.key} 不合法，已忽略`)
         continue
       }
       const agreed = server && SERVER_SETTING_TYPES[row.key]
       if (agreed && row.type !== agreed) {
-        if (warn) warn(`[idex] 扩展 ${item.id} 的设置项 ${row.key} 必须是 ${agreed}，已忽略`)
+        if (warn) warn(`[idex] 插件 ${item.id} 的设置项 ${row.key} 必须是 ${agreed}，已忽略`)
         continue
       }
       declared.push(row)
@@ -174,7 +174,7 @@ export function extensionSettingRows(catalog, installed, warn = null) {
         extensionKey: row.key,
         label: row.label || row.key,
         group: category[category.length - 1],
-        groupPath: ['扩展', ...category],
+        groupPath: ['插件', ...category],
         icon: settings.icon || 'mdi-puzzle-outline',
         extensionId: item.id,
         server,

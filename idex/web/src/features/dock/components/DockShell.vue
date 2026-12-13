@@ -114,7 +114,7 @@ const props = defineProps({
 const dock = useDockStore()
 const extensions = useExtensionsStore()
 const settings = useSettingsStore()
-// 扩展也能往 Dock 放视图，形状同 DOCK_VIEWS；条目上带着所属扩展，视图要用它读设置。
+// 插件也能往 Dock 放视图，形状同 DOCK_VIEWS；条目上带着所属插件，视图要用它读设置。
 const contributedEntries = computed(() =>
   extensionHost
     .contributions('dock.views', extensions.installed)
@@ -127,12 +127,12 @@ const contributed = computed(() => contributedEntries.value.map(({ value }) => v
 const activeEntry = computed(() =>
   contributedEntries.value.find(({ value }) => value.id === dock.view),
 )
-// 扩展视图用 inject(EXTENSION_SERVICES_KEY) 拿 idex 能力；新写的视图也可以直接用 services prop。
-// 每个扩展拿自己那份：事件有命名空间，宿主能力是同一组。
+// 插件视图用 inject(EXTENSION_SERVICES_KEY) 拿 idex 能力；新写的视图也可以直接用 services prop。
+// 每个插件拿自己那份：事件有命名空间，宿主能力是同一组。
 const services = computed(() =>
   activeEntry.value ? extensionServicesFor(activeEntry.value.extension.id) : extensionServices(),
 )
-// services 只给扩展视图；内置视图没有这个 prop，别落成多余的 DOM 属性。
+// services 只给插件视图；内置视图没有这个 prop，别落成多余的 DOM 属性。
 const activeContributed = computed(() =>
   contributed.value.some((item) => item.id === dock.view),
 )

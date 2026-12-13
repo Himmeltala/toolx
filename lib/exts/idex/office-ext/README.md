@@ -14,11 +14,13 @@ PDF 直接下发，不转换。
 
 ## 贡献点
 
-后端 `preview.converters`：扩展名 → `preview_pdf(root, rel, cache_dir)`，返回转换后的 PDF 路径。
+后端 `preview.converters`：后缀 → `preview_pdf(root, rel, cache_dir)`，返回转换后的 PDF 路径。
+
+后端 `routes.read`：`office/sheet-csv`，按查询参数 `ws` 与 `path` 把 `xlsx`/`xlsm` 的第一张工作表转成 CSV 并返回 base64；编码 UTF-8 带 BOM，路径限定在工作区内。
 
 缓存放在 idex 的 previews 目录，按文件指纹失效；并发转换最多两个。
 
-停用本扩展后，`viewers-ext` 仍能看图片，但 Office/PDF 预览会提示没有扩展能转换这个文件。
+停用本插件后，`viewers-ext` 仍能看图片，但 Office/PDF 预览会提示没有插件能转换这个文件。
 
 ## 权限
 

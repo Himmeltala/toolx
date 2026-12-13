@@ -203,7 +203,7 @@ const props = defineProps({
   dropDir: { type: String, default: '' },
   // 图标解析：文件名 → { icon, color }。
   iconOf: { type: Function, required: true },
-  // 扩展追加到右键菜单的条目。
+  // 插件追加到右键菜单的条目。
   extraMenu: { type: Function, default: null },
 })
 const emit = defineEmits(['pick', 'action', 'select', 'clear-selection', 'open', 'update:searching'])
@@ -285,7 +285,7 @@ function clearScope() {
   })
 }
 
-// 扩展的右键条目后面补上「在目录中搜索」；扩展报错不影响这一项。
+// 插件的右键条目后面补上「在目录中搜索」；插件报错不影响这一项。
 function treeExtraMenu(node, info) {
   let items = []
   if (typeof props.extraMenu === 'function') {

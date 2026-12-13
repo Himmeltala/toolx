@@ -2,13 +2,13 @@
  * @Author: Himmeltala
  * @Date: 2026-12-12 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-13 19:50:00
  * @FilePath: \idex\web\src\composables\useExtensionHost.js
- * @Description: 扩展宿主接线：界面桥接、工作区与编辑器入口、内置命令与命令互调。
+ * @Description: 插件宿主接线：界面桥接、工作区与编辑器入口、内置命令与命令互调。
  */
 
 import { useTheme } from 'vuetify'
-import { extensionCommands } from '../features/extensions/index.js'
+import { extensionCommands, extensionHost } from '../features/extensions/index.js'
 import { setExtensionServices } from '../features/extensions/lib/services.js'
 import { createUiBridge } from '../features/extensions/lib/ui.js'
 import { activeFile } from '../features/browse/lib/activeFile.js'
@@ -79,12 +79,14 @@ export function useExtensionHost({
         return hit.run(args)
       },
     },
-    // 宿主设置只读入口：扩展自己的设置在 ctx.settings 里。
+    // 宿主设置只读入口：插件自己的设置在 ctx.settings 里。
     settings: { host: { get: (key) => settings.get(key) } },
     ui,
   })
+  // 插件加载得比界面早，这里补一次完整上下文。
+  extensionHost.reactivate()
 
-  // 内置命令：快速打开的 > 模式先列这一批，再接扩展提供的命令。
+  // 内置命令：快速打开的 > 模式先列这一批，再接插件提供的命令。
   commands.register([
     {
       id: 'idex.theme.toggle',
@@ -103,7 +105,7 @@ export function useExtensionHost({
     {
       id: 'idex.palette.open',
       label: '打开命令面板',
-      description: '列出扩展提供的命令',
+      description: '列出插件提供的命令',
       run: () => {
         commandOpen.value = true
       },

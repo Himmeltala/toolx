@@ -46,7 +46,7 @@ const props = defineProps({
   name: { type: String, default: '' },
   path: { type: String, default: '' },
   size: { type: Number, default: 0 },
-  // 本扩展的设置入口，值来自设置弹窗的「CSV 表格」分类。
+  // 本插件的设置入口，值来自设置弹窗的「CSV 表格」分类。
   settings: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['source'])

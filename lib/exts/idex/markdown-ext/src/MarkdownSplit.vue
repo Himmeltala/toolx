@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-13 01:10:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:42:44
+ * @LastEditTime: 2026-12-13 20:04:00
  * @FilePath: \lib\exts\idex\markdown-ext\src\MarkdownSplit.vue
  * @Description: Markdown 双栏：左边源码、右边渲染，中间用共享分隔条调宽度。
 -->

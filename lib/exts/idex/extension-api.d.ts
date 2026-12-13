@@ -2,12 +2,12 @@
  * @Author: Himmeltala
  * @Date: 2026-12-04 22:07:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:57:40
+ * @LastEditTime: 2026-12-13 19:50:00
  * @FilePath: \lib\exts\idex\extension-api.d.ts
- * @Description: idex 扩展接口类型：贡献点、上下文与宿主契约。
+ * @Description: idex 插件接口类型：贡献点、上下文与宿主契约。
  */
 
-// idex 扩展接口（第 3 版）。扩展默认导出一个 Extension 对象。
+// idex 插件接口（第 3 版）。插件默认导出一个 Extension 对象。
 
 export interface ExtensionThemeState {
   dark: boolean
@@ -64,7 +64,7 @@ export interface ExtensionCommandInfo {
 export interface ExtensionEventApi {
   on(name: string, callback: (payload: unknown) => void): () => void
   once(name: string, callback: (payload: unknown) => void): () => void
-  // 只给插件用：只能发 ext.<扩展 id>.* 命名空间的事件。
+  // 只给插件用：只能发 ext.<插件 id>.* 命名空间的事件。
   emit?(name: string, payload?: unknown): number
 }
 
@@ -94,11 +94,11 @@ export interface ExtensionServices {
   }
   // 终端入口：按工作区与目录新开一个终端并展开 Dock。
   terminal?: { open: (options: { wsId?: string; dir?: string }) => void }
-  // 宿主设置只读入口；扩展自己的设置在 context.settings。
+  // 宿主设置只读入口；插件自己的设置在 context.settings。
   settings?: { host: { get: (key: string) => unknown } }
   // 事件总线：宿主事件与 ext.<id>.* 自定义事件。
   events?: ExtensionEventApi
-  // 后端插件主动推来的事件，键是「<扩展 id>:<事件名>」。
+  // 后端插件主动推来的事件，键是「<插件 id>:<事件名>」。
   backend?: { on: (key: string, callback: (payload: unknown) => void) => () => void }
   // 插件界面桥接；组件里用 settings、services 两个 prop 拿同一份。
   ui?: ExtensionUi
@@ -153,7 +153,7 @@ export interface MenuItem {
   icon?: string
   // 右侧提示文字，例如快捷键。
   hint?: string
-  // 同一扩展内的排序，小的在前。
+  // 同一插件内的排序，小的在前。
   order?: number
   when?: (ctx: ExtensionContext) => boolean
   disabled?: boolean | ((ctx: ExtensionContext) => boolean)
@@ -175,7 +175,7 @@ export interface DockView {
   icon?: string
   placement?: 'bottom' | 'top' | 'left' | 'right'
   available?: (ws: unknown) => boolean
-  // 组件拿 wsId、services（notify、openFile 等）与 settings（本扩展的设置入口）。
+  // 组件拿 wsId、services（notify、openFile 等）与 settings（本插件的设置入口）。
   load: () => Promise<unknown>
 }
 
@@ -186,7 +186,7 @@ export interface LanguageHandler {
   server?: string | null
   label?: (path: string) => string
   cmLanguage?: (path: string) => string
-  // 返回 CodeMirror 语言扩展；给了就不再走 cmLanguage 的内置映射。
+  // 返回 CodeMirror 语言插件；给了就不再走 cmLanguage 的内置映射。
   grammar?: (path: string) => unknown
   formatOptions?: (path: string) => { tabSize?: number; insertSpaces?: boolean }
 }
@@ -206,7 +206,7 @@ export interface ViewerView {
   source?: 'raw' | 'preview'
   extensions?: string[]
   test?: (path: string) => boolean
-  // 组件拿 url、name、path、size、settings（本扩展的设置入口）与 services 几个 prop。
+  // 组件拿 url、name、path、size、settings（本插件的设置入口）与 services 几个 prop。
   load: () => Promise<unknown>
   // 文件页签右键菜单里的文档级动作，比如导出；和 FileHandler.actions 同一份形状。
   actions?: FileHandlerAction[]
@@ -233,15 +233,17 @@ export interface FileHandlerViewApi {
 export interface FileHandlerEditorContext {
   settings: Record<string, unknown>
   viewProps: Record<string, unknown>
-  // 行号（从 1 起）-> error / warning / info，语言服务与扩展诊断的结果。
+  // 行号（从 1 起）-> error / warning / info，语言服务与插件诊断的结果。
   markers: Record<number, string>
   canDefine: ((ctx: unknown) => unknown) | null
 }
 
 export interface FileHandlerActionContext {
-  // 当前草稿，包含未保存的修改。
-  text: string
+  // 当前草稿，包含未保存的修改；动作声明 needsText: false 时不读，这里是 undefined。
+  text: string | undefined
   path: string
+  // 文件所在工作区；要后端按路径读文件的动作靠它定位。
+  wsId: string
   editor: FileHandlerEditorContext
 }
 
@@ -249,6 +251,8 @@ export interface FileHandlerAction {
   id: string
   title: string
   icon?: string
+  // 默认 true；处理二进制文件时关掉，免得宿主先把整份文件当文本读一遍。
+  needsText?: boolean
   // 文件页签右键菜单里的平铺动作；抛出的错误由宿主统一提示。
   run: (ctx: FileHandlerActionContext) => void | Promise<void>
 }
@@ -260,7 +264,7 @@ export interface FileHandlerMode {
   // 组件 prop：modelValue、path、markers、editor（FileHandlerEditorContext）、
   // register（收 locate/resetScroll/selection/applyEdit）。
   // 事件：update:modelValue 回写；edit、caret、symbol、menu、rename、hover、
-  // hover-end、diffhunk 与代码编辑器同名同载荷，宿主统一补 path 后转给扩展与语言服务。
+  // hover-end、diffhunk 与代码编辑器同名同载荷，宿主统一补 path 后转给插件与语言服务。
   load: () => Promise<unknown>
 }
 
@@ -324,7 +328,7 @@ export interface Command {
 }
 
 export interface Keybinding {
-  // 扩展内部的命令 id。
+  // 插件内部的命令 id。
   command: string
   // 形如 'Ctrl+Alt+K'。
   key: string
@@ -428,7 +432,7 @@ export interface Extension {
   defaultEnabled?: boolean
   permissions?: ('files' | 'network' | 'clipboard' | 'shell' | string)[]
   settings?: {
-    // 设置弹窗左侧「扩展」下的分类路径：字符串一层，数组可嵌套任意层；缺省用扩展名。
+    // 设置弹窗左侧「插件」下的分类路径：字符串一层，数组可嵌套任意层；缺省用插件名。
     category?: string | string[]
     icon?: string
     // 绑定语言服务器 id；分类自动带启用、命令、参数、初始化选项与环境变量五项。
@@ -459,7 +463,7 @@ export interface Extension {
   activate?: (context: {
     extension: Extension
     settings: ExtensionContext['settings']
-    // 与视图组件拿到的是同一份能力，事件按扩展 id 包了命名空间。
+    // 与视图组件拿到的是同一份能力，事件按插件 id 包了命名空间。
     services: ExtensionServices
     // 清理函数登记处；卸载或停用时统一执行。
     subscriptions: { add: (fn: () => void) => void }

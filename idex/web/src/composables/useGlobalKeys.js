@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-12 00:00:00
  * @FilePath: \idex\web\src\composables\useGlobalKeys.js
- * @Description: 应用级快捷键：扩展命令、命令面板、快速打开与终端里的新建、关闭当前。
+ * @Description: 应用级快捷键：插件命令、命令面板、快速打开与终端里的新建、关闭当前。
  */
 
 import { onBeforeUnmount, onMounted } from 'vue'
@@ -14,7 +14,7 @@ import { toast } from '../utils/notice'
 
 export function useGlobalKeys({ shortcuts, extensions, commandOpen, quickOpen, currentId, dock, terminals }) {
   function onGlobalKey(event) {
-    // 命令面板与扩展快捷键优先于内置快捷键。
+    // 命令面板与插件快捷键优先于内置快捷键。
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key).toLowerCase() === 'p') {
       event.preventDefault()
       commandOpen.value = !commandOpen.value
@@ -26,7 +26,7 @@ export function useGlobalKeys({ shortcuts, extensions, commandOpen, quickOpen, c
       try {
         binding.run({ wsId: currentId.value || '' })
       } catch (err) {
-        toast(err && err.message ? err.message : '扩展命令出错', 'error')
+        toast(err && err.message ? err.message : '插件命令出错', 'error')
       }
       return
     }

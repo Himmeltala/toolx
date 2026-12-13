@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-13 01:52:33
  * @FilePath: \idex\web\src\features\extensions\lib\validate.js
- * @Description: 扩展声明的校验：贡献点内容与设置项的坏条目在登记前就剔掉。
+ * @Description: 插件声明的校验：贡献点内容与设置项的坏条目在登记前就剔掉。
  */
 import { validSettingRow } from './extensionSettings.js'
 
@@ -142,7 +142,7 @@ function filterPoint(point, value, warnings) {
   })
 }
 
-// 返回清理过的扩展与告警，不改原对象。
+// 返回清理过的插件与告警，不改原对象。
 export function sanitizeExtension(extension) {
   const warnings = []
   const clean = { ...extension }

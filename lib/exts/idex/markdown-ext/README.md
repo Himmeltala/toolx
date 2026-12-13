@@ -3,7 +3,7 @@
 给 idex 的文件编辑器提供 Markdown 能力：源码、视图、双栏三种模式，以及 Mermaid 图预览。
 
 - 贡献点：`editor.fileHandlers`
-- 支持扩展名：`md`、`markdown`、`mdown`、`mkd`
+- 支持后缀：`md`、`markdown`、`mdown`、`mkd`
 - 默认模式：双栏
 
 停用后 Markdown 文件只按源码打开，不再渲染视图，也不会回落到共享库的 Markdown 实现。
@@ -31,7 +31,11 @@ HTTP 页面拿不到图片剪贴板 API，浏览器只允许在 HTTPS 或 localh
 
 - `markdown-it`：解析 Markdown
 - `mermaid`：渲染图表
+- `highlight.js`：着色运行时；`@toolx/web-shared/highlight` 把它作为外部依赖
+- `@toolx/web-shared`：提示、右键菜单、分隔条、高亮与时间格式化，宿主公共库
 - 后端：`pandoc`、LibreOffice（PDF）
+
+权限：`clipboard`（复制 Mermaid 图片）、`shell`（导出时调用 pandoc / soffice）。
 
 安装依赖：
 

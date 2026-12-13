@@ -71,17 +71,17 @@ test('分组按首次出现排序，组内保持登记顺序', () => {
   assert.deepEqual(groups[0].items.map((item) => item.key), ['terminal.font_size', 'terminal.line_height'])
 })
 
-test('导航顶层只有系统与扩展，扩展分类可嵌套任意层，同层无子分类的排前面', () => {
+test('导航顶层只有系统与插件，插件分类可嵌套任意层，同层无子分类的排前面', () => {
   const schema = [
     { key: 'editor.theme', group: '编辑器' },
-    { key: 'ext.csv.header', group: 'CSV 表格', groupPath: ['扩展', 'CSV 表格'] },
-    { key: 'ext.java.enabled', group: 'Java', groupPath: ['扩展', '语言', 'Java'] },
-    { key: 'ext.prettier.semi', group: 'Prettier', groupPath: ['扩展', 'Prettier'] },
-    { key: 'ext.python.enabled', group: 'Python', groupPath: ['扩展', '语言', 'Python'] },
-    { key: 'ext.todo.limit', group: '待办', groupPath: ['扩展', '待办'] },
+    { key: 'ext.csv.header', group: 'CSV 表格', groupPath: ['插件', 'CSV 表格'] },
+    { key: 'ext.java.enabled', group: 'Java', groupPath: ['插件', '语言', 'Java'] },
+    { key: 'ext.prettier.semi', group: 'Prettier', groupPath: ['插件', 'Prettier'] },
+    { key: 'ext.python.enabled', group: 'Python', groupPath: ['插件', '语言', 'Python'] },
+    { key: 'ext.todo.limit', group: '待办', groupPath: ['插件', '待办'] },
   ]
   const roots = navTree(schema)
-  assert.deepEqual(roots.map((node) => node.title), ['系统', '扩展'])
+  assert.deepEqual(roots.map((node) => node.title), ['系统', '插件'])
   assert.deepEqual(roots[0].children.map((node) => node.title), ['编辑器'])
 
   const extension = roots[1]

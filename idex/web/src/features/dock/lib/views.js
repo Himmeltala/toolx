@@ -27,9 +27,9 @@ export const DOCK_VIEWS = [
     load: () => import('../../log/components/AppLogPanel.vue'),
   },
   {
-    // 扩展随构建接入，这里只管本机启停；没有工作区也能打开。
+    // 插件随构建接入，这里只管本机启停；没有工作区也能打开。
     id: 'extensions',
-    title: '扩展',
+    title: '插件',
     icon: 'mdi-puzzle-outline',
     placement: 'bottom',
     load: () => import('../../extensions/components/ExtensionsPanel.vue'),

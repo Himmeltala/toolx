@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-11-24 21:41:59
  * @FilePath: \idex\web\src\features\editor\core\languageExtension.js
- * @Description: CodeMirror 语言键到语言扩展的映射；认不出的返回空数组。
+ * @Description: CodeMirror 语言键到语言插件的映射；认不出的返回空数组。
  */
 import { html } from '@codemirror/lang-html'
 import { css } from '@codemirror/lang-css'

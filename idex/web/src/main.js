@@ -63,6 +63,6 @@ app.config.errorHandler = (err, instance, info) => {
   console.error(err)
 }
 
-// 扩展先加载完：语言分派、配色下拉与文件预览都依赖它们。
+// 插件先加载完：语言分派、配色下拉与文件预览都依赖它们。
 await extensionsReady
 app.use(createPinia()).use(vuetify).mount('#app')

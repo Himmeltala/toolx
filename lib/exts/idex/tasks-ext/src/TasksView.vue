@@ -62,7 +62,7 @@ const props = defineProps({
   wsId: { type: String, default: '' },
   // Dock 宿主传下来的 idex 能力；这个视图暂时用不到，留着与别的视图同形。
   services: { type: Object, default: () => ({}) },
-  // 本扩展的设置入口，值来自设置弹窗的「任务」分类。
+  // 本插件的设置入口，值来自设置弹窗的「任务」分类。
   settings: { type: Object, default: () => ({}) },
 })
 

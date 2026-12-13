@@ -16,7 +16,7 @@ export function useDiagnostics({
   editorOf,
   onOpen,
   serverDisabled = () => false,
-  // 扩展诊断，与语言服务器结果一起展示。
+  // 插件诊断，与语言服务器结果一起展示。
   extraDiagnostics = null,
 }) {
   const problems = ref([])

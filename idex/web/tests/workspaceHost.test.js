@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-06 12:30:00
  * @FilePath: \idex\web\tests\workspaceHost.test.js
- * @Description: 工作区符号查询的回归：扩展提供者、语言服务器结果合并与去重。
+ * @Description: 工作区符号查询的回归：插件提供者、语言服务器结果合并与去重。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -25,7 +25,7 @@ function extensionWithSymbols(provider) {
   }
 }
 
-test('扩展提供的符号先出，语言服务器结果补在后面', async () => {
+test('插件提供的符号先出，语言服务器结果补在后面', async () => {
   const host = hostOf([
     extensionWithSymbols(() => [
       { name: 'alpha', path: 'src/a.js', line: 2, kind: 'function' },
@@ -45,7 +45,7 @@ test('扩展提供的符号先出，语言服务器结果补在后面', async ()
   assert.equal(items[1].source, 'lsp:typescript')
 })
 
-test('语言服务器失败直接上抛，不拿扩展结果顶替', async () => {
+test('语言服务器失败直接上抛，不拿插件结果顶替', async () => {
   const host = hostOf([
     extensionWithSymbols(async () => [{ name: 'alpha', path: 'a.js' }]),
   ])

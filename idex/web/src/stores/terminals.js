@@ -179,7 +179,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     return slot
   }
 
-  // 扩展按工作区开终端：已有组就加一个标签，没有才建第一组。
+  // 插件按工作区开终端：已有组就加一个标签，没有才建第一组。
   function openTerminal(wsId, dir = '') {
     const found = groupForWs(wsId)
     if (found) {

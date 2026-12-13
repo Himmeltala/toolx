@@ -4,9 +4,9 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-05 23:50:00
  * @FilePath: \idex\web\src\features\extensions\lib\fileIcons.js
- * @Description: 文件与目录图标解析：先用扩展提供的表，没命中回落共享库。
+ * @Description: 文件与目录图标解析：先用插件提供的表，没命中回落共享库。
  */
-// 图标主题各管各的：只取选中扩展的那一份；选中的没启用就退回全部已启用主题。
+// 图标主题各管各的：只取选中插件的那一份；选中的没启用就退回全部已启用主题。
 export function themedIconSets(contributions, themeId) {
   const all = (contributions || []).filter((item) => item && item.value)
   const hit = all.find((item) => item.extension && item.extension.id === themeId)

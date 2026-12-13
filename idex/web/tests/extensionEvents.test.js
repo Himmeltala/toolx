@@ -2,9 +2,9 @@
  * @Author: Himmeltala
  * @Date: 2026-12-06 02:10:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-06 02:10:00
+ * @LastEditTime: 2026-12-13 19:50:00
  * @FilePath: \idex\web\tests\extensionEvents.test.js
- * @Description: 扩展事件总线、插件命名空间与 activate 清理的回归。
+ * @Description: 插件事件总线、插件命名空间与 activate 清理的回归。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -80,6 +80,7 @@ test('activate 拿到 services 与 dispose bag，停用时一起清理', () => {
       },
     },
   ])
+  host.reactivate()
   assert.equal(typeof context.services.notify, 'function')
   assert.equal(typeof context.services.events.on, 'function')
   assert.equal(typeof context.log, 'function')

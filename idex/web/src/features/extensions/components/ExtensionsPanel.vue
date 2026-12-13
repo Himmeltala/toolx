@@ -4,22 +4,22 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-04 16:30:00
  * @FilePath: \idex\web\src\features\extensions\components\ExtensionsPanel.vue
- * @Description: 扩展面板：列出随构建打进来的扩展，按本机安装状态启用或停用。
+ * @Description: 插件面板：列出随构建打进来的插件，按本机安装状态启用或停用。
 -->
 <template>
   <div class="ext-panel">
     <div v-if="state.errors.length" class="ext-errors">
-      <p class="ext-errors-title">有扩展没能加载</p>
+      <p class="ext-errors-title">有插件没能加载</p>
       <p v-for="(error, index) in state.errors" :key="index" class="ext-error mono">
         {{ error.file.split('/').slice(-3).join('/') }}：{{ error.message }}
       </p>
     </div>
-    <LoadingState v-if="!state.loaded" hint="正在加载扩展…" />
+    <LoadingState v-if="!state.loaded" hint="正在加载插件…" />
     <EmptyState
       v-else-if="!extensions.catalog.length"
       icon="mdi-puzzle-outline"
       :icon-size="32"
-      hint="还没有可用的扩展。"
+      hint="还没有可用的插件。"
     />
     <template v-else>
       <v-text-field
@@ -28,14 +28,14 @@
         variant="outlined"
         hide-details
         clearable
-        placeholder="搜索扩展（名称、id 或说明）"
+        placeholder="搜索插件（名称、id 或说明）"
         prepend-inner-icon="mdi-magnify"
       />
       <EmptyState
         v-if="!visible.length"
         icon="mdi-magnify"
         :icon-size="28"
-        hint="没有匹配的扩展。"
+        hint="没有匹配的插件。"
       />
     </template>
     <div class="ext-grid">
@@ -52,7 +52,7 @@
             size="x-small"
             variant="flat"
             color="info"
-            title="扩展代码已更新"
+            title="插件代码已更新"
           >
             已更新
           </v-chip>
@@ -96,7 +96,7 @@
       </div>
     </div>
 
-    <!-- 安装前把扩展声明的权限摊开，确认了才启用。 -->
+    <!-- 安装前把插件声明的权限摊开，确认了才启用。 -->
     <FloatingDialog
       v-model="installAsk.on"
       :initial-width="460"
@@ -106,7 +106,7 @@
       :z-index="3300"
     >
       <template #title>安装「{{ installAsk.name }}」</template>
-      <p class="ext-dialog-text">扩展代码随 idex 构建提供，安装只是在本机启用它。</p>
+      <p class="ext-dialog-text">插件代码随 idex 构建提供，安装只是在本机启用它。</p>
       <template v-if="installAsk.permissions.length">
         <p class="ext-dialog-text">它会申请：</p>
         <ul class="ext-dialog-perms">
@@ -121,7 +121,7 @@
       </template>
     </FloatingDialog>
 
-    <!-- 扩展自带 README.md，这里直接渲染。 -->
+    <!-- 插件自带 README.md，这里直接渲染。 -->
     <FloatingDialog
       v-model="docsAsk.on"
       :initial-width="680"
@@ -149,7 +149,7 @@ import { useExtensionsStore } from '../../../stores/extensions'
 import { extensionState } from '../index.js'
 
 const extensions = useExtensionsStore()
-// 加载进度与坏扩展原因直接读接入点状态。
+// 加载进度与坏插件原因直接读接入点状态。
 const state = extensionState
 const filter = ref('')
 const installAsk = reactive({ on: false, id: '', name: '', permissions: [] })
@@ -185,7 +185,7 @@ function openDocs(item) {
   Object.assign(docsAsk, {
     on: true,
     name: item.name,
-    html: renderMarkdown(item.readme || '这个扩展还没有写 README.md。'),
+    html: renderMarkdown(item.readme || '这个插件还没有写 README.md。'),
   })
 }
 

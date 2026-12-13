@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-13 01:52:33
  * @FilePath: \idex\web\src\features\editor\file-pane\FilePane.vue
- * @Description: idex 的文件视图：负责草稿、保存、文件头与视图切换，显示方式由扩展处理器给。
+ * @Description: idex 的文件视图：负责草稿、保存、文件头与视图切换，显示方式由插件处理器给。
 -->
 <template>
   <section class="file-pane">
@@ -127,7 +127,7 @@ const props = defineProps({
   beforeSave: { type: Function, default: null },
   // 上次选过的视图；由调用方从业务层存储里取，交空就用类型默认。
   initialMode: { type: String, default: '' },
-  // 扩展贡献的文件处理器；没匹配的类型按源码打开。
+  // 插件贡献的文件处理器；没匹配的类型按源码打开。
   handlers: { type: Array, default: null },
   // 调用方给的编辑器上下文：设置、诊断标记与语言服务能力，原样交给插件视图。
   editor: { type: Object, default: () => ({}) },
@@ -222,7 +222,7 @@ function viewWith(method) {
   return api && typeof api[method] === 'function' ? api : null
 }
 
-// 扩展经宿主读写当前编辑器：选区与替换都交给最底层的编辑器实例。
+// 插件经宿主读写当前编辑器：选区与替换都交给最底层的编辑器实例。
 function selection() {
   const view = currentView()
   if (view && typeof view.selection === 'function') return view.selection()

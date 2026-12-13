@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-13 01:57:40
  * @FilePath: \lib\web-shared\src\components\commons\FileEditor\FileEditor.vue
- * @Description: 文件内容编辑器，按扩展名切换源码与渲染视图并负责保存。
+ * @Description: 文件内容编辑器，按后缀切换源码与渲染视图并负责保存。
 -->
 <template>
   <section class="file-editor">
@@ -166,7 +166,7 @@ function currentView() {
   return slotActive.value ? viewApi.value : paneRef.value
 }
 
-// 扩展经宿主读写当前编辑器：选区与替换都交给最底层的编辑器实例。
+// 插件经宿主读写当前编辑器：选区与替换都交给最底层的编辑器实例。
 function selection() {
   const view = currentView()
   return view && typeof view.selection === 'function' ? view.selection() : null

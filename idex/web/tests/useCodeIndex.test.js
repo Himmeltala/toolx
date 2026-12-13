@@ -100,7 +100,7 @@ test('右键的动作走 query，标题按动作给', async () => {
   assert.deepEqual(opened, [{ path: 'a.js', line: 1, character: 0 }])
 })
 
-test('状态栏按扩展名找服务器，语言名跟着文件走', async () => {
+test('状态栏按后缀找服务器，语言名跟着文件走', async () => {
   const { view } = setup({
     lspStatus: async () => ({
       servers: [{ id: 'typescript', title: 'TS', command: 'tsserver', available: true, hint: '' }],

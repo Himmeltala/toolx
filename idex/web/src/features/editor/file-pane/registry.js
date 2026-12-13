@@ -4,11 +4,11 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-13 01:42:44
  * @FilePath: \idex\web\src\features\editor\file-pane\registry.js
- * @Description: idex 文件视图分派：扩展处理器优先，其余文本走内置源码视图。
+ * @Description: idex 文件视图分派：插件处理器优先，其余文本走内置源码视图。
  */
 import { languageOf } from '@toolx/web-shared/highlight'
 
-// 扩展没有接管时，代码与纯文本都由 idex 的代码编辑器插槽显示源码。
+// 插件没有接管时，代码与纯文本都由 idex 的代码编辑器插槽显示源码。
 const CODE = { id: 'code', builtin: true, modes: [{ id: 'source', title: '源码' }] }
 const PLAIN = { id: 'plain', builtin: true, modes: [{ id: 'source', title: '源码' }] }
 
@@ -29,7 +29,7 @@ function matches(handler, path) {
   return Array.isArray(handler.extensions) && handler.extensions.includes(extensionOf(path))
 }
 
-// 扩展贡献的处理器优先；没有插件接管时，Markdown 也只按源码打开。
+// 插件贡献的处理器优先；没有插件接管时，Markdown 也只按源码打开。
 export function handlerOf(path, handlers = null) {
   if (Array.isArray(handlers)) {
     const custom = handlers.find((handler) => matches(handler, path))

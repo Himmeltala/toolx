@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-04 21:20:00
  * @FilePath: \idex\web\src\features\extensions\components\CommandPalette.vue
- * @Description: 命令面板：列出已安装扩展的命令，过滤后执行。
+ * @Description: 命令面板：列出已安装插件的命令，过滤后执行。
 -->
 <template>
   <FloatingDialog
@@ -78,7 +78,7 @@ function run(item) {
   try {
     item.run({ wsId: props.wsId })
   } catch (err) {
-    toast(err && err.message ? err.message : '扩展命令出错', 'error')
+    toast(err && err.message ? err.message : '插件命令出错', 'error')
   }
 }
 </script>

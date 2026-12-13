@@ -37,7 +37,7 @@ WORKSPACE_SYMBOL_LIMIT = 200
 
 
 def _merge_options(base: dict, extra: dict) -> dict:
-    """初始化选项按层合并，扩展只写要改的键。"""
+    """初始化选项按层合并，插件只写要改的键。"""
     merged = dict(base)
     for name, value in extra.items():
         if isinstance(value, dict) and isinstance(merged.get(name), dict):
@@ -73,7 +73,7 @@ class LspManager:
         threading.Thread(target=self._reap, daemon=True).start()
 
     def _command(self, key):
-        """当前命令：测试可以按服务器 id 覆盖，其余取扩展登记的定义。"""
+        """当前命令：测试可以按服务器 id 覆盖，其余取插件登记的定义。"""
         override = self.commands.get(key)
         return tuple(override or SERVERS[key]["command"])
 
@@ -311,7 +311,7 @@ class LspManager:
         command = self._command(key)
         if entry.get("uses_bridge"):
             if "typescript" not in SERVERS:
-                raise LspUnavailable("Vue 需要同时启用 JS/TS 语言扩展")
+                raise LspUnavailable("Vue 需要同时启用 JS/TS 语言插件")
             if not self._bridge_ready():
                 raise LspUnavailable(entry["hint"])
         if not self._which(command[0]):
@@ -356,7 +356,7 @@ class LspManager:
                 if "typescript" not in SERVERS:
                     with self.lock:
                         self.starting.pop(mark, None)
-                    raise LspUnavailable("Vue 需要同时启用 JS/TS 语言扩展")
+                    raise LspUnavailable("Vue 需要同时启用 JS/TS 语言插件")
                 if not self._bridge_ready():
                     with self.lock:
                         self.starting.pop(mark, None)
@@ -403,7 +403,7 @@ class LspManager:
             return instance
 
     def _options(self, key) -> dict:
-        """先放内置选项，再合并扩展设置里的初始化选项。"""
+        """先放内置选项，再合并插件设置里的初始化选项。"""
         options: dict = {}
         if key == "typescript":
             lib = typescript_lib()
@@ -462,7 +462,7 @@ class LspManager:
                 stop_instance(item)
 
     def prune_servers(self):
-        """扩展停用或卸载后，把不再登记的服务器实例收掉。"""
+        """插件停用或卸载后，把不再登记的服务器实例收掉。"""
         dead = []
         with self.lock:
             for mark, item in list(self.instances.items()):

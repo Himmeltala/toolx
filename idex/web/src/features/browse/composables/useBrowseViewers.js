@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-13 01:42:44
  * @FilePath: \idex\web\src\features\browse\composables\useBrowseViewers.js
- * @Description: 文件预览：按扩展贡献选预览器，给出预览地址、扩展设置与三种内容形态。
+ * @Description: 文件预览：按插件贡献选预览器，给出预览地址、插件设置与三种内容形态。
  */
 
 import { defineAsyncComponent } from 'vue'
@@ -14,9 +14,9 @@ import { extensionHost } from '../../extensions/index.js'
 import { extensionServices, extensionServicesFor } from '../../extensions/lib/services.js'
 
 export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
-  // 预览器来自扩展；同一扩展的同一个组件只创建一次。
+  // 预览器来自插件；同一插件的同一个组件只创建一次。
   const viewerCache = new Map()
-  // 多个扩展抢同一个扩展名时只提示一次，别每次打开文件都刷一条。
+  // 多个插件抢同一个后缀时只提示一次，别每次打开文件都刷一条。
   const warnedConflicts = new Set()
 
   function matchesViewer(value, path) {
@@ -36,7 +36,7 @@ export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
       if (!warnedConflicts.has(key)) {
         warnedConflicts.add(key)
         console.warn(
-          `[idex] 预览器冲突：${hits.map((item) => `${item.extension.id}/${item.value.id}`).join('、')} 都匹配 ${path}，按扩展加载顺序取第一个`,
+          `[idex] 预览器冲突：${hits.map((item) => `${item.extension.id}/${item.value.id}`).join('、')} 都匹配 ${path}，按插件加载顺序取第一个`,
         )
       }
     }
@@ -48,7 +48,7 @@ export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
     return entry ? entry.value : null
   }
 
-  // 预览器组件也能读自己扩展的设置：按扩展 id 给一份只读入口。
+  // 预览器组件也能读自己插件的设置：按插件 id 给一份只读入口。
   function viewerSettings(path) {
     const entry = viewerEntryOf(path)
     return entry ? settings.settingsFor(entry.extension.id) : undefined
@@ -94,7 +94,7 @@ export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
     return tab.size ? `${base}&v=${tab.size}` : base
   }
 
-  // 内容区分三种形态：扩展预览、过大文件占位、编辑器。各自要的数据在这里打包。
+  // 内容区分三种形态：插件预览、过大文件占位、编辑器。各自要的数据在这里打包。
   function paneMode(tab) {
     if (viewerFor(tab) && !sourceView.has(tab.path)) return 'viewer'
     if (isHeldNode(tab)) return 'held'

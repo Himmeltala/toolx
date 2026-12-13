@@ -4,7 +4,7 @@
 # @LastEditors: Himmeltala
 # @LastEditTime: 2026-12-05 01:20:00
 # @FilePath: \idex\tests\test_extension_host.py
-# @Description: 后端扩展宿主：收编语言服务器与路由，按安装状态启停。
+# @Description: 后端插件宿主：收编语言服务器与路由，按安装状态启停。
 
 import sys
 import tempfile
@@ -105,7 +105,7 @@ class ExtensionHostTest(unittest.TestCase):
         self.assertTrue(host.push_event("demo", "done", {"n": 1}))
         payload = box.get_nowait()
         self.assertEqual(payload, {"extension": "demo", "event": "done", "data": {"n": 1}})
-        # 不能转 JSON 的数据、未安装的扩展、空事件名都推不出去。
+        # 不能转 JSON 的数据、未安装的插件、空事件名都推不出去。
         self.assertFalse(host.push_event("demo", "done", object()))
         self.assertFalse(host.push_event("gone", "done", {}))
         self.assertFalse(host.push_event("demo", "", {}))

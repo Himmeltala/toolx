@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-06 12:00:00
  * @FilePath: \idex\web\src\features\editor\core\extDecorations.js
- * @Description: 扩展给的编辑器装饰：行样式、行尾文字、区间下划线与 gutter 标记。
+ * @Description: 插件给的编辑器装饰：行样式、行尾文字、区间下划线与 gutter 标记。
  */
 
 import { shallowReactive } from 'vue'
@@ -192,7 +192,7 @@ export const extGutterExtension = [
   }),
 ]
 
-// 把扩展给的 { lines, marks, gutter } 换算成 CodeMirror 的装饰集；行号越界时夹回文档范围。
+// 把插件给的 { lines, marks, gutter } 换算成 CodeMirror 的装饰集；行号越界时夹回文档范围。
 export function buildDecorationSet(doc, spec) {
   const ranges = []
   const gutterMap = new Map()

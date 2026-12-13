@@ -2,9 +2,9 @@
  * @Author: Himmeltala
  * @Date: 2026-12-04 19:50:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:42:44
+ * @LastEditTime: 2026-12-13 19:50:00
  * @FilePath: \idex\web\tests\extensionValidate.test.js
- * @Description: 扩展声明校验与宿主生命周期。
+ * @Description: 插件声明校验与宿主生命周期。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -66,7 +66,7 @@ test('apiVersion 缺失或不同都不登记', () => {
   assert.deepEqual(host.extensions, [])
 })
 
-test('setExtensions 启动扩展，替换清单前先清理', () => {
+test('setExtensions 启动插件，替换清单前先清理', () => {
   const events = []
   const extension = {
     id: 'life',
@@ -78,6 +78,8 @@ test('setExtensions 启动扩展，替换清单前先清理', () => {
   }
   const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   host.setExtensions([extension])
+  // 宿主能力接上后才跑 activate。
+  host.reactivate()
   assert.deepEqual(events, ['on'])
   host.setExtensions([])
   assert.deepEqual(events, ['on', 'off'])
@@ -96,6 +98,8 @@ test('setEnabled 控制启动与清理，卸载即清理', () => {
   }
   const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   host.setExtensions([extension])
+  // 宿主能力接上后才跑 activate。
+  host.reactivate()
   assert.deepEqual(events, ['on'])
   host.setEnabled([])
   assert.deepEqual(events, ['on', 'off'])
@@ -164,7 +168,7 @@ test('状态栏条目也校验', () => {
   assert.equal(warnings.length, 1)
 })
 
-test('activate 抛错不影响其他扩展登记', () => {
+test('activate 抛错不影响其他插件登记', () => {
   const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   host.setExtensions([
     { id: 'boom', apiVersion: EXTENSION_API, activate: () => { throw new Error('boom') } },

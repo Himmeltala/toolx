@@ -210,13 +210,13 @@ class Settings:
             if setting is not None:
                 patch[key] = clean_value(setting, raw)
                 continue
-            # 扩展设置的类型由插件声明，服务端只做存盘前的轻量校验。
+            # 插件设置的类型由插件声明，服务端只做存盘前的轻量校验。
             if is_extension_key(key):
                 ok, value = clean_extension_value(raw)
                 if ok:
                     patch[key] = value
                 else:
-                    errors.append(f"扩展设置值不合法：{key}")
+                    errors.append(f"插件设置值不合法：{key}")
                 continue
             errors.append(f"未知设置：{key}")
         if errors:

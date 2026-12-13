@@ -20,7 +20,7 @@ Dock 里的任务视图：列工作区里能跑的命令，点一项在后台起
 
 ## 设置
 
-设置弹窗 →「扩展」→「任务」：分别开关要不要列 npm、Maven、Gradle。
+设置弹窗 →「插件」→「任务」：分别开关要不要列 npm、Maven、Gradle。
 
 ## 限制
 
@@ -36,4 +36,6 @@ Dock 里的任务视图：列工作区里能跑的命令，点一项在后台起
 
 ## 权限
 
-`files`：读工作区里的 `package.json`、`pom.xml` 与 Gradle 构建文件，并在工作区目录里起进程。
+`files`：读工作区里的 `package.json`、`pom.xml` 与 Gradle 构建文件。
+
+`shell`：在工作区目录里起 npm、Maven、Gradle 进程。

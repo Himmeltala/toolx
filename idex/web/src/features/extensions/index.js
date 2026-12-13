@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-12 00:00:00
  * @FilePath: \idex\web\src\features\extensions\index.js
- * @Description: idex 扩展的接入点：自动收编 lib/exts/idex/*-ext 下的扩展。
+ * @Description: idex 插件的接入点：自动收编 lib/exts/idex/*-ext 下的插件。
  */
 import { reactive } from 'vue'
 import { EXTENSION_API, createExtensionHost } from './lib/host.js'
@@ -16,13 +16,13 @@ import { registerHandlers } from '../editor/core/handlers/registry.js'
 import { registerThemes } from '../editor/core/themeRegistry.js'
 import { api } from '../../utils/api'
 
-// 扩展放在 lib/exts/idex/<名称>-ext/src/index.js，构建期自动收编；贡献点见 extension-api.d.ts。
-// 扩展异步逐个加载，一个失败只记错误，不影响页面与其余扩展。
+// 插件放在 lib/exts/idex/<名称>-ext/src/index.js，构建期自动收编；贡献点见 extension-api.d.ts。
+// 插件异步逐个加载，一个失败只记错误，不影响页面与其余插件。
 
 const loaders = import.meta.glob('../../../../../lib/exts/idex/*-ext/src/index.js')
 // 名称之外的元数据只认 package.json。
 const manifests = import.meta.glob('../../../../../lib/exts/idex/*-ext/package.json', { eager: true })
-// 每个扩展的 README.md 是它的说明文档，扩展面板里直接展示。
+// 每个插件的 README.md 是它的说明文档，插件面板里直接展示。
 const readmes = import.meta.glob('../../../../../lib/exts/idex/*-ext/README.md', {
   eager: true,
   query: '?raw',
@@ -53,7 +53,7 @@ export const workspaceHost = createWorkspaceApi(host)
 
 function fail(errors, file, message) {
   errors.push({ file, message })
-  console.warn(`[idex] 扩展 ${file}：${message}`)
+  console.warn(`[idex] 插件 ${file}：${message}`)
 }
 
 async function loadExtensions() {
@@ -71,11 +71,11 @@ async function loadExtensions() {
     }
     const extension = result.value.mod && result.value.mod.default
     if (!extension || typeof extension !== 'object' || typeof extension.id !== 'string' || !extension.id) {
-      fail(errors, file, '没有默认导出扩展对象')
+      fail(errors, file, '没有默认导出插件对象')
       return
     }
     if (seen.has(extension.id)) {
-      fail(errors, file, `扩展 id 重复：${extension.id}`)
+      fail(errors, file, `插件 id 重复：${extension.id}`)
       return
     }
     if (extension.apiVersion !== EXTENSION_API) {
@@ -108,14 +108,14 @@ async function loadExtensions() {
     extension,
   }))
 
-  // 后端宿主也会报告加载失败的扩展，一起显示在面板里。
+  // 后端宿主也会报告加载失败的插件，一起显示在面板里。
   try {
     const backend = await api.extensions()
     for (const item of (backend && backend.errors) || []) {
       fail(errors, `backend:${item.id}`, item.message || '后端加载失败')
     }
   } catch (err) {
-    // 后端没起来时前端仍可工作；这里的错误只影响扩展面板的完整性提示。
+    // 后端没起来时前端仍可工作；这里的错误只影响插件面板的完整性提示。
   }
 
   extensionState.catalog.splice(0, extensionState.catalog.length, ...catalog)
@@ -130,5 +130,5 @@ async function loadExtensions() {
   return catalog
 }
 
-// 入口 await 这个 Promise，扩展就绪后再挂载界面。
+// 入口 await 这个 Promise，插件就绪后再挂载界面。
 export const extensionsReady = loadExtensions()

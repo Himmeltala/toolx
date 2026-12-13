@@ -189,7 +189,7 @@ function select(id) {
 
 const preferences = usePreferencesStore()
 const settings = useSettingsStore()
-// 扩展读设置的唯一入口：设置仓库就绪后接上，扩展开关和贡献点都按这里取值。
+// 插件读设置的唯一入口：设置仓库就绪后接上，插件开关和贡献点都按这里取值。
 extensionHost.setSettingsProvider((extension) => settings.settingsFor(extension.id))
 const terminals = useTerminalsStore()
 const dock = useDockStore()
@@ -197,7 +197,7 @@ const extensions = useExtensionsStore()
 const commandOpen = ref(false)
 // 快速打开是全局的：任何页签下按 Ctrl+P 都能打开，选完文件再切到资源管理器。
 const quickOpen = ref(false)
-// 扩展能力全局注册一次：换页签、关掉资源管理器后，Dock 视图与扩展命令照样能用。
+// 插件能力全局注册一次：换页签、关掉资源管理器后，Dock 视图与插件命令照样能用。
 const current = computed(() => state.workspaces.find((w) => w.id === currentId.value) || null)
 
 useExtensionHost({
@@ -214,22 +214,22 @@ useExtensionHost({
   toggleTheme,
 })
 
-// 扩展启用即启动，卸载即清理。
+// 插件启用即启动，卸载即清理。
 watch(
   () => extensions.installed,
   (ids) => {
     extensionHost.setEnabled(ids)
-    // 后端同一套扩展也跟着装/卸；没开放写权限时忽略同步失败。
+    // 后端同一套插件也跟着装/卸；没开放写权限时忽略同步失败。
     api.setExtensionsEnabled(ids).catch(() => {})
   },
   { deep: true, immediate: true },
 )
-// 扩展设置整份同步给后端：普通扩展拿到自己的配置，语言服务器认约定键。
+// 插件设置整份同步给后端：普通插件拿到自己的配置，语言服务器认约定键。
 function syncExtensionSettings() {
   api.setExtensionSettings(settings.backendSettings).catch(() => {})
 }
 watch(() => JSON.stringify(settings.backendSettings), syncExtensionSettings, { immediate: true })
-// 工作区作用域的扩展设置跟随当前工作区；切换时广播给插件。
+// 工作区作用域的插件设置跟随当前工作区；切换时广播给插件。
 watch(
   currentId,
   (id) => {
@@ -243,7 +243,7 @@ const header = useHeaderSettings()
 const editorSettings = useEditorSettings()
 const animationSettings = useAnimationSettings()
 
-// 全局快捷键：面板、终端与扩展命令都挂到 window 上，随应用一起装卸。
+// 全局快捷键：面板、终端与插件命令都挂到 window 上，随应用一起装卸。
 useGlobalKeys({ shortcuts, extensions, commandOpen, quickOpen, currentId, dock, terminals })
 
 // 五个指标一个都不显示时整块隐藏，右上角不留空白。
@@ -336,7 +336,7 @@ async function refresh() {
 // 登记表一变就推过来，页面不用再定时来取。
 function connectState() {
   source = new EventSource(stateEventsUrl())
-  // 后端重启后内存里的扩展设置没了，连上就再推一份。
+  // 后端重启后内存里的插件设置没了，连上就再推一份。
   source.addEventListener('open', syncExtensionSettings)
   source.addEventListener('state', (ev) => {
     try {

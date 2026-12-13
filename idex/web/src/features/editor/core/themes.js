@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-05 00:10:00
  * @FilePath: \idex\web\src\features\editor\core\themes.js
- * @Description: 编辑器主题入口：跟随界面由 idex 自带，其余配色由扩展提供。
+ * @Description: 编辑器主题入口：跟随界面由 idex 自带，其余配色由插件提供。
  */
 import { EditorView } from '@codemirror/view'
 import { defaultHighlightStyle } from '@codemirror/language'
@@ -123,7 +123,7 @@ export function editorThemeExtensions(id) {
   return editorThemeOf(id).build()
 }
 
-// 代码地图复用扩展给的 HighlightStyle。
+// 代码地图复用插件给的 HighlightStyle。
 export function minimapHighlight(id) {
   const theme = registeredThemes().find((item) => item.id === id)
   return theme && theme.highlight ? theme.highlight : defaultHighlightStyle

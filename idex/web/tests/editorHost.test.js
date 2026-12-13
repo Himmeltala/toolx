@@ -2,9 +2,9 @@
  * @Author: Himmeltala
  * @Date: 2026-12-04 15:30:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-13 19:50:00
  * @FilePath: \idex\web\tests\editorHost.test.js
- * @Description: 扩展宿主与编辑器适配：贡献点、安装清单、菜单与格式化器。
+ * @Description: 插件宿主与编辑器适配：贡献点、安装清单、菜单与格式化器。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -75,7 +75,7 @@ test('贡献点按名字取，别处也能用', () => {
   assert.deepEqual(host.point('nothing'), [])
 })
 
-test('菜单项按 when 过滤，action 带扩展前缀', () => {
+test('菜单项按 when 过滤，action 带插件前缀', () => {
   const { editor } = setup([fakeExtension()])
   const items = editor.menuItems({ path: 'a.js', word: '' })
   assert.deepEqual(items.map((item) => item.action), ['ext.demo.always', 'ext.demo.off'])
@@ -89,7 +89,7 @@ test('菜单项按 when 过滤，action 带扩展前缀', () => {
   ])
 })
 
-test('扩展菜单项的执行函数带上上下文与设置', () => {
+test('插件菜单项的执行函数带上上下文与设置', () => {
   const ext = fakeExtension()
   ext.contributes['editor.menus'] = [{ id: 'run', label: '跑', run: (ctx) => ctx.settings.get('demoFlag') }]
   const { editor } = setup([ext], { settingsFor: (item) => ({ get: (key) => `${item.id}:${key}` }) })
@@ -97,7 +97,7 @@ test('扩展菜单项的执行函数带上上下文与设置', () => {
   assert.equal(item.run(), 'demo:demoFlag')
 })
 
-test('格式化器按扩展名认领文件，跳过没接的再回退', async () => {
+test('格式化器按后缀认领文件，跳过没接的再回退', async () => {
   const { editor } = setup([fakeExtension()])
   assert.equal(editor.formattersFor('a.js').length, 1)
   assert.equal(editor.formattersFor('a.ts').length, 0)
@@ -107,7 +107,7 @@ test('格式化器按扩展名认领文件，跳过没接的再回退', async ()
   assert.equal(await editor.format({ path: 'a.ts', text: 'bad' }), null)
 })
 
-test('安装清单只放行装了的扩展', async () => {
+test('安装清单只放行装了的插件', async () => {
   const { host, editor } = setup([fakeExtension()])
   assert.deepEqual(editor.menuItems({ path: 'a.js', word: 'abc' }, []), [])
   assert.equal(editor.formattersFor('a.js', []).length, 0)
@@ -117,7 +117,7 @@ test('安装清单只放行装了的扩展', async () => {
   assert.deepEqual(host.point('dock.views', []), [])
 })
 
-test('接口版本高于宿主的扩展不参与', async () => {
+test('接口版本高于宿主的插件不参与', async () => {
   const ext = fakeExtension()
   ext.apiVersion = EXTENSION_API + 1
   const { host, editor } = setup([ext])
@@ -199,11 +199,12 @@ test('设置来源晚到也能 activate，真取值时才要来源', () => {
   }
   const host = createExtensionHost([])
   host.setExtensions([ext])
+  host.reactivate()
   assert.deepEqual(started, ['function'])
-  assert.throws(() => host.settingsOf(ext), /扩展设置还没接上/)
+  assert.throws(() => host.settingsOf(ext), /插件设置还没接上/)
 })
 
-test('没有扩展时菜单为空，格式化返回 null', async () => {
+test('没有插件时菜单为空，格式化返回 null', async () => {
   const { editor } = setup([])
   assert.deepEqual(editor.menuItems({ path: 'a.js' }), [])
   assert.equal(await editor.format({ path: 'a.js', text: 'x' }), null)
@@ -223,7 +224,7 @@ test('保存钩子：保存前按顺序改写文本，保存后发事件', async
   assert.deepEqual(seen, ['a.js'])
 })
 
-test('编辑器装饰按扩展合并三类', async () => {
+test('编辑器装饰按插件合并三类', async () => {
   const { editor } = setup([fakeExtension()])
   const spec = await editor.decorations({ path: 'a.js', text: '' }, ['demo'])
   assert.deepEqual(spec.lines, [{ line: 1, class: 'demo-line' }])
@@ -231,7 +232,7 @@ test('编辑器装饰按扩展合并三类', async () => {
   assert.deepEqual(spec.marks, [])
 })
 
-test('资源管理器菜单按扩展名与 when 过滤，run 拿到节点上下文', () => {
+test('资源管理器菜单按后缀与 when 过滤，run 拿到节点上下文', () => {
   const { editor } = setup([fakeExtension()])
   const js = editor.explorerMenuItems(
     { path: 'src/a.js', name: 'a.js', isDir: false, selected: [] },

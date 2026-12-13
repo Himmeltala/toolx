@@ -12,6 +12,7 @@
     "build": "node -e \"\""
   },
   "dependencies": {
+    "@toolx/web-shared": "file:../../../web-shared",
     "vuetify": "^3.13.8"
   }
 }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "idex 编辑器扩展：工作区有 Prettier 配置时接管格式化",
+  "description": "idex 编辑器插件：工作区有 Prettier 配置时接管格式化",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",

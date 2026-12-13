@@ -32,7 +32,7 @@ import { highlightCode } from '../../../../utils/commons/highlight.js'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
-  // 由各类型的处理器给：代码取扩展名对应的语言，markdown 固定，纯文本为空。
+  // 由各类型的处理器给：代码取后缀对应的语言，markdown 固定，纯文本为空。
   language: { type: String, default: '' },
   markers: { type: Object, default: () => ({}) },
 })

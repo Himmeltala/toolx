@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-12 00:00:00
  * @FilePath: \idex\web\src\features\browse\composables\useBrowseSymbolMenu.js
- * @Description: 编辑区右键菜单：符号动作、编辑命令、格式化与扩展贡献项合成一张表并分派。
+ * @Description: 编辑区右键菜单：符号动作、编辑命令、格式化与插件贡献项合成一张表并分派。
  */
 
 import { reactive } from 'vue'
@@ -29,10 +29,10 @@ const EDIT_ACTIONS = new Set(EDIT_MENU.filter((item) => item.action).map((item) 
 export function useBrowseSymbolMenu({ wsId, editorOf, capabilitiesOf, extensions, flash, openRename, openHover, askLocations }) {
   // 右键菜单的位置、词与来源文件行列。
   const symMenu = reactive({ on: false, x: 0, y: 0, path: '', line: 0, character: 0, word: '', items: [] })
-  // 扩展贡献的菜单动作：点中时按 action 找回扩展给的执行函数。
+  // 插件贡献的菜单动作：点中时按 action 找回插件给的执行函数。
   const menuRuns = new Map()
 
-  // 符号动作、编辑动作、格式化与扩展项合成一张菜单。
+  // 符号动作、编辑动作、格式化与插件项合成一张菜单。
   function openSymbolMenu(payload) {
     const ctx = {
       wsId: wsId(),
@@ -65,7 +65,7 @@ export function useBrowseSymbolMenu({ wsId, editorOf, capabilitiesOf, extensions
     const contributed = editorHost.menuItems(ctx, extensions.installed)
     if (contributed.length) {
       items.push({ sep: true })
-      // 不同扩展的菜单项之间空一行；子菜单的动作也登记进来。
+      // 不同插件的菜单项之间空一行；子菜单的动作也登记进来。
       let lastGroup = ''
       for (const item of contributed) {
         if (lastGroup && item.group !== lastGroup) items.push({ sep: true })
@@ -91,13 +91,13 @@ export function useBrowseSymbolMenu({ wsId, editorOf, capabilitiesOf, extensions
     symMenu.on = true
   }
 
-  // 扩展菜单项与子菜单项的执行函数登记到同一张表。
+  // 插件菜单项与子菜单项的执行函数登记到同一张表。
   function registerMenuRuns(item) {
     if (item.run) menuRuns.set(item.action, item.run)
     for (const child of item.children || []) registerMenuRuns(child)
   }
 
-  // 菜单动作分派：扩展项走扩展给的函数，编辑命令走编辑器命令通道，其余是符号动作。
+  // 菜单动作分派：插件项走插件给的函数，编辑命令走编辑器命令通道，其余是符号动作。
   function runEditorMenu(action) {
     closeSymbolMenu()
     const extRun = menuRuns.get(action)

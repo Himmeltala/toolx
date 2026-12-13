@@ -12,15 +12,15 @@
 
 ## 优先级
 
-工作区配置文件 > 本扩展设置 > Prettier 默认值。
+工作区配置文件 > 本插件设置 > Prettier 默认值。
 
-## 支持的扩展名
+## 支持的后缀
 
 `js` `jsx` `mjs` `cjs` `ts` `tsx` `mts` `cts` `json` `jsonc` `json5` `css` `scss` `less` `md` `markdown` `yaml` `yml` `html` `htm` `vue`
 
 ## 设置
 
-设置弹窗 → 「扩展」→「Prettier」。值存在本机服务端，改完立即生效。
+设置弹窗 → 「插件」→「Prettier」。值存在本机服务端，改完立即生效。
 
 | 设置 | 默认 | 对应 Prettier 选项 |
 | --- | --- | --- |

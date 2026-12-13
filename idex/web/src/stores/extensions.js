@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-04 19:40:00
  * @FilePath: \idex\web\src\stores\extensions.js
- * @Description: 扩展的安装状态；扩展随构建打进来，安装只记在本机。
+ * @Description: 插件的安装状态；插件随构建打进来，安装只记在本机。
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -17,7 +17,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
   // 上次见到的版本，变了就提示一次已更新。
   const versions = useLocalStorage('idex.extensions.versions', {})
   const updated = ref([])
-  // 扩展异步加载，清单到了自动补进列表。
+  // 插件异步加载，清单到了自动补进列表。
   const catalog = computed(() => extensionState.catalog)
 
   function itemOf(id) {

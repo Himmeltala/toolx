@@ -238,7 +238,7 @@ async function loadFiles() {
   }
 }
 
-// 符号查询走宿主：先收扩展提供的，再补语言服务器的工作区符号。
+// 符号查询走宿主：先收插件提供的，再补语言服务器的工作区符号。
 async function loadSymbols() {
   const query = symbolQuery.value
   if (!query) {

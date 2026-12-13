@@ -24,7 +24,7 @@ export function useCodeIndex({
   flash,
   client = api,
   disabledServers = () => new Set(),
-  // 扩展的悬停文本提供者：有内容就不问语言服务器。
+  // 插件的悬停文本提供者：有内容就不问语言服务器。
   hoverProvider = null,
 }) {
   // 查定义时的转圈，以及多个候选时的那张列表。
@@ -331,7 +331,7 @@ export function useCodeIndex({
     )
   }
 
-  // 悬停先问扩展，再问语言服务器。
+  // 悬停先问插件，再问语言服务器。
   function onHover({ path, line, character, x, y }) {
     if (path !== activePath.value) return
     if (!serverReady.value && !hoverProvider) return

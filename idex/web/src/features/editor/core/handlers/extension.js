@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-11-24 21:41:59
  * @FilePath: \idex\web\src\features\editor\core\handlers\extension.js
- * @Description: 取小写扩展名，处理器与注册表共用。
+ * @Description: 取小写后缀，处理器与注册表共用。
  */
 
 export function extensionOf(path) {

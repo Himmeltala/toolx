@@ -28,7 +28,7 @@ function clone(value) {
 }
 
 export const useSettingsStore = defineStore('settings', () => {
-  // 已安装扩展也贡献设置项。
+  // 已安装插件也贡献设置项。
   const serverSchema = ref([])
   const extensions = useExtensionsStore()
 
@@ -47,7 +47,7 @@ export const useSettingsStore = defineStore('settings', () => {
     for (const item of schema.value) out[item.key] = item.default
     return out
   })
-  // 草稿按落盘键存：扩展项带工作区后缀，普通项就是键本身。
+  // 草稿按落盘键存：插件项带工作区后缀，普通项就是键本身。
   function storageKeyOf(item) {
     return item.extensionId
       ? extensionSettingStorageKey(
@@ -58,7 +58,7 @@ export const useSettingsStore = defineStore('settings', () => {
       : item.key
   }
 
-  // 服务端已生效的值；扩展项没有存过就回默认值，和 get() 的兜底一致。
+  // 服务端已生效的值；插件项没有存过就回默认值，和 get() 的兜底一致。
   function savedOf(item) {
     if (item.extensionId) {
       return extensionSettingValue(
@@ -77,7 +77,7 @@ export const useSettingsStore = defineStore('settings', () => {
   )
   const dirtyCount = computed(() => dirtyKeys.value.length)
 
-  // 所有已安装扩展的设置按扩展 id 收拢，整份同步给后端；后端按约定键处理语言服务器。
+  // 所有已安装插件的设置按插件 id 收拢，整份同步给后端；后端按约定键处理语言服务器。
   // 只同步已保存值：弹窗里的草稿按保存按钮才生效。
   const backendSettings = computed(() =>
     extensionSettingValues(extensionRows.value, (key) => {
@@ -92,7 +92,7 @@ export const useSettingsStore = defineStore('settings', () => {
       .map((row) => row.server),
   )
 
-  // 读取顺序：草稿 → 服务端 → 默认值；扩展项与普通项同一套规则。
+  // 读取顺序：草稿 → 服务端 → 默认值；插件项与普通项同一套规则。
   function get(key) {
     const item = byKey.value.get(key)
     if (!item) {
@@ -109,8 +109,8 @@ export const useSettingsStore = defineStore('settings', () => {
     return item ? storageKeyOf(item) in draft : key in draft
   }
 
-  // 扩展视图组件用：按扩展 id 读它自己那几项，值变化时跟着响应。
-  // 同一个扩展复用一份入口，别让父组件每次渲染都换引用。
+  // 插件视图组件用：按插件 id 读它自己那几项，值变化时跟着响应。
+  // 同一个插件复用一份入口，别让父组件每次渲染都换引用。
   const settingsAccessors = new Map()
   function settingsFor(id) {
     if (!settingsAccessors.has(id)) {

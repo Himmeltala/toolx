@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-05 23:30:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-06 03:10:00
+ * @LastEditTime: 2026-12-13 20:04:00
  * @FilePath: \lib\exts\idex\archive-ext\src\ArchivePreview.vue
  * @Description: 归档预览：左列条目树，右侧看文本、图片或二进制提示；界面用插件自带的 Vuetify。
 -->
@@ -139,6 +139,7 @@ import {
   VProgressCircular,
   VTextField,
 } from 'vuetify/components'
+import { formatBytes } from '@toolx/web-shared/format'
 import { buildTree, flattenTree } from './archiveTree.js'
 
 const props = defineProps({
@@ -269,13 +270,6 @@ async function openEntry(node) {
   } finally {
     entryLoading.value = false
   }
-}
-
-function formatBytes(size) {
-  const value = Number(size) || 0
-  if (value < 1024) return `${value} B`
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`
-  return `${(value / 1024 / 1024).toFixed(1)} MB`
 }
 
 function formatTime(seconds) {

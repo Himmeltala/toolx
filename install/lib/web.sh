@@ -9,7 +9,7 @@
 # npm 自己写的 .package-lock.json 会省掉根条目，不能直接拿来比。
 ensure_deps() {
   local dir=$1
-  # 第三方扩展可能没带锁文件，那种情况退回 npm install。
+  # 第三方插件可能没带锁文件，那种情况退回 npm install。
   local have_lock=0
   [[ -f "$dir/package-lock.json" ]] && have_lock=1
   if [[ $have_lock -eq 1 && -d "$dir/node_modules" ]] \

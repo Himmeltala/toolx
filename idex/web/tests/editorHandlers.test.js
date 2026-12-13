@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-12 00:00:00
  * @FilePath: \idex\web\tests\editorHandlers.test.js
- * @Description: 语言处理器注册表：扩展名分派、服务器对齐、语言名与格式化默认值。
+ * @Description: 语言处理器注册表：后缀分派、服务器对齐、语言名与格式化默认值。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -20,13 +20,13 @@ const languageHandlers = [typescriptExt, vueExt, pythonExt, javaExt, shellExt]
 
 registerHandlers(languageHandlers)
 
-test('同一扩展名注册两次直接报错', () => {
+test('同一后缀注册两次直接报错', () => {
   const a = { id: 'a', extensions: ['x'] }
   const b = { id: 'b', extensions: ['x'] }
   assert.throws(() => buildIndex([a, b]), /x/)
 })
 
-test('扩展名分派到对应处理器', () => {
+test('后缀分派到对应处理器', () => {
   assert.equal(handlerOf('a.ts').id, 'typescript')
   assert.equal(handlerOf('a.tsx').id, 'typescript')
   assert.equal(handlerOf('a.vue').id, 'vue')
@@ -35,7 +35,7 @@ test('扩展名分派到对应处理器', () => {
   assert.equal(handlerOf('a.java').id, 'java')
 })
 
-test('未知扩展名回退 generic，且没有语言服务器', () => {
+test('未知后缀回退 generic，且没有语言服务器', () => {
   const generic = handlerOf('a.unknownext')
   assert.equal(generic.id, 'generic')
   assert.equal(generic.server, null)

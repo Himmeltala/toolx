@@ -90,7 +90,7 @@ class StreamRoutes:
             stream.unsubscribe(box)
 
     def _sse_extensions(self):
-        """后端扩展推给页面的事件流；页面断开就把订阅摘掉。"""
+        """后端插件推给页面的事件流；页面断开就把订阅摘掉。"""
         box = EXTENSION_HOST.subscribe_events()
         try:
             try:

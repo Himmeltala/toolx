@@ -3,7 +3,7 @@
 # @LastEditors: Himmeltala
 # @LastEditTime: 2026-12-12 00:00:00
 # @FilePath: \idex\src\idex\web\routes_extensions.py
-# @Description: 扩展的启用状态与设置接口：改完让 LSP 管理器把不用的语言服务器收掉。
+# @Description: 插件的启用状态与设置接口：改完让 LSP 管理器把不用的语言服务器收掉。
 
 from extension_host import EXTENSION_HOST
 
@@ -19,7 +19,7 @@ def set_enabled(handler, body):
 
 
 def set_settings(handler, body):
-    """按扩展 id 存设置；传空对象等于清空。"""
+    """按插件 id 存设置；传空对象等于清空。"""
     handler._check_write()
     settings = body.get("settings") if isinstance(body, dict) else None
     result = EXTENSION_HOST.set_extension_settings(settings if isinstance(settings, dict) else {})

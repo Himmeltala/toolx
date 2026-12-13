@@ -22,7 +22,7 @@ sys.path[:0] = [
 from web import ApiError
 import importlib.util
 
-# 转换实现已属于 office-ext 扩展，按路径加载它。
+# 转换实现已属于 office-ext 插件，按路径加载它。
 CONVERTER = REPO / "lib" / "exts" / "idex" / "office-ext" / "backend" / "office_converter.py"
 _spec = importlib.util.spec_from_file_location("office_converter", CONVERTER)
 office_converter = importlib.util.module_from_spec(_spec)

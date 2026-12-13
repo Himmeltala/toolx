@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-06 11:30:00
  * @FilePath: \idex\web\src\features\extensions\lib\workspace.js
- * @Description: 工作区符号查询：先收扩展提供的符号，再补语言服务器的工作区符号。
+ * @Description: 工作区符号查询：先收插件提供的符号，再补语言服务器的工作区符号。
  */
 import { api } from '../../../utils/api.js'
 import { extensionServicesFor } from './services.js'
@@ -42,7 +42,7 @@ export function createWorkspaceApi(host, fetchSymbols = api.workspaceSymbols) {
           if (clean) out.push(clean)
         }
       } catch (err) {
-        console.warn(`[idex] 扩展 ${extension.id} 的符号提供者出错`, err)
+        console.warn(`[idex] 插件 ${extension.id} 的符号提供者出错`, err)
       }
     }
     return out

@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 20:10:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-13 20:08:00
 # @FilePath: \lib\exts\idex\office-ext\backend\office_converter.py
 # @Description: Office 三件套预览：用 LibreOffice 无头转 PDF，按文件指纹缓存。
 
@@ -16,11 +16,15 @@ import threading
 import time
 from pathlib import Path
 
+from pathutil import within
 from web import ApiError
-from server_common import inside
 
 # 旧版 doc/xls/ppt 也交给 LibreOffice；pdf 本来就是目标格式，直接下发。
 OFFICE_EXTS = {"doc", "docx", "xls", "xlsx", "xlsm", "ppt", "pptx", "pdf"}
+# CSV 只导第一张表；xls 是二进制老格式，不在此列。
+SHEET_EXTS = {"xlsx", "xlsm"}
+# 字段分隔符 44（逗号）、文本分隔符 34（双引号）、字符集 76（UTF-8）、首行 1。
+CSV_FILTER = "csv:Text - txt - csv (StarCalc):44,34,76,1"
 OFFICE_MAX = 50 * 1024 * 1024
 CONVERT_TIMEOUT = 120
 CACHE_TTL = 7 * 24 * 3600
@@ -61,9 +65,10 @@ def _fingerprint(target):
     return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
 
-def _run_conversion(soffice, target, output):
+def _run_soffice(soffice, target, convert_to, pattern, label, take):
+    """跑一次无头转换，把第一个产物交给 take 处理；临时目录由这里负责清理。"""
     profile = tempfile.mkdtemp(prefix="idex-lo-")
-    staging = tempfile.mkdtemp(prefix="idex-pdf-")
+    staging = tempfile.mkdtemp(prefix="idex-out-")
     try:
         command = [
             soffice,
@@ -74,7 +79,7 @@ def _run_conversion(soffice, target, output):
             "--nofirststartwizard",
             "-env:UserInstallation=file://%s" % profile,
             "--convert-to",
-            "pdf",
+            convert_to,
             "--outdir",
             staging,
             str(target),
@@ -95,16 +100,30 @@ def _run_conversion(soffice, target, output):
         if proc.returncode != 0:
             message = (stderr or stdout or "").strip()
             raise ApiError(422, (message or "LibreOffice 转换失败")[:500])
-        produced = sorted(Path(staging).glob("*.pdf"))
+        produced = sorted(Path(staging).glob(pattern))
         if not produced:
-            raise ApiError(422, "LibreOffice 没有生成 PDF：%s" % os.path.basename(target))
-        # 先写临时名再改名，避免并发读到半截 PDF。
-        temp_out = output.with_suffix(".tmp")
-        shutil.copyfile(produced[0], temp_out)
-        os.replace(temp_out, output)
+            raise ApiError(
+                422,
+                "LibreOffice 没有生成 %s：%s" % (label, os.path.basename(target)),
+            )
+        return take(produced[0])
     finally:
         shutil.rmtree(profile, ignore_errors=True)
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def _run_conversion(soffice, target, output):
+    # 先写临时名再改名，避免并发读到半截 PDF；复制在 staging 清理前完成。
+    temp_out = output.with_suffix(".tmp")
+    _run_soffice(
+        soffice,
+        target,
+        "pdf",
+        "*.pdf",
+        "PDF",
+        lambda produced: shutil.copyfile(produced, temp_out),
+    )
+    os.replace(temp_out, output)
 
 
 def _kill_group(proc):
@@ -166,7 +185,7 @@ def preview_pdf(root, rel, cache_dir):
     if not rel:
         raise ApiError(400, "要给一个文件")
     target = os.path.join(root, rel)
-    if not inside(root, target):
+    if not within(target, root):
         raise ApiError(400, "路径要在工作副本里：%s" % rel)
     if not os.path.isfile(target):
         raise ApiError(404, "没有这个文件：%s" % rel)
@@ -196,3 +215,32 @@ def preview_pdf(root, rel, cache_dir):
                 pass
     _prune(cache_dir)
     return output
+
+
+def sheet_csv(root, rel):
+    """把工作区里的 xlsx/xlsm 第一张表转成 CSV；返回文件名与 UTF-8 BOM 字节。"""
+    rel = str(rel or "").strip().lstrip("/")
+    if not rel:
+        raise ApiError(400, "要给一个文件")
+    target = os.path.join(root, rel)
+    if not within(target, root):
+        raise ApiError(400, "路径要在工作副本里：%s" % rel)
+    if not os.path.isfile(target):
+        raise ApiError(404, "没有这个文件：%s" % rel)
+    ext = os.path.splitext(target)[1].lower().lstrip(".")
+    if ext not in SHEET_EXTS:
+        raise ApiError(400, "只支持 xlsx/xlsm 导出 CSV：%s" % rel)
+    if os.path.getsize(target) > OFFICE_MAX:
+        raise ApiError(413, "文件超过 %d MB，请下载后处理" % (OFFICE_MAX // (1024 * 1024)))
+    soffice = soffice_command()
+    if not soffice:
+        raise ApiError(503, "找不到 LibreOffice，装好 libreoffice 后再试")
+
+    data = _run_soffice(
+        soffice, target, CSV_FILTER, "*.csv", "CSV", lambda produced: produced.read_bytes()
+    )
+    # LibreOffice 可能自带 BOM，先去掉再统一补，保证只出现一次。
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    name = os.path.splitext(os.path.basename(target))[0] + ".csv"
+    return name, b"\xef\xbb\xbf" + data

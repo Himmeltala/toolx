@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-06 12:40:00
  * @FilePath: \idex\web\tests\extDecorations.test.js
- * @Description: 扩展装饰换算的回归：行样式、行尾文字、区间与 gutter，越界行夹回文档。
+ * @Description: 插件装饰换算的回归：行样式、行尾文字、区间与 gutter，越界行夹回文档。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'

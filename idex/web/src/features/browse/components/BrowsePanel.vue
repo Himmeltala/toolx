@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-12 18:48:07
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 19:38:00
+ * @LastEditTime: 2026-12-13 19:50:00
  * @FilePath: \idex\web\src\features\browse\components\BrowsePanel.vue
  * @Description: 浏览工作副本目录，预览、编辑、新建、重命名与删除文件。
 -->
@@ -365,7 +365,8 @@ function editorPane(tab) {
     loader: loadFile,
     saver: saveFile,
     beforeSave: beforeSaveFile,
-    initialMode: preferences.markdownMode,
+    // 视图偏好按处理器 id 记，核心不认识具体插件提供了哪些模式。
+    initialMode: preferences.viewModeOf(fileHandlerOf(tab.path, fileHandlers.value).id),
     handlers: fileHandlers.value,
     settings: editorSettings.value,
     markers: markers.value,
@@ -436,7 +437,7 @@ const {
     editorHost.hover({ path, text, line, character }, extensions.installed),
 })
 
-// 关掉的语言插件对应的服务器：设置项在各自的扩展分类里。
+// 关掉的语言插件对应的服务器：设置项在各自的插件分类里。
 function lspDisabledServers() {
   return new Set(settings.disabledLanguageServers)
 }
@@ -450,13 +451,13 @@ function capabilitiesOf(path) {
 }
 
 const editorViewProps = computed(() => ({
-  // 扩展补全与语言服务器结果合并，同名的先留扩展那条。
+  // 插件补全与语言服务器结果合并，同名的先留插件那条。
   complete: async ({ path, text, line, character, trigger }) => {
     const items = await editorHost.completions(
       { path, text, line, character, trigger },
       extensions.installed,
     )
-    // 没装语言服务器时只给扩展补全，不再发必然失败的请求。
+    // 没装语言服务器时只给插件补全，不再发必然失败的请求。
     if (!capabilitiesOf(path).completion) return { items }
     try {
       const data = await api.completion(props.ws.id, path, text, line, character, trigger)
@@ -464,11 +465,11 @@ const editorViewProps = computed(() => ({
       const seen = new Set(items.map((item) => item && item.label))
       return { items: [...items, ...more.filter((item) => item && !seen.has(item.label))] }
     } catch (err) {
-      // 语言服务器临时不可用不该拖累扩展补全。
+      // 语言服务器临时不可用不该拖累插件补全。
       return { items }
     }
   },
-  // 先问扩展（Prettier 有配置才接），不接再交给语言服务器。
+  // 先问插件（Prettier 有配置才接），不接再交给语言服务器。
   format: async ({ path, text }) => {
     const formatted = await editorHost.format({
       wsId: props.ws.id,
@@ -494,7 +495,7 @@ const editorViewProps = computed(() => ({
   notice: (text) => flash(text),
   theme: editorSettings.value.theme,
   diff: diffCache.value,
-  // 扩展装饰：行样式、行尾文字与 gutter，输入停下再由编辑器来问。
+  // 插件装饰：行样式、行尾文字与 gutter，输入停下再由编辑器来问。
   decorate: (path, text, line) =>
     editorHost.decorations(
       { wsId: props.ws.id, path, text, line },
@@ -566,7 +567,7 @@ const extensions = useExtensionsStore()
 const editorSettings = useEditorSettings()
 const shortcuts = useShortcutBindings()
 
-// 可编辑文件类型由扩展贡献：Markdown 的源码/视图/双栏不在核心，插件没装就只剩源码。
+// 可编辑文件类型由插件贡献：Markdown 的源码/视图/双栏不在核心，插件没装就只剩源码。
 const warnedHandlerConflicts = new Set()
 function warnHandlerConflicts(items) {
   for (let i = 0; i < items.length; i += 1) {
@@ -580,7 +581,7 @@ function warnHandlerConflicts(items) {
       if (warnedHandlerConflicts.has(key)) continue
       warnedHandlerConflicts.add(key)
       console.warn(
-        `[idex] 文件处理器冲突：${left.extension.id}/${left.value.id} 与 ${right.extension.id}/${right.value.id} 都声明了 ${shared.join('、')}，按扩展加载顺序取前者`,
+        `[idex] 文件处理器冲突：${left.extension.id}/${left.value.id} 与 ${right.extension.id}/${right.value.id} 都声明了 ${shared.join('、')}，按插件加载顺序取前者`,
       )
     }
   }
@@ -599,7 +600,7 @@ const { viewerFor, viewerLabel, viewerActionsOf, paneMode, viewerPane, heldPane 
   sourceView,
 })
 
-// 编辑区右键菜单：符号动作、编辑命令与扩展贡献项合成一张表。
+// 编辑区右键菜单：符号动作、编辑命令与插件贡献项合成一张表。
 const { symMenu, openSymbolMenu, runEditorMenu } = useBrowseSymbolMenu({
   wsId: () => props.ws.id,
   editorOf,
@@ -653,20 +654,25 @@ async function onTabAction(action) {
   const path = tabMenu.path
   if (!target || !path) return
   const editor = editorOf(path)
-  let text = editor && editor.path ? editor.text : undefined
-  // 预览器、过大文件占位或还没读内容的页签没有可用草稿，现读一份再交给动作。
-  if (text === undefined) {
-    try {
-      text = (await api.file(props.ws.id, path)).text || ''
-    } catch (err) {
-      toast(err.message, 'error')
-      return
+  let text
+  // 二进制预览的导出只认路径；把整份文件当文本读一遍既慢又可能读坏。
+  if (target.needsText !== false) {
+    text = editor && editor.path ? editor.text : undefined
+    // 预览器、过大文件占位或还没读内容的页签没有可用草稿，现读一份再交给动作。
+    if (text === undefined) {
+      try {
+        text = (await api.file(props.ws.id, path)).text || ''
+      } catch (err) {
+        toast(err.message, 'error')
+        return
+      }
     }
   }
   try {
     await target.run({
       text,
       path,
+      wsId: props.ws.id,
       editor: {
         settings: editorSettings.value,
         markers: markers.value,
@@ -712,7 +718,7 @@ async function locate(path) {
 // 文件的取数与落盘留在这一侧，编辑器只认路径和文本。
 const loadFile = (path) => api.file(props.ws.id, path)
 const statFile = (path) => api.stat(props.ws.id, path)
-// 落盘走这里：保存前给扩展一次改写机会，保存后通知扩展。
+// 落盘走这里：保存前给插件一次改写机会，保存后通知插件。
 const saveFile = async (path, text) => {
   const saved = await api.save(props.ws.id, path, text)
   editorHost.afterSave({ wsId: props.ws.id, path, text }, extensions.installed)
@@ -742,7 +748,7 @@ const selectionMenu = computed(() => [
   { action: 'selection-delete', label: '删除', icon: 'mdi-trash-can-outline', danger: true },
 ])
 
-// 扩展往资源管理器右键菜单加的项：节点信息与当前多选一起给。
+// 插件往资源管理器右键菜单加的项：节点信息与当前多选一起给。
 function explorerExtraMenu(node, info) {
   return editorHost.explorerMenuItems(
     {
@@ -771,10 +777,11 @@ watch(
   () => clearSelection(),
 )
 
-// 视图偏好属于界面：统一走浏览器存储的单选工具，组件只给参数与事件。
+// 视图偏好属于界面：按处理器 id 记在浏览器里，组件只给参数与事件。
 function rememberViewMode(payload) {
-  if (!payload || !payload.mode) return
-  preferences.markdownMode = payload.mode
+  if (!payload || !payload.mode || !payload.path) return
+  const handler = fileHandlerOf(payload.path, fileHandlers.value)
+  preferences.rememberViewMode(handler.id, payload.mode)
 }
 
 function pick(node) {
@@ -1095,9 +1102,9 @@ const {
 })
 
 // 回来时把树摊回原来的层次，读出停着的那一个页签，草稿跟着放回去；其余页签等点开再读。
-// 浏览页给扩展的常用能力：发提示、按行打开文件。
+// 浏览页给插件的常用能力：发提示、按行打开文件。
 
-// 状态栏上的扩展条目，点一下执行自己的命令。文案可以是函数，跟着当前文件变。
+// 状态栏上的插件条目，点一下执行自己的命令。文案可以是函数，跟着当前文件变。
 const statusbarEntries = computed(() =>
   extensionHost
     .contributions('statusbar.items', extensions.installed)
@@ -1146,7 +1153,7 @@ const statusbarItems = computed(() =>
           props: component ? value.component.props || {} : {},
         }
       } catch (err) {
-        console.warn(`[idex] 扩展 ${extension.id} 的状态栏条目 ${value.id} 出错`, err)
+        console.warn(`[idex] 插件 ${extension.id} 的状态栏条目 ${value.id} 出错`, err)
         return null
       }
     })
@@ -1157,7 +1164,7 @@ function runStatusbarItem(item) {
   try {
     item.run(statusbarContext(item.extension || ''))
   } catch (err) {
-    toast(err && err.message ? err.message : '扩展命令出错', 'error')
+    toast(err && err.message ? err.message : '插件命令出错', 'error')
   }
 }
 

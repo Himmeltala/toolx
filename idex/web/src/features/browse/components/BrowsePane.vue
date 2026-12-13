@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-13 01:58:18
  * @FilePath: \idex\web\src\features\browse\components\BrowsePane.vue
- * @Description: 单个页签的内容区：扩展预览、过大文件占位或编辑器；具体能力由父组件打包传入。
+ * @Description: 单个页签的内容区：插件预览、过大文件占位或编辑器；具体能力由父组件打包传入。
 -->
 <template>
   <div class="pane">

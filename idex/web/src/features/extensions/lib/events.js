@@ -41,7 +41,7 @@ export function emitEvent(name, payload) {
       callback(payload)
       sent += 1
     } catch (err) {
-      console.warn(`[idex] 扩展事件 ${name} 的回调出错`, err)
+      console.warn(`[idex] 插件事件 ${name} 的回调出错`, err)
     }
   }
   return sent

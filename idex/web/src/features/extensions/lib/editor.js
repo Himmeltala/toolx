@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-04 19:40:00
  * @FilePath: \idex\web\src\features\extensions\lib\editor.js
- * @Description: 编辑器上的扩展用法：右键菜单项与格式化器，建立在通用宿主之上。
+ * @Description: 编辑器上的插件用法：右键菜单项与格式化器，建立在通用宿主之上。
  */
 import { extensionServicesFor } from './services.js'
 
@@ -14,7 +14,7 @@ function extensionOf(path) {
   return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
 }
 
-// 格式化器认领文件：扩展名清单或自定义判断。
+// 格式化器认领文件：后缀清单或自定义判断。
 function claims(formatter, path) {
   try {
     if (typeof formatter.test === 'function') return !!formatter.test(path)
@@ -68,8 +68,8 @@ export function createEditorApi(host) {
         const mapped = mapMenuItem(extension, item, ctx, item.id)
         if (mapped) items.push(mapped)
       } catch (err) {
-        // 一个扩展的一项写错，不该把整张菜单拖垮。
-        console.warn(`[idex] 扩展 ${extension.id} 的菜单项 ${item.id} 出错`, err)
+        // 一个插件的一项写错，不该把整张菜单拖垮。
+        console.warn(`[idex] 插件 ${extension.id} 的菜单项 ${item.id} 出错`, err)
       }
     }
     return items
@@ -98,7 +98,7 @@ export function createEditorApi(host) {
         if (Array.isArray(out)) items.push(...out)
         else if (out && Array.isArray(out.items)) items.push(...out.items)
       } catch (err) {
-        console.warn(`[idex] 扩展 ${extension.id} 的补全提供者出错`, err)
+        console.warn(`[idex] 插件 ${extension.id} 的补全提供者出错`, err)
       }
     }
     return items
@@ -114,7 +114,7 @@ export function createEditorApi(host) {
         })
         if (typeof text === 'string' && text) return text
       } catch (err) {
-        console.warn(`[idex] 扩展 ${extension.id} 的悬停提供者出错`, err)
+        console.warn(`[idex] 插件 ${extension.id} 的悬停提供者出错`, err)
       }
     }
     return ''
@@ -131,7 +131,7 @@ export function createEditorApi(host) {
         })
         if (Array.isArray(list)) found.push(...list)
       } catch (err) {
-        console.warn(`[idex] 扩展 ${extension.id} 的诊断提供者出错`, err)
+        console.warn(`[idex] 插件 ${extension.id} 的诊断提供者出错`, err)
       }
     }
     return found
@@ -157,7 +157,7 @@ export function createEditorApi(host) {
     return null
   }
 
-  // 资源管理器右键菜单：按文件类型或 when 认领，动作 id 带扩展前缀，跑的时候现拼上下文。
+  // 资源管理器右键菜单：按文件类型或 when 认领，动作 id 带插件前缀，跑的时候现拼上下文。
   function explorerMenuItems(ctx, enabled) {
     const items = []
     for (const { extension, value: item } of host.contributions('explorer.menus', enabled)) {
@@ -165,7 +165,7 @@ export function createEditorApi(host) {
       try {
         if (typeof item.when === 'function' && !item.when(ctx)) continue
       } catch (err) {
-        console.warn(`[idex] 扩展 ${extension.id} 的资源管理器菜单 ${item.id} 判断出错`, err)
+        console.warn(`[idex] 插件 ${extension.id} 的资源管理器菜单 ${item.id} 判断出错`, err)
         continue
       }
       if ((typeof item.test === 'function' || Array.isArray(item.extensions))
@@ -208,7 +208,7 @@ export function createEditorApi(host) {
         })
         if (typeof out === 'string') text = out
       } catch (err) {
-        console.warn(`[idex] 扩展 ${extension.id} 的保存前钩子出错`, err)
+        console.warn(`[idex] 插件 ${extension.id} 的保存前钩子出错`, err)
       }
     }
     return text
@@ -223,11 +223,11 @@ export function createEditorApi(host) {
           settings: host.settingsOf(extension),
           services: extensionServicesFor(extension.id),
         }))
-        .catch((err) => console.warn(`[idex] 扩展 ${extension.id} 的保存后钩子出错`, err))
+        .catch((err) => console.warn(`[idex] 插件 ${extension.id} 的保存后钩子出错`, err))
     }
   }
 
-  // 编辑器装饰：行、区间与 gutter 三类，按顺序取各扩展的结果再合并。
+  // 编辑器装饰：行、区间与 gutter 三类，按顺序取各插件的结果再合并。
   async function decorations(ctx, enabled) {
     const out = { lines: [], marks: [], gutter: [] }
     for (const { extension, value: provide } of host.contributions('editor.decorations', enabled)) {
@@ -242,7 +242,7 @@ export function createEditorApi(host) {
           if (data && Array.isArray(data[key])) out[key].push(...data[key])
         }
       } catch (err) {
-        console.warn(`[idex] 扩展 ${extension.id} 的装饰提供者出错`, err)
+        console.warn(`[idex] 插件 ${extension.id} 的装饰提供者出错`, err)
       }
     }
     // 一次画太多会把编辑器拖住，三类各封顶。

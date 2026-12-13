@@ -10,7 +10,7 @@
   <div class="cm-shell">
     <div ref="host" class="cm-host" />
     <EditorFindBar :controller="findCtl" />
-    <!-- 扩展卡片的浮层：位置由宿主定，内容组件由插件给。 -->
+    <!-- 插件卡片的浮层：位置由宿主定，内容组件由插件给。 -->
     <Teleport to="body">
       <div
         v-if="extHoverState.visible"
@@ -94,7 +94,7 @@ const props = defineProps({
   diff: { type: Object, default: () => ({}) },
   // 按住 Ctrl 悬浮符号时问有没有定义，有才画下划线。
   canDefine: { type: Function, default: null },
-  // 扩展装饰：收 (path, text) 回 { lines, marks, gutter }，输入停下再问。
+  // 插件装饰：收 (path, text) 回 { lines, marks, gutter }，输入停下再问。
   decorate: { type: Function, default: null },
 })
 
@@ -117,7 +117,7 @@ const language = new Compartment()
 const appearance = new Compartment()
 const minimapConf = new Compartment()
 const keymapConf = new Compartment()
-// 扩展没给 gutter 标记时不挂那条 gutter，免得白占一列。
+// 插件没给 gutter 标记时不挂那条 gutter，免得白占一列。
 const extGutterConf = new Compartment()
 let extGutterOn = false
 let decorTimer = 0
@@ -239,7 +239,7 @@ function completeAt(args) {
 }
 
 async function completionSource(context) {
-  // 扩展补全不依赖语言服务器，只要有语言处理就算候选。
+  // 插件补全不依赖语言服务器，只要有语言处理就算候选。
   if (!handlerOf(props.path).cmLanguage(props.path)) return null
   const text = currentText()
   const anchor = completionAnchor(text, context.pos)
@@ -280,7 +280,7 @@ async function formatDocument() {
   }
   if (!snapshotMatches(view.state.doc.toString(), text)) return
   if (!data) return
-  // 扩展（Prettier）直接给整篇文本；语言服务器给区间改动。
+  // 插件（Prettier）直接给整篇文本；语言服务器给区间改动。
   if (typeof data.text === 'string') {
     if (data.text !== view.state.doc.toString()) {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: data.text } })
@@ -486,7 +486,7 @@ function hintResolver() {
   return (symbol) => props.canDefine({ ...symbol, path: props.path })
 }
 
-// 扩展装饰：输入停下再问一次，序号对不上就丢掉回来晚的结果。
+// 插件装饰：输入停下再问一次，序号对不上就丢掉回来晚的结果。
 function scheduleDecorations(delay = 0) {
   if (typeof props.decorate !== 'function') return
   clearTimeout(decorTimer)
@@ -504,7 +504,7 @@ async function runDecorations() {
   try {
     spec = await props.decorate(path, text, line)
   } catch (err) {
-    console.warn('[idex] 扩展装饰出错', err)
+    console.warn('[idex] 插件装饰出错', err)
     return
   }
   if (seq !== decorSeq || !view || props.path !== path) return
@@ -632,7 +632,7 @@ watch(
   },
 )
 
-// 扩展安装状态或宿主提供者换了，按当前文本重问一次。
+// 插件安装状态或宿主提供者换了，按当前文本重问一次。
 watch(
   () => props.decorate,
   () => scheduleDecorations(),

@@ -4,7 +4,7 @@
 # @LastEditors: Himmeltala
 # @LastEditTime: 2026-12-12 00:00:00
 # @FilePath: \idex\src\idex\web\extension_host.py
-# @Description: 扩展的后端宿主：收编各扩展 backend/index.py 的贡献点，按安装状态启停。
+# @Description: 插件的后端宿主：收编各插件 backend/index.py 的贡献点，按安装状态启停。
 
 import importlib.util
 import json
@@ -15,7 +15,7 @@ import threading
 import traceback
 from pathlib import Path
 
-# 后端扩展接口版本，与前端保持同一套编号。
+# 后端插件接口版本，与前端保持同一套编号。
 BACKEND_API = 3
 
 
@@ -24,7 +24,7 @@ def _log(text):
 
 
 def _merge_options(base, extra):
-    """初始化选项按层合并，扩展作者只写要改的键。"""
+    """初始化选项按层合并，插件作者只写要改的键。"""
     merged = dict(base)
     for name, value in extra.items():
         if isinstance(value, dict) and isinstance(merged.get(name), dict):
@@ -92,10 +92,10 @@ class BackendHost:
             self._event_subs.discard(box)
 
     def push_event(self, extension_id, event, data=None):
-        """扩展推一条事件给页面；没安装、名字不对或数据不能转 JSON 都丢掉。"""
+        """插件推一条事件给页面；没安装、名字不对或数据不能转 JSON 都丢掉。"""
         if not isinstance(event, str) or not event or len(event) > 120:
             return False
-        # 只认当前启用的扩展：没安装或已停用的不能往页面推。
+        # 只认当前启用的插件：没安装或已停用的不能往页面推。
         if extension_id not in self._activated:
             return False
         payload = {"extension": extension_id, "event": event, "data": data}
@@ -150,7 +150,7 @@ class BackendHost:
         if version != BACKEND_API:
             raise RuntimeError("接口版本必须是 %s，实际是 %s" % (BACKEND_API, version))
         if any(record["id"] == extension_id for record in self._records):
-            raise RuntimeError("扩展 id 重复：%s" % extension_id)
+            raise RuntimeError("插件 id 重复：%s" % extension_id)
         contributes = extension.get("contributes") or {}
         if not isinstance(contributes, dict):
             raise RuntimeError("contributes 必须是字典")
@@ -214,7 +214,7 @@ class BackendHost:
             if not isinstance(route, str) or not route or not callable(handler):
                 continue
             if route in target:
-                _log("扩展 %s 的路由 %s 重复，已跳过" % (extension_id, route))
+                _log("插件 %s 的路由 %s 重复，已跳过" % (extension_id, route))
                 continue
             target[route] = handler
 
@@ -226,7 +226,7 @@ class BackendHost:
                 continue
             key = ext.lower().lstrip(".")
             if key in self.converters:
-                _log("扩展 %s 的预览转换 %s 重复，已跳过" % (extension_id, key))
+                _log("插件 %s 的预览转换 %s 重复，已跳过" % (extension_id, key))
                 continue
             self.converters[key] = handler
 
@@ -288,7 +288,7 @@ class BackendHost:
             try:
                 command.extend(shlex.split(extra))
             except ValueError as exc:
-                _log("扩展 %s 的启动参数解析失败：%s" % (key, exc))
+                _log("插件 %s 的启动参数解析失败：%s" % (key, exc))
         configured["command"] = tuple(command)
 
         options = _json_object(settings.get("options"))
@@ -300,7 +300,7 @@ class BackendHost:
         return configured
 
     def set_extension_settings(self, settings):
-        """前端把已安装扩展的设置整份同步过来；只有字符串键的字典项收下。"""
+        """前端把已安装插件的设置整份同步过来；只有字符串键的字典项收下。"""
         clean = {}
         for extension_id, values in (settings or {}).items():
             if not isinstance(extension_id, str) or not extension_id or not isinstance(values, dict):

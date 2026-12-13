@@ -50,7 +50,7 @@ defineProps({
   activePath: { type: String, default: '' },
   // 拖拽中：{ active, path, drop }，由 useBrowseTabDrag 维护。
   drag: { type: Object, default: () => ({ active: false, path: '', drop: -1 }) },
-  // 页签图标按文件名取；父组件把扩展图标表包一层传进来。
+  // 页签图标按文件名取；父组件把插件图标表包一层传进来。
   iconOf: { type: Function, required: true },
 })
 const emit = defineEmits(['select', 'pointer-down', 'close', 'menu'])

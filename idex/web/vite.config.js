@@ -23,7 +23,7 @@ export default defineToolConfig({
     '@xterm/xterm',
     '@xterm/addon-fit',
     'highlight.js',
-    // 扩展各自带 CodeMirror 依赖，去重后主题与语言扩展共用一份实例。
+    // 插件各自带 CodeMirror 依赖，去重后主题与语言插件共用一份实例。
     '@codemirror/state',
     '@codemirror/view',
     '@codemirror/language',

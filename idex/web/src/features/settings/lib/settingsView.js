@@ -37,7 +37,7 @@ export function filterSettings(schema, text, options = {}) {
   })
 }
 
-// 一行所在的分类路径：系统登记表写成「系统 + 分类」，扩展行自带含「扩展」的完整路径。
+// 一行所在的分类路径：系统登记表写成「系统 + 分类」，插件行自带含「插件」的完整路径。
 export function groupPathOf(item) {
   if (item && Array.isArray(item.groupPath) && item.groupPath.length) return item.groupPath
   return ['系统', (item && item.group) || '其他']
@@ -77,7 +77,7 @@ function leavesFirst(nodes) {
   return nodes
 }
 
-// 左侧导航树：顶层只有系统与扩展，扩展下的分类可嵌套任意层；同一段路径只建一个节点。
+// 左侧导航树：顶层只有系统与插件，插件下的分类可嵌套任意层；同一段路径只建一个节点。
 export function navTree(schema) {
   const roots = []
   const nodes = new Map()

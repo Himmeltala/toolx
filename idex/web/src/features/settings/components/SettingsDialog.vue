@@ -137,7 +137,7 @@ const open = computed({
   set: (value) => emit('update:modelValue', value),
 })
 
-// 打开时重新取一次：扩展的配色与语言服务器名单可能刚变过。
+// 打开时重新取一次：插件的配色与语言服务器名单可能刚变过。
 watch(open, (on) => {
   if (on) settings.load(true).catch(() => {})
 })
@@ -145,7 +145,7 @@ watch(open, (on) => {
 const dirtySet = computed(() => new Set(settings.dirtyKeys))
 const searching = computed(() => !!query.value.trim() || onlyModified.value)
 
-// 导航是树：顶层只有系统与扩展，扩展下的分类层级不限。折叠状态只记在带子节点的节点上。
+// 导航是树：顶层只有系统与插件，插件下的分类层级不限。折叠状态只记在带子节点的节点上。
 const tree = computed(() => navTree(settings.schema))
 const leafKeys = computed(() => {
   const keys = []

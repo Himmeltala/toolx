@@ -175,7 +175,7 @@ function onDrop(event) {
 const open = computed(() => props.expanded[key.value] === true)
 const state = computed(() => props.cache[key.value] || EMPTY)
 
-// 目录也给扩展一次机会：state 里带上收起还是展开；没命中再回落到内置文件夹图标。
+// 目录也给插件一次机会：state 里带上收起还是展开；没命中再回落到内置文件夹图标。
 const iconInfo = computed(() => {
   const name = props.nameOf(props.node)
   const hit = props.iconOf ? props.iconOf(name, { dir: isDir.value, open: open.value }) : null

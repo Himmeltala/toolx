@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-13 01:42:44
  * @FilePath: \idex\web\tests\filePaneRegistry.test.js
- * @Description: idex 文件视图分派：扩展处理器优先，未匹配的文本回落源码。
+ * @Description: idex 文件视图分派：插件处理器优先，未匹配的文本回落源码。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -29,7 +29,7 @@ const markdown = {
   ],
 }
 
-test('扩展处理器优先并保留自己的视图列表', () => {
+test('插件处理器优先并保留自己的视图列表', () => {
   assert.equal(handlerOf('README.md', [markdown]).id, 'markdown')
   assert.equal(defaultModeOf('README.md', [markdown]), 'split')
   assert.deepEqual(modesOf('README.md', [markdown]).map((mode) => mode.id), ['source', 'render', 'split'])
@@ -47,7 +47,7 @@ test('代码与纯文本都走内置源码视图', () => {
   assert.equal(handlerOf('Makefile', []).id, 'plain')
 })
 
-test('test 函数也能匹配扩展处理器', () => {
+test('test 函数也能匹配插件处理器', () => {
   const special = {
     id: 'special',
     test: (path) => path.endsWith('SPECIAL'),

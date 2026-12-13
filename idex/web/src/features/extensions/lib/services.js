@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-06 02:00:00
  * @FilePath: \idex\web\src\features\extensions\lib\services.js
- * @Description: 扩展能用的 idex 能力：宿主登记的那部分加事件总线，按扩展 id 包一层命名空间。
+ * @Description: 插件能用的 idex 能力：宿主登记的那部分加事件总线，按插件 id 包一层命名空间。
  */
 
 import { emitEvent, onEvent, onceEvent } from './events.js'
@@ -36,7 +36,7 @@ export function clearExtensionServices(keys = null) {
   scoped.clear()
 }
 
-// 组件与 activate 拿到的公共部分：宿主能力 + 订阅接口；发事件要按扩展 id 包一层。
+// 组件与 activate 拿到的公共部分：宿主能力 + 订阅接口；发事件要按插件 id 包一层。
 export function extensionServices() {
   return {
     ...services,
@@ -57,7 +57,7 @@ export function extensionServicesFor(extensionId) {
       once: onceEvent,
       emit(name, payload) {
         if (typeof name !== 'string' || !name.startsWith(prefix)) {
-          console.warn(`[idex] 扩展 ${id} 只能发 ${prefix}* 事件，已拦下：${name}`)
+          console.warn(`[idex] 插件 ${id} 只能发 ${prefix}* 事件，已拦下：${name}`)
           return 0
         }
         return emitEvent(name, payload)

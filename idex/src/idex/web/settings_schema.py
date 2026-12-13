@@ -95,7 +95,7 @@ CURSOR_LABELS = (("block", "方块"), ("bar", "竖线"), ("underline", "下划�
 
 
 def theme_choices():
-    """自动跟随界面由核心提供，其余配色由扩展贡献。"""
+    """自动跟随界面由核心提供，其余配色由插件贡献。"""
     try:
         from extension_host import EXTENSION_HOST
 
@@ -106,7 +106,7 @@ def theme_choices():
 
 
 def icon_theme_choices() -> tuple:
-    """内置图标由核心提供，其余主题由已启用的图标扩展贡献。"""
+    """内置图标由核心提供，其余主题由已启用的图标插件贡献。"""
     try:
         from extension_host import EXTENSION_HOST
 
@@ -221,7 +221,7 @@ def _clean_shortcuts(value):
 
 
 def _clean_theme(value):
-    """配色 id 只收核心与扩展当前登记过的，认不出回落到跟随界面。"""
+    """配色 id 只收核心与插件当前登记过的，认不出回落到跟随界面。"""
     if not isinstance(value, str):
         return "auto"
     text = value.strip()[:64]
@@ -281,7 +281,7 @@ SETTINGS = (
              description="按编辑器主题给缩略图文字上色；关掉只画单色轮廓。",
              group="编辑器", section="外观", order=36),
     _setting("ui.icon_theme", "enum", "icons", "文件图标主题",
-             description="资源管理器与变更面板的图标主题；候选来自已启用的图标扩展。",
+             description="资源管理器与变更面板的图标主题；候选来自已启用的图标插件。",
              group="编辑器", section="外观", order=37, choices=icon_theme_choices),
     # 提交记录
     _setting("log.line_style", "enum", "default", "时间线线条",
@@ -411,7 +411,7 @@ def is_extension_key(key):
 
 
 def clean_extension_value(value):
-    """扩展设置的类型由插件前端声明，服务端只收能原样存盘的标量或字符串列表。"""
+    """插件设置的类型由插件前端声明，服务端只收能原样存盘的标量或字符串列表。"""
     if isinstance(value, bool) or isinstance(value, (int, float)):
         return True, value
     if isinstance(value, str):
@@ -423,7 +423,7 @@ def clean_extension_value(value):
 
 
 def values_flat(document):
-    """从存储取出扁平值：登记过的键一个不少，缺的与写坏的都按默认；扩展键原样带回。"""
+    """从存储取出扁平值：登记过的键一个不少，缺的与写坏的都按默认；插件键原样带回。"""
     stored = _stored(document)
     out = {}
     for setting in SETTINGS:

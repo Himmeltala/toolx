@@ -226,7 +226,7 @@ class Handler(NodeRoutes, JvmRoutes, JobRoutes, WorkspacesRoutes, StreamRoutes, 
             result = handler(self, method, query, body)
             if result is not _NOT_HANDLED:
                 return result
-        # 扩展贡献的只读路由；内置路由优先。
+        # 插件贡献的只读路由；内置路由优先。
         ext_reader = EXTENSION_HOST.read_routes.get(route)
         if ext_reader is not None and method == "GET":
             result = ext_reader(self, method, query, body)

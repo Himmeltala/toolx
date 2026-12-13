@@ -9,12 +9,12 @@ import os
 import shutil
 import subprocess
 
-# 服务器由扩展的后端贡献点注册进来；没装语言扩展时为空。
+# 服务器由插件的后端贡献点注册进来；没装语言插件时为空。
 SERVERS = {}
 
 
 def register_servers(mapping):
-    """扩展贡献的语言服务器：缺 command/title 的条目忽略，同 id 后注册的覆盖。"""
+    """插件贡献的语言服务器：缺 command/title 的条目忽略，同 id 后注册的覆盖。"""
     for key, entry in (mapping or {}).items():
         if not isinstance(key, str) or not key:
             continue
@@ -76,7 +76,7 @@ def which_node():
 
 
 def server_key(path):
-    """按扩展名找语言，找不到返回空串。"""
+    """按后缀找语言，找不到返回空串。"""
     suffix = os.path.splitext(str(path or ""))[1].lower()
     for key, entry in SERVERS.items():
         if suffix in entry["suffixes"]:

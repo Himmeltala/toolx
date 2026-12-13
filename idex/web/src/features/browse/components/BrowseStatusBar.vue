@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-06 05:00:00
  * @FilePath: \idex\web\src\features\browse\components\BrowseStatusBar.vue
- * @Description: 浏览页底部状态栏：光标位置、语言、语言服务器、扩展条目与编码。
+ * @Description: 浏览页底部状态栏：光标位置、语言、语言服务器、插件条目与编码。
 -->
 <template>
   <div v-if="visible" class="statusbar">
@@ -13,7 +13,7 @@
     </button>
     <span class="cell">{{ languageLabel }}</span>
     <span class="cell" :class="{ muted: !serverReady }" :title="serverTitle">{{ serverLabel }}</span>
-    <!-- 扩展往状态栏放的小条目。 -->
+    <!-- 插件往状态栏放的小条目。 -->
     <button
       v-for="item in items"
       :key="`${item.extension || ''}.${item.id}`"

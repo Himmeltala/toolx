@@ -40,7 +40,7 @@ function catalog() {
   ]
 }
 
-test('设置键带扩展前缀', () => {
+test('设置键带插件前缀', () => {
   assert.equal(extensionSettingKey('prettier', 'semi'), 'extension.prettier.semi')
 })
 
@@ -50,18 +50,18 @@ test('不合法设置行被丢掉，合法的补上分类与图标', () => {
   assert.equal(rows.length, 1)
   assert.equal(rows[0].key, 'extension.prettier.semi')
   assert.equal(rows[0].group, 'Prettier')
-  // 扩展分类路径的顶层固定是「扩展」。
-  assert.deepEqual(rows[0].groupPath, ['扩展', 'Prettier'])
+  // 插件分类路径的顶层固定是「插件」。
+  assert.deepEqual(rows[0].groupPath, ['插件', 'Prettier'])
   assert.equal(rows[0].icon, 'mdi-code-json')
   assert.equal(rows[0].extensionId, 'prettier')
   assert.equal(warnings.length, 3)
 })
 
-test('没安装的扩展不贡献设置项', () => {
+test('没安装的插件不贡献设置项', () => {
   assert.deepEqual(extensionSettingRows(catalog(), []), [])
 })
 
-test('分类路径取自插件声明：字符串一层，数组可嵌套，非法值回落扩展名', () => {
+test('分类路径取自插件声明：字符串一层，数组可嵌套，非法值回落后缀', () => {
   const rows = extensionSettingRows(
     [
       {
@@ -87,9 +87,9 @@ test('分类路径取自插件声明：字符串一层，数组可嵌套，非�
     ],
     ['lang', 'bad'],
   )
-  assert.deepEqual(rows[0].groupPath, ['扩展', '语言', 'X'])
+  assert.deepEqual(rows[0].groupPath, ['插件', '语言', 'X'])
   assert.equal(rows[0].group, 'X')
-  assert.deepEqual(rows[1].groupPath, ['扩展', '坏值'])
+  assert.deepEqual(rows[1].groupPath, ['插件', '坏值'])
 })
 
 test('设置组绑定语言服务器时，自动带齐标准项与服务器 id', () => {
@@ -148,7 +148,7 @@ test('绑定语言服务器的约定键类型不对就丢掉', () => {
   assert.equal(warnings.length, 1)
 })
 
-test('设置按扩展 id 收拢成后端同步值表', () => {
+test('设置按插件 id 收拢成后端同步值表', () => {
   const rows = [
     { extensionId: 'python', extensionKey: 'enabled', key: 'extension.python.enabled' },
     { extensionId: 'python', extensionKey: 'args', key: 'extension.python.args' },

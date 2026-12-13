@@ -12,6 +12,8 @@
     "build": "node -e \"\""
   },
   "dependencies": {
-    "pdfjs-dist": "^6.5.438"
+    "@toolx/web-shared": "file:../../../web-shared",
+    "pdfjs-dist": "^6.5.438",
+    "vuetify": "^3.13.8"
   }
 }

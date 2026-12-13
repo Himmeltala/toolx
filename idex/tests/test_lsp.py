@@ -581,7 +581,7 @@ class LspManagers(unittest.TestCase):
         try:
             manager.definition("ws1", str(self.root), "target.py", "x\n", 0, 0)
             self.assertIn(("ws1", "python"), manager.instances)
-            # 扩展停用后服务器不再登记，实例要立刻收掉。
+            # 插件停用后服务器不再登记，实例要立刻收掉。
             del lspmod.SERVERS["python"]
             manager.prune_servers()
             self.assertNotIn(("ws1", "python"), manager.instances)

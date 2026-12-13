@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-13 01:19:44
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:57:40
+ * @LastEditTime: 2026-12-13 20:04:00
  * @FilePath: \lib\exts\idex\markdown-ext\src\TextEditor.vue
  * @Description: Markdown 源码编辑：按语言着色并带行号的文本编辑框。
 -->
@@ -24,7 +24,7 @@ import EditorPane from './EditorPane.vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
-  // 由各类型的处理器给：代码取扩展名对应的语言，markdown 固定，纯文本为空。
+  // 由各类型的处理器给：代码取后缀对应的语言，markdown 固定，纯文本为空。
   language: { type: String, default: '' },
   markers: { type: Object, default: () => ({}) },
 })

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-13 01:10:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:42:44
+ * @LastEditTime: 2026-12-13 20:06:00
  * @FilePath: \lib\exts\idex\markdown-ext\src\MarkdownView.vue
  * @Description: Markdown 预览渲染，Mermaid 图支持右键下载与复制 PNG。
 -->
@@ -23,8 +23,9 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ContextMenu, useToast } from '@toolx/web-shared/feedbacks'
+import { downloadBlob } from '@toolx/web-shared/files'
 import { formatTime } from '@toolx/web-shared/format'
-import { copyImageBlob, downloadBlob, svgToPngBlob } from './image.js'
+import { copyImageBlob, svgToPngBlob } from './image.js'
 import { renderMarkdown } from './markdown.js'
 import { useMermaid } from './useMermaid.js'
 

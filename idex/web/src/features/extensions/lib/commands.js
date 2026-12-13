@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-04 21:10:00
  * @FilePath: \idex\web\src\features\extensions\lib\commands.js
- * @Description: 扩展命令与快捷键：命令面板列出来执行，快捷键按声明全局匹配。
+ * @Description: 插件命令与快捷键：命令面板列出来执行，快捷键按声明全局匹配。
  */
 import { extensionServicesFor } from './services.js'
 
@@ -28,7 +28,7 @@ export function createCommandApi(host) {
     return commands
   }
 
-  // 快捷键写扩展内部命令 id，这里换成带前缀的全局 id。
+  // 快捷键写插件内部命令 id，这里换成带前缀的全局 id。
   function keybindings(enabled) {
     const commands = new Map(list(enabled).map((item) => [item.id, item]))
     const bindings = []
