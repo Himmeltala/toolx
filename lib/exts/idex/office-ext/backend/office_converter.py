@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 20:10:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-13 20:14:00
+# @LastEditTime: 2026-12-13 20:17:00
 # @FilePath: \lib\exts\idex\office-ext\backend\office_converter.py
 # @Description: Office 三件套预览：用 LibreOffice 无头转 PDF，按文件指纹缓存。
 
@@ -43,6 +43,8 @@ MARKDOWN_MAX = 30 * 1024 * 1024
 # pandoc 的 GFM 图片可能写成 `](media/x.png)` 或 `<img src=".../x.png">`。
 MEDIA_LINK = re.compile(r"\]\(([^)\s]+)\)")
 MEDIA_SRC = re.compile(r'src="([^"]+)"')
+IMG_TAG = re.compile(r"<img\s+([^>]*?)/?>", re.I)
+IMG_ATTR = re.compile(r'([a-zA-Z-]+)="([^"]*)"')
 CACHE_TTL = 7 * 24 * 3600
 CACHE_MAX_BYTES = 1024 ** 3
 # 同时只让少量 LibreOffice 进程跑，避免一次预览把整机 CPU 吃满。
@@ -308,6 +310,21 @@ def _embed_media(text, folder):
     return output
 
 
+def _img_to_markdown(text):
+    """pandoc 的 GFM 会把带属性的图片写成 <img>；idex 渲染器不放行原始 HTML，改回图片语法。"""
+    def repl(match):
+        attrs = dict(IMG_ATTR.findall(match.group(1)))
+        src = attrs.get("src", "")
+        if not src:
+            return match.group(0)
+        alt = attrs.get("alt", "").replace("]", "\\]")
+        title = attrs.get("title", "")
+        suffix = ' "%s"' % title.replace('"', '\\"') if title else ""
+        return "![%s](%s%s)" % (alt, src, suffix)
+
+    return IMG_TAG.sub(repl, text)
+
+
 def docx_markdown(root, rel):
     """把工作区里的 docx 用 pandoc 转成 GFM；图片内嵌为 data URI。"""
     rel = str(rel or "").strip().lstrip("/")
@@ -359,7 +376,7 @@ def docx_markdown(root, rel):
             raise ApiError(422, (detail or "pandoc 转换失败")[-500:])
         if not output.is_file():
             raise ApiError(422, "pandoc 没有生成 Markdown")
-        text = _embed_media(output.read_text(encoding="utf-8"), folder)
+        text = _img_to_markdown(_embed_media(output.read_text(encoding="utf-8"), folder))
     data = text.encode("utf-8")
     if len(data) > MARKDOWN_MAX:
         raise ApiError(413, "导出内容超过 %d MB" % (MARKDOWN_MAX // (1024 * 1024)))
