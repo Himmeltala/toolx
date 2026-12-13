@@ -71,10 +71,19 @@ function validTheme(item) {
     && !!item.palette && typeof item.palette === 'object'
 }
 
+function validAction(action) {
+  return !!action
+    && typeof action.id === 'string' && !!action.id
+    && typeof action.title === 'string' && !!action.title
+    && typeof action.run === 'function'
+}
+
 function validViewer(item) {
-  return !!item && typeof item.id === 'string' && !!item.id
-    && typeof item.load === 'function'
-    && (Array.isArray(item.extensions) || typeof item.test === 'function')
+  if (!item || typeof item.id !== 'string' || !item.id) return false
+  if (typeof item.load !== 'function') return false
+  if (!Array.isArray(item.extensions) && typeof item.test !== 'function') return false
+  if (item.actions === undefined) return true
+  return Array.isArray(item.actions) && item.actions.every(validAction)
 }
 
 function validFileHandler(item) {
@@ -88,10 +97,7 @@ function validFileHandler(item) {
   if (item.defaultMode !== undefined && !ids.includes(item.defaultMode)) return false
   if (!item.modes.every((mode) => typeof mode.load === 'function')) return false
   if (item.actions === undefined) return true
-  return Array.isArray(item.actions) && item.actions.every((action) => !!action
-    && typeof action.id === 'string' && !!action.id
-    && typeof action.title === 'string' && !!action.title
-    && typeof action.run === 'function')
+  return Array.isArray(item.actions) && item.actions.every(validAction)
 }
 
 function validIconSet(item) {

@@ -10,5 +10,8 @@
   ],
   "scripts": {
     "build": "node -e \"\""
+  },
+  "dependencies": {
+    "vuetify": "^3.13.8"
   }
 }

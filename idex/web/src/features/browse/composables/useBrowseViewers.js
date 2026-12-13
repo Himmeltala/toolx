@@ -75,6 +75,12 @@ export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
     return (viewer && viewer.label) || '查看预览'
   }
 
+  // 预览器自己的文档级动作，页签右键菜单和文件处理器动作并排显示。
+  function viewerActionsOf(path) {
+    const viewer = path ? viewerOf(path) : null
+    return viewer && Array.isArray(viewer.actions) ? viewer.actions : []
+  }
+
   // 预览器拿到的是原始字节，走下载接口；文件换了大小就换地址，免得拿旧的那份。
   // 图片直接取原文件；Office 走后端转换后的 PDF。
   function viewerUrl(tab) {
@@ -110,5 +116,5 @@ export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
     return isHeldNode(tab) ? { size: tab.size, max: PREVIEW_MAX } : null
   }
 
-  return { viewerFor, viewerLabel, paneMode, viewerPane, heldPane }
+  return { viewerFor, viewerLabel, viewerActionsOf, paneMode, viewerPane, heldPane }
 }

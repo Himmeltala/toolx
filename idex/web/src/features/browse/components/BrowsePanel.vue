@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-12 18:48:07
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:58:18
+ * @LastEditTime: 2026-12-13 19:38:00
  * @FilePath: \idex\web\src\features\browse\components\BrowsePanel.vue
  * @Description: 浏览工作副本目录，预览、编辑、新建、重命名与删除文件。
 -->
@@ -362,7 +362,6 @@ const {
 function editorPane(tab) {
   return {
     rootName: rootName.value,
-    size: tab.size,
     loader: loadFile,
     saver: saveFile,
     beforeSave: beforeSaveFile,
@@ -593,7 +592,7 @@ const fileHandlers = computed(() => {
 })
 
 // 预览器、预览地址与内容形态交给组合式函数。
-const { viewerFor, viewerLabel, paneMode, viewerPane, heldPane } = useBrowseViewers({
+const { viewerFor, viewerLabel, viewerActionsOf, paneMode, viewerPane, heldPane } = useBrowseViewers({
   wsId: () => props.ws.id,
   extensions,
   settings,
@@ -622,9 +621,14 @@ const { tabMenu, openTabMenu, tabAction } = useBrowseTabMenu({
 })
 
 // 文件类型自己的动作（导出之类）加在页签右键菜单末尾，平铺，不套子菜单。
+// 预览器也能带文档级动作：同一文件既没处理器接管、又有预览器时，动作来自预览器。
 const fileActions = computed(() => {
   if (!tabMenu.path) return []
-  return fileHandlerOf(tabMenu.path, fileHandlers.value).actions || []
+  const actions = [...(fileHandlerOf(tabMenu.path, fileHandlers.value).actions || [])]
+  for (const action of viewerActionsOf(tabMenu.path)) {
+    if (!actions.some((item) => item.id === action.id)) actions.push(action)
+  }
+  return actions
 })
 const tabMenuItems = computed(() => [
   ...TAB_MENU,

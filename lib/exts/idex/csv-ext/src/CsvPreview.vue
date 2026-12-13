@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-05 02:20:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-05 02:20:00
+ * @LastEditTime: 2026-12-13 19:36:00
  * @FilePath: \lib\exts\idex\csv-ext\src\CsvPreview.vue
  * @Description: CSV/TSV 表格预览：首行当表头，带行号，超出上限的只读前一段。
 -->
@@ -12,10 +12,10 @@
     <div v-else-if="error" class="csv-tip bad">{{ error }}</div>
     <template v-else>
       <div class="csv-meta">
-        <span>{{ name }}</span>
-        <span>{{ rows }} 行 × {{ columns }} 列</span>
         <span v-if="truncated" class="csv-warn">只显示前 {{ maxRows }} 行、{{ maxCols }} 列</span>
-        <button type="button" class="csv-act" @click="emit('source')">查看源码</button>
+        <v-btn size="x-small" variant="text" color="primary" class="csv-act" @click="emit('source')">
+          查看源码
+        </v-btn>
       </div>
       <div class="csv-scroll">
         <table class="csv-table mono">
@@ -77,7 +77,6 @@ const header = computed(() =>
 )
 const body = computed(() => (withHeader.value ? table.value.slice(1) : table.value))
 const columns = computed(() => raw.value.reduce((max, row) => Math.max(max, row.length), 0))
-const rows = computed(() => Math.max(0, raw.value.length - (withHeader.value ? 1 : 0)))
 const truncated = computed(
   () => raw.value.length > maxRows.value + 1 || columns.value > maxCols.value,
 )
@@ -125,13 +124,6 @@ onMounted(async () => {
 }
 .csv-act {
   margin-left: auto;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: rgb(var(--v-theme-primary));
-  font-size: 0.74rem;
-  cursor: pointer;
 }
 .csv-scroll {
   flex: 1 1 auto;

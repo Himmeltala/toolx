@@ -208,6 +208,8 @@ export interface ViewerView {
   test?: (path: string) => boolean
   // 组件拿 url、name、path、size、settings（本扩展的设置入口）与 services 几个 prop。
   load: () => Promise<unknown>
+  // 文件页签右键菜单里的文档级动作，比如导出；和 FileHandler.actions 同一份形状。
+  actions?: FileHandlerAction[]
 }
 
 export interface FilePosition {
