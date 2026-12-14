@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-23 23:09:19
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \idex\web\src\utils\api.js
  * @Description: idex 的接口封装与 SSE 地址，所有请求都走 /__idex/api。
 */
@@ -69,6 +69,7 @@ export const api = {
   state: () => call('GET', '/state'),
   dirs: (path = '') => call('GET', `/dirs${path ? `?path=${encodeParam(path)}` : ''}`),
   addWorkspace: (root) => call('POST', '/workspaces', { root }),
+  scanWorkspaces: (root) => call('POST', '/scan', { root }),
   forgetWorkspace: (ws) => call('POST', '/forget', { ws }),
   setAlias: (ws, alias) => call('POST', '/alias', { ws, alias }),
   saveGroups: (nodes) => call('POST', '/groups', { nodes }),

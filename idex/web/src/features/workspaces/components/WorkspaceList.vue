@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-11 18:40:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 02:16:41
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \idex\web\src\features\workspaces\components\WorkspaceList.vue
  * @Description: 
 -->
@@ -24,7 +24,10 @@
     :dirs="loadDirs"
     :save-alias="saveAlias"
     :texts="texts"
+    :scan="scan"
     storage-key="idex-ws-collapsed"
+    @scan="$emit('scan', $event)"
+    @remove-many="$emit('remove-many', $event)"
     @groups-change="$emit('groups-change', $event)"
   >
     <template #title-extra="{ ws }">
@@ -47,9 +50,10 @@ defineProps({
   current: { type: String, default: '' },
   busy: { type: Boolean, default: false },
   groups: { type: Array, default: () => [] },
+  scan: { type: Boolean, default: false },
 })
 
-defineEmits(['groups-change'])
+defineEmits(['groups-change', 'scan', 'remove-many'])
 
 const loadDirs = (path) => api.dirs(path)
 const saveAlias = (id, alias) => api.setAlias(id, alias)
@@ -58,9 +62,9 @@ const texts = {
   empty: '还没有添加过工作副本',
   forgetTitle: '移出列表',
   addTitle: '添加工作副本',
-  addTip: '选 SVN 工作副本、Git 仓库或普通目录；普通目录只能浏览和编辑文件。',
   addLabel: '工作副本目录',
   addPlaceholder: '输入目录路径，如 ~/project 或 ~/.config/tool',
+  scan: '扫描此目录',
   removeTitle: '移出列表',
   removeText: '只是不在这里显示，工作副本本身不动，也不会跑任何修改版本库或工作副本的命令。',
 }

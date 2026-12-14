@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-11 18:40:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 02:16:41
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \lib\web-shared\src\components\services\WorkspaceList.vue
  * @Description: 
 -->
@@ -12,14 +12,17 @@
     <div class="head">
       <span class="head-title">{{ labels.headTitle }}</span>
       <v-btn
-        size="small"
+        v-if="groupCount"
+        size="x-small"
+        density="comfortable"
         variant="text"
-        color="primary"
-        prepend-icon="mdi-plus"
-        :loading="busy"
-        @click="openDialog"
+        :icon="true"
+        :title="collapsedAll ? labels.expandAll : labels.collapseAll"
+        @click="toggleAll"
       >
-        {{ labels.add }}
+        <v-icon size="16">
+          {{ collapsedAll ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal' }}
+        </v-icon>
       </v-btn>
     </div>
 
@@ -38,8 +41,8 @@
         color="primary"
         draggable="true"
         :style="{ paddingLeft: `${12 + row.depth * 18}px` }"
-        :class="rowClass(row)"
-        @click="rowClick(row)"
+        :class="[rowClass(row), { picked: isPicked(row) }]"
+        @click="rowClick(row, $event)"
         @contextmenu.prevent.stop="rowMenu($event, row)"
         @dragstart="dragStart($event, row)"
         @dragover.prevent="dragOver($event, row)"
@@ -184,9 +187,46 @@
       <template #actions>
         <v-spacer />
         <v-btn variant="text" @click="dialog = false">取消</v-btn>
+        <v-btn v-if="scan" variant="text" :disabled="!path.trim() || !pathOk" @click="scanPath">
+          {{ labels.scan }}
+        </v-btn>
         <v-btn color="primary" variant="flat" :disabled="!path.trim() || !pathOk" @click="submit">
           {{ labels.addConfirm }}
         </v-btn>
+      </template>
+    </FloatingDialog>
+
+    <FloatingDialog
+      v-model="batchAsking"
+      :initial-width="460"
+      :initial-height="260"
+      :min-width="340"
+      :min-height="200"
+    >
+      <template #title>移出工作副本</template>
+      {{ pickedIds.length ? `选中的 ${pickedIds.length} 个工作副本要移出列表吗？` : '' }}
+      <p class="tip">{{ labels.removeText }}</p>
+      <template #actions>
+        <v-spacer />
+        <v-btn variant="text" @click="batchAsking = false">取消</v-btn>
+        <v-btn color="error" variant="flat" @click="dropBatch">移出</v-btn>
+      </template>
+    </FloatingDialog>
+
+    <FloatingDialog
+      v-model="batchGroupAsking"
+      :initial-width="460"
+      :initial-height="260"
+      :min-width="340"
+      :min-height="200"
+    >
+      <template #title>删除分组</template>
+      {{ pickedGroupIds.length ? `选中的 ${pickedGroupIds.length} 个分组要删除吗？` : '' }}
+      <p class="tip">里面的子分组与工作区移到上一级，工作区本身不动。</p>
+      <template #actions>
+        <v-spacer />
+        <v-btn variant="text" @click="batchGroupAsking = false">取消</v-btn>
+        <v-btn color="error" variant="flat" @click="dropGroups">删除</v-btn>
       </template>
     </FloatingDialog>
 
@@ -237,11 +277,15 @@ const props = defineProps({
   groups: { type: Array, default: () => [] },
   // 分组收起状态记在这个本地键下；不给就只在本次打开有效。
   storageKey: { type: String, default: '' },
+  // 打开批量扫描入口：选中的目录整棵扫下去，找到的工作副本一次全部登记。
+  scan: { type: Boolean, default: false },
 })
 
 const DEFAULTS = {
   headTitle: '工作区',
   add: '添加',
+  collapseAll: '一键收起分组',
+  expandAll: '一键展开分组',
   empty: '还没有工作区',
   forgetTitle: '移出工作区',
   menuAlias: '设置别名',
@@ -255,17 +299,17 @@ const DEFAULTS = {
   copied: '已复制：',
   copyFailed: '复制失败，浏览器不允许访问剪贴板',
   addTitle: '添加工作区',
-  addTip: '选工程所在的目录。',
   addLabel: '工程目录',
   addPlaceholder: '~/pros/项目名',
   addConfirm: '添加此目录',
+  scan: '扫描此目录',
   removeTitle: '移出工作区',
   removeText: '只是从列表里移出，工程目录本身不动。',
   removeConfirm: '移出',
 }
 const labels = computed(() => ({ ...DEFAULTS, ...props.texts }))
 
-const emit = defineEmits(['select', 'add', 'remove', 'changed', 'notice', 'groups-change'])
+const emit = defineEmits(['select', 'add', 'scan', 'remove', 'remove-many', 'changed', 'notice', 'groups-change'])
 
 // 分组结构只决定左侧怎么摆，服务端登记的工作区列表与默认选中都不动。
 // 收起的那些记在本地，下次打开还是这个样子。
@@ -279,6 +323,17 @@ const dragItem = ref(null)
 const dropTarget = ref(null)
 
 const groupCount = computed(() => props.groups.filter((n) => n && n.kind === 'group').length)
+// 一键收起/展开：所有分组都收着时按钮改成展开。
+const allGroupIds = computed(() =>
+  props.groups.filter((node) => node.kind === 'group').map((node) => node.id),
+)
+const collapsedAll = computed(
+  () => allGroupIds.value.length > 0 && allGroupIds.value.every((id) => collapsedIds.value.has(id)),
+)
+
+function toggleAll() {
+  setCollapsed(collapsedAll.value ? new Set() : new Set(allGroupIds.value))
+}
 
 const rows = computed(() => flattenRows(props.groups, props.workspaces, collapsedIds.value))
 const groupChoices = computed(() => listGroups(props.groups))
@@ -310,7 +365,32 @@ function setCollapsed(ids) {
   collapsedStore.value = [...ids]
 }
 
-function rowClick(row) {
+// 按住 Ctrl（macOS 上是 Cmd）点工作副本或分组切多选，不切当前工作区；普通点击照旧并清空多选。
+const selected = ref(new Set())
+const batchAsking = ref(false)
+const batchGroupAsking = ref(false)
+const pickedIds = computed(() => props.workspaces.filter((ws) => selected.value.has(ws.id)).map((ws) => ws.id))
+const pickedGroupIds = computed(() =>
+  props.groups.filter((node) => node.kind === 'group' && selected.value.has(node.id)).map((node) => node.id),
+)
+
+function isPicked(row) {
+  return selected.value.has(row.id)
+}
+
+function togglePicked(id) {
+  const next = new Set(selected.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selected.value = next
+}
+
+function rowClick(row, event) {
+  if (event && (event.ctrlKey || event.metaKey)) {
+    togglePicked(row.id)
+    return
+  }
+  selected.value = new Set()
   if (row.kind !== 'group') {
     emit('select', row.id)
     return
@@ -320,6 +400,19 @@ function rowClick(row) {
   else next.add(row.id)
   setCollapsed(next)
 }
+
+// 工作副本被移出、分组被删掉后，多选里不再保留它们。
+watch(
+  () => [props.workspaces.map((ws) => ws.id).join('\n'), props.groups.map((node) => node.id).join('\n')],
+  () => {
+    const alive = new Set([
+      ...props.workspaces.map((ws) => ws.id),
+      ...props.groups.map((node) => node.id),
+    ])
+    const next = new Set([...selected.value].filter((id) => alive.has(id)))
+    if (next.size !== selected.value.size) selected.value = next
+  },
+)
 
 function expandGroup(id) {
   if (!collapsedIds.value.has(id)) return
@@ -433,8 +526,16 @@ function placeMenu(event) {
 
 function rowMenu(event, row) {
   placeMenu(event)
-  menu.mode = row.kind === 'group' ? 'group' : 'ws'
-  menu.target = row.kind === 'group' ? row.group : row.ws
+  // 在多选里的行上右键走批量菜单；右键别的行先清掉多选。
+  if (!selected.value.has(row.id)) selected.value = new Set()
+  const batch = selected.value.size > 1
+  if (row.kind === 'group') {
+    menu.mode = batch ? 'batch' : 'group'
+    menu.target = row.group
+  } else {
+    menu.mode = batch ? 'batch' : 'ws'
+    menu.target = row.ws
+  }
   menu.open = true
 }
 
@@ -473,6 +574,26 @@ const menuItems = computed(() => {
       { action: 'delete-group', label: '删除分组', icon: 'mdi-trash-can-outline', danger: true },
     ]
   }
+  if (menu.mode === 'batch') {
+    const items = []
+    if (pickedIds.value.length) {
+      items.push({
+        action: 'batch-remove',
+        label: `移出列表（${pickedIds.value.length} 个工作副本）`,
+        icon: 'mdi-close-circle-outline',
+        danger: true,
+      })
+    }
+    if (pickedGroupIds.value.length) {
+      items.push({
+        action: 'batch-delete-groups',
+        label: `删除分组（${pickedGroupIds.value.length} 个）`,
+        icon: 'mdi-trash-can-outline',
+        danger: true,
+      })
+    }
+    return items
+  }
   if (menu.mode === 'ws') {
     return [
       { action: 'alias', label: labels.value.menuAlias, icon: 'mdi-rename-box' },
@@ -481,10 +602,15 @@ const menuItems = computed(() => {
       { action: 'pick', label: '移到分组', icon: 'mdi-folder-move-outline', keepOpen: true },
     ]
   }
-  return [{ action: 'new-top-group', label: '新建分组', icon: 'mdi-folder-plus-outline' }]
+  return [
+    { action: 'add-top', label: labels.value.menuAddInGroup, icon: 'mdi-plus' },
+    { action: 'new-top-group', label: '新建分组', icon: 'mdi-folder-plus-outline' },
+  ]
 })
 
 function runMenu(action) {
+  if (action === 'batch-remove') return askBatchRemove()
+  if (action === 'batch-delete-groups') return askBatchDeleteGroups()
   if (action === 'pick') {
     menu.mode = 'pick'
     return
@@ -498,6 +624,10 @@ function runMenu(action) {
   if (action === 'new-subgroup') return newSubGroup()
   if (action === 'rename-group') return startRename(menu.target)
   if (action === 'delete-group') return askDeleteGroup()
+  if (action === 'add-top') {
+    menu.open = false
+    return openDialog()
+  }
   if (action === 'new-top-group') return newTopGroup()
   if (action.startsWith('move:')) return moveTo(action.slice(5))
 }
@@ -660,6 +790,49 @@ function submit() {
   emit('add', value)
 }
 
+function scanPath() {
+  const value = path.value.trim()
+  if (!value) return
+  dialog.value = false
+  emit('scan', value)
+}
+
+function askBatchRemove() {
+  closeMenu()
+  batchAsking.value = true
+}
+
+function dropBatch() {
+  const ids = pickedIds.value
+  batchAsking.value = false
+  selected.value = new Set()
+  if (ids.length) emit('remove-many', ids)
+}
+
+function askBatchDeleteGroups() {
+  closeMenu()
+  batchGroupAsking.value = true
+}
+
+// 批量删分组同样不连坐：每个分组的子分组与工作区上提到它原来的位置。
+function dropGroups() {
+  const ids = new Set(pickedGroupIds.value)
+  batchGroupAsking.value = false
+  selected.value = new Set()
+  if (!ids.size) return
+  let nodes = fullNodes()
+  for (const id of ids) {
+    const at = nodes.findIndex((node) => node.kind === 'group' && node.id === id)
+    if (at < 0) continue
+    const parent = nodes[at].parent || ''
+    nodes.splice(at, 1)
+    for (const node of nodes) {
+      if ((node.parent || '') === id) node.parent = parent
+    }
+  }
+  commit(nodes)
+}
+
 function confirm(ws) {
   asking.value = ws
 }
@@ -704,6 +877,9 @@ function drop() {
 
 .items :deep(.drag-src) {
   opacity: 0.45;
+}
+.items :deep(.picked) {
+  background: rgba(var(--v-theme-primary), 0.12);
 }
 .items :deep(.drop-before) {
   box-shadow: inset 0 2px 0 rgb(var(--v-theme-primary));

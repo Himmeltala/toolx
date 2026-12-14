@@ -1,14 +1,76 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-14 00:00:00
 # @FilePath: \idex\src\idex\web\routes_workspaces.py
 # @Description: 工作区列表、登记与设置页的接口。
+
+import hashlib
+import os
 
 from homedirs import list_dirs
 from web import ApiError, log
 from settings_schema import defaults_flat, schema_payload
 from tool_detect import detect_tools
+
+
+def _workspace_roots(root):
+    """逐个给出目录下的工作副本根：认出 .svn 或 .git 就停，不再往里走。"""
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames.sort()
+        if ".svn" in dirnames or ".git" in dirnames or ".git" in filenames:
+            yield dirpath
+            dirnames[:] = []
+            continue
+        dirnames[:] = [name for name in dirnames if not name.startswith(".")]
+
+
+def _child_group(nodes, parent, name):
+    """取父级下同名分组的 id，没有就补一个；新分组接在同级末尾。"""
+    for node in nodes:
+        if node["kind"] == "group" and node["parent"] == parent and node["name"] == name:
+            return node["id"]
+    seed = "%s\0%s" % (parent, name)
+    gid = "g-" + hashlib.md5(seed.encode("utf-8")).hexdigest()[:8]
+    used = {node["id"] for node in nodes}
+    while gid in used:
+        gid = "g-" + hashlib.md5((seed + gid).encode("utf-8")).hexdigest()[:8]
+    nodes.append({"kind": "group", "id": gid, "parent": parent, "name": name})
+    return gid
+
+
+def _group_path(nodes, root, dirpath):
+    """扫描根到工作副本父目录的每一层都建成分组，返回最内层的 id。"""
+    rel = os.path.relpath(dirpath, root)
+    if rel == os.curdir or rel.startswith(os.pardir):
+        return ""
+    parent = ""
+    for part in rel.split(os.sep):
+        parent = _child_group(nodes, parent, part)
+    return parent
+
+
+def _scan_workspaces(handler, body):
+    handler._check_write()
+    root = os.path.abspath(os.path.expanduser(str(body.get("root", "")).strip()))
+    if not os.path.isdir(root):
+        raise ApiError(400, "目录不存在：%s" % root)
+    nodes = handler.groups.nodes() if handler.groups is not None else []
+    known = {item["root"] for item in handler.store.load()}
+    added = 0
+    existing = 0
+    for path in _workspace_roots(root):
+        if path in known:
+            existing += 1
+            continue
+        item = handler.store.add(path)
+        known.add(path)
+        added += 1
+        parent = _group_path(nodes, root, os.path.dirname(path))
+        nodes.append({"kind": "ws", "id": item["id"], "parent": parent})
+    if added and handler.groups is not None:
+        handler.groups.set(nodes)
+    return {"ok": True, "added": added, "existing": existing}
 
 
 def _add_workspace(handler, body):

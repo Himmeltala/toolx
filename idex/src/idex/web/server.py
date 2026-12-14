@@ -2,7 +2,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-14 00:00:00
 # @FilePath: \idex\src\idex\web\server.py
 # @Description: idex 网页模式的转发进程：静态页面加 SVN / Git 查询与操作接口，只用标准库。
 
@@ -45,7 +45,7 @@ from routes_browse import BrowseRoutes
 from routes_vcs import VcsRoutes
 from routes_stream import StreamRoutes
 from routes_jobs import JobRoutes
-from routes_workspaces import WorkspacesRoutes, _add_workspace, _forget_workspace, _rescan_tools, _save_groups, _save_settings, _set_alias
+from routes_workspaces import WorkspacesRoutes, _add_workspace, _forget_workspace, _rescan_tools, _save_groups, _save_settings, _scan_workspaces, _set_alias
 from server_stores import Settings, Workspaces
 from extension_host import EXTENSION_HOST
 from routes_extensions import set_enabled as set_extensions_enabled, set_settings as set_extension_settings
@@ -95,6 +95,7 @@ WRITE_ROUTES = {
     "extensions/enabled": lambda h, m, q, b: set_extensions_enabled(h, b),
     "extensions/settings": lambda h, m, q, b: set_extension_settings(h, b),
     "workspaces": lambda h, m, q, b: _add_workspace(h, b),
+    "scan": lambda h, m, q, b: _scan_workspaces(h, b),
     "forget": lambda h, m, q, b: _forget_workspace(h, b),
     "alias": lambda h, m, q, b: _set_alias(h, b),
     "lsp/definition": lambda h, m, q, b: h._lsp_definition(b),

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-24 00:56:55
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:42:44
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \idex\web\src\App.vue
  * @Description: idex 网页入口：工作区列表、页签面板、顶栏指标与主题设置。
 -->
@@ -68,7 +68,10 @@
               :busy="adding"
               @select="select"
               @add="addWorkspace"
+              :scan="true"
+              @scan="scanWorkspaces"
               @remove="removeWorkspace"
+              @remove-many="removeWorkspaces"
               @changed="refresh"
               @groups-change="setGroups"
               @notice="toast($event.text, $event.color)"
@@ -371,6 +374,49 @@ async function addWorkspace(root) {
   } finally {
     adding.value = false
   }
+}
+
+async function scanWorkspaces(root) {
+  const path = typeof root === 'string' ? root : ''
+  if (!path) return
+  adding.value = true
+  try {
+    const data = await api.scanWorkspaces(path)
+    await refresh()
+    const added = data && data.added ? data.added : 0
+    const existing = data && data.existing ? data.existing : 0
+    if (added) {
+      toast(`扫描完成：新增 ${added} 个工作副本，已有 ${existing} 个`, 'primary')
+    } else {
+      toast(existing ? `没有新的工作副本，已有 ${existing} 个` : '这个目录下没有找到工作副本', 'info')
+    }
+  } catch (err) {
+    toast(`扫描失败：${err.message}`, 'error')
+  } finally {
+    adding.value = false
+  }
+}
+
+// 多选移出：逐个注销登记，全部结束后统一刷新一次列表。
+async function removeWorkspaces(ids) {
+  const list = Array.isArray(ids) ? ids.filter(Boolean) : []
+  if (!list.length) return
+  let done = 0
+  for (const id of list) {
+    try {
+      await api.forgetWorkspace(id)
+      done += 1
+    } catch (err) {
+      // 失败的留在列表里，最后的提示里报数量。
+    }
+  }
+  if (list.includes(currentId.value)) select('')
+  await refresh()
+  const failed = list.length - done
+  toast(
+    failed ? `已移出 ${done} 个，${failed} 个没移出` : `已移出 ${done} 个工作副本`,
+    failed ? 'warning' : 'primary',
+  )
 }
 
 async function removeWorkspace(id) {

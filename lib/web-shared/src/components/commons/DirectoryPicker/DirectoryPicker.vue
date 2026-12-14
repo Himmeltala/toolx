@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-12 12:37:40
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 02:16:41
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \lib\web-shared\src\components\commons\DirectoryPicker\DirectoryPicker.vue
  * @Description: 
 -->
@@ -104,15 +104,23 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 .tip {
   color: rgb(var(--v-theme-on-surface-variant));
   font-size: 0.86rem;
   margin: 0 0 12px;
 }
 .tree {
+  flex: 1 1 auto;
+  min-height: 140px;
   margin-top: 12px;
-  max-height: 320px;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
   border-radius: 8px;
   padding: 4px 4px;

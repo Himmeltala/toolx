@@ -15,7 +15,7 @@ ok() { printf 'ok - %s\n' "$*"; }
 bad() { printf 'FAIL - %s\n' "$*" >&2; fail=1; }
 
 # python 侧：每条用例打一行，失败时把 unittest 的尾巴贴出来。
-for suite in test_svn.py test_git.py test_browse_ops.py test_web_state.py test_web_groups.py test_web_metrics.py test_plain_dir.py test_jvm_engine.py test_jvm_store.py test_jvm_runs.py test_node_engine.py test_node_service.py test_node_detect.py test_web_node_routes.py test_web_jvm_routes.py test_web_tools.py test_web_tool_detect.py test_web_tool_wiring.py test_browse_compress.py test_office_converter.py test_web_logs.py test_terminal.py test_lsp.py test_extension_host.py test_settings_schema.py test_markdown_docx.py; do
+for suite in test_svn.py test_git.py test_browse_ops.py test_web_state.py test_web_groups.py test_web_metrics.py test_plain_dir.py test_jvm_engine.py test_jvm_store.py test_jvm_runs.py test_node_engine.py test_node_service.py test_node_detect.py test_web_node_routes.py test_web_jvm_routes.py test_web_scan.py test_web_tools.py test_web_tool_detect.py test_web_tool_wiring.py test_browse_compress.py test_office_converter.py test_web_logs.py test_terminal.py test_lsp.py test_extension_host.py test_settings_schema.py test_markdown_docx.py; do
   out=$(python3 -I "$repo/tests/$suite" -v 2>&1)
   rc=$?
   while IFS= read -r line; do

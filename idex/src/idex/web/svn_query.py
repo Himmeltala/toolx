@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-14 00:00:00
 # @FilePath: \idex\src\idex\web\svn_query.py
 # @Description: SVN 的查询：状态、差异、日志、提交详情与同步信息。
 
@@ -245,14 +245,16 @@ def svn_info(root):
     if entry is None:
         raise ApiError(500, "svn info 没有给出条目：%s" % root)
     wc = entry.find("wc-info")
+    commit = entry.find("commit")
     # svn 给的是百分号编码的地址，中文项目名在页面上要看原文。
     return {
         "root": node_text(wc, "wcroot-abspath") or os.path.abspath(root),
         "revision": entry.get("revision", ""),
         "url": unquote(node_text(entry, "url")),
         "repo_root": unquote(node_text(entry.find("repository"), "root")),
-        "last_changed_rev": node_text(entry.find("commit"), "revision"),
-        "last_changed_author": node_text(entry.find("commit"), "author"),
+        # commit 的版本号是属性，作者才是子节点。
+        "last_changed_rev": (commit.get("revision") or "") if commit is not None else "",
+        "last_changed_author": node_text(commit, "author"),
     }
 
 

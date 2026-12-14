@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-24 22:08:05
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-24 22:56:32
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \idex\web\src\features\sync\components\SyncBar.vue
  * @Description: 源代码管理顶部的分支、拉取、推送与提交条，操作输出放在弹窗里。
 -->
@@ -18,8 +18,7 @@
           @click="openBranch"
         >
           <v-icon size="16">mdi-source-branch</v-icon>
-          <span class="mono branch">{{ branchText }}</span>
-          <span v-if="info.upstream" class="mono up">{{ info.upstream }}</span>
+          <span class="mono branch">{{ info.upstream || branchText }}</span>
         </button>
         <span v-if="info.ahead" class="ab" title="本地分支比远端多出的提交">
           <v-icon size="12">mdi-arrow-up-bold</v-icon>{{ info.ahead }}
@@ -29,8 +28,16 @@
         </span>
       </template>
       <template v-else>
-        <span class="mono up">{{ info.url }}</span>
-        <span v-if="info.revision" class="rev">r{{ info.revision }}</span>
+        <button
+          v-if="info.revision"
+          type="button"
+          class="branch-switch"
+          title="查看 SVN 信息"
+          @click="svnInfoOn = true"
+        >
+          <v-icon size="16">mdi-source-branch</v-icon>
+          <span class="mono branch">r{{ info.revision }}</span>
+        </button>
       </template>
       <v-spacer />
       <div v-if="caps.branches" class="sync-actions">
@@ -146,6 +153,26 @@
         </v-btn>
       </template>
     </FloatingDialog>
+
+    <FloatingDialog
+      v-model="svnInfoOn"
+      :initial-width="560"
+      :initial-height="360"
+      :min-width="400"
+      :min-height="240"
+    >
+      <template #title>SVN 信息</template>
+      <dl class="svninfo">
+        <template v-for="row in svnInfoRows" :key="row.label">
+          <dt>{{ row.label }}</dt>
+          <dd class="mono">{{ row.value || '-' }}</dd>
+        </template>
+      </dl>
+      <template #actions>
+        <v-spacer />
+        <v-btn variant="text" @click="svnInfoOn = false">关闭</v-btn>
+      </template>
+    </FloatingDialog>
   </div>
 </template>
 
@@ -191,6 +218,7 @@ const checkoutBody = ref(null)
 const picked = ref([])
 const confirm = reactive({ on: false, title: '', text: '', action: '' })
 const branch = reactive({ on: false, pick: '', name: '' })
+const svnInfoOn = ref(false)
 
 const writable = computed(() => info.value.writable !== false)
 const busy = computed(() => !!running.value)
@@ -204,6 +232,14 @@ const branchText = computed(() => {
   return info.value.branch || '—'
 })
 const branchReady = computed(() => !!(branch.name.trim() || branch.pick))
+const svnInfoRows = computed(() => [
+  { label: '版本号', value: info.value.revision ? `r${info.value.revision}` : '' },
+  { label: '地址', value: info.value.url },
+  { label: '仓库根', value: info.value.repo_root },
+  { label: '最后修改版本', value: info.value.last_changed_rev ? `r${info.value.last_changed_rev}` : '' },
+  { label: '最后修改作者', value: info.value.last_changed_author },
+  { label: '工作副本', value: info.value.root },
+])
 
 const committable = computed(() => committableOf(props.files, caps.value))
 const commitDisabled = computed(() =>
@@ -393,14 +429,9 @@ onBeforeUnmount(dispose)
   cursor: default;
   opacity: 0.6;
 }
-.up,
 .ab,
-.rev,
 .hint {
   font-size: 0.78rem;
-}
-.up {
-  color: rgb(var(--v-theme-on-surface-variant));
 }
 .ab {
   display: inline-flex;
@@ -429,5 +460,19 @@ onBeforeUnmount(dispose)
 }
 .confirm-text {
   white-space: pre-wrap;
+}
+.svninfo {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 0.86rem;
+}
+.svninfo dt {
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+.svninfo dd {
+  margin: 0;
+  word-break: break-all;
 }
 </style>
