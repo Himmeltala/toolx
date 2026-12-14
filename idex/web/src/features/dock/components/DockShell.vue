@@ -201,7 +201,7 @@ watch(
   () => dock.open,
   (on) => {
     if (!on) return
-    if (focusDetachedTerminal()) {
+    if (dock.view === 'terminal' && focusDetachedTerminal()) {
       dock.open = false
       showing.value = false
       return
