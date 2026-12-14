@@ -268,7 +268,6 @@ import {
 const props = defineProps({
   workspaces: { type: Array, required: true },
   current: { type: String, default: '' },
-  busy: { type: Boolean, default: false },
   // 选目录与存别名的接口由调用方给，组件不认具体后端。
   dirs: { type: Function, required: true },
   saveAlias: { type: Function, required: true },
@@ -283,7 +282,6 @@ const props = defineProps({
 
 const DEFAULTS = {
   headTitle: '工作区',
-  add: '添加',
   collapseAll: '一键收起分组',
   expandAll: '一键展开分组',
   empty: '还没有工作区',

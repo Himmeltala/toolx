@@ -19,7 +19,6 @@
   <WorkspaceList
     :workspaces="workspaces"
     :current="current"
-    :busy="busy"
     :groups="groups"
     :dirs="loadDirs"
     :save-alias="saveAlias"
@@ -48,7 +47,6 @@ const capsOf = capabilitiesOf
 defineProps({
   workspaces: { type: Array, required: true },
   current: { type: String, default: '' },
-  busy: { type: Boolean, default: false },
   groups: { type: Array, default: () => [] },
   scan: { type: Boolean, default: false },
 })

@@ -65,7 +65,6 @@
               :workspaces="state.workspaces"
               :groups="state.groups"
               :current="currentId"
-              :busy="adding"
               @select="select"
               @add="addWorkspace"
               :scan="true"
@@ -93,9 +92,7 @@
             v-else
             icon="mdi-source-branch"
             title="先加一个工作副本"
-            hint="选一个 SVN 工作副本、Git 仓库或普通目录，加了之后这里列出它的未提交变更、最近的提交日志，也能拉取、推送、切换分支、更新、提交，以及在资源管理器里看代码；普通目录只有资源管理器。"
-            action="添加工作副本"
-            @action="addWorkspace()"
+            hint="选一个 SVN 工作副本、Git 仓库或普通目录，加了之后这里列出它的未提交变更、最近的提交日志，也能拉取、推送、切换分支、更新、提交，以及在资源管理器里看代码；普通目录只有资源管理器；右键列表空白处即可添加。"
           />
         </main>
       </div>
@@ -164,7 +161,6 @@ const state = reactive({ workspaces: [], groups: [] })
 const currentId = useLocalStorage(VIEW_KEY, '', { writeDefaults: false })
 // 最近打开的工作区只存 id，按打开顺序排在顶栏菜单里；名称与路径每次从登记表取。
 const recent = useLocalStorage('idex-ws-recent', [], { writeDefaults: false })
-const adding = ref(false)
 const settingsOpen = ref(false)
 // 顶栏点正在启动的服务时记下目标，右侧页签据此滚动并高亮那一行。
 const focus = ref(null)
@@ -363,7 +359,6 @@ function connectMetrics() {
 
 async function addWorkspace(root) {
   const path = typeof root === 'string' ? root : ''
-  adding.value = true
   try {
     const data = await api.addWorkspace(path)
     await refresh()
@@ -371,15 +366,12 @@ async function addWorkspace(root) {
     toast('已添加', 'primary')
   } catch (err) {
     toast(`添加失败：${err.message}`, 'error')
-  } finally {
-    adding.value = false
   }
 }
 
 async function scanWorkspaces(root) {
   const path = typeof root === 'string' ? root : ''
   if (!path) return
-  adding.value = true
   try {
     const data = await api.scanWorkspaces(path)
     await refresh()
@@ -392,8 +384,6 @@ async function scanWorkspaces(root) {
     }
   } catch (err) {
     toast(`扫描失败：${err.message}`, 'error')
-  } finally {
-    adding.value = false
   }
 }
 
