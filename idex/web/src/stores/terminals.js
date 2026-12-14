@@ -21,15 +21,17 @@ import {
 let slotSeq = 0
 let groupSeq = 0
 
-function emptyGroup(id, wsId) {
-  return { id, wsId, items: [], activeKey: '' }
+function emptyGroup(id, wsId, created = 0) {
+  return { id, wsId, created, items: [], activeKey: '' }
 }
 
 export const useTerminalsStore = defineStore('terminals', () => {
   // groupId -> { id, wsId, items: [slot], activeKey }
   const groups = reactive({})
-  // Dock 当前查看哪一组；记在本机，刷新后还看这一组。
-  const viewGroupId = useLocalStorage('idex.dock-view-group', '')
+  // Dock 当前查看哪一组；独立窗口单独存，不能和主窗口同步查看目标。
+  const detached = typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).has('detached-terminal')
+  const viewGroupId = useLocalStorage(detached ? 'idex.detached-view-group' : 'idex.dock-view-group', '')
   // 用户改过的终端名，按会话 id 记，刷新接回会话时还叫这个名字。
   const names = useLocalStorage('idex.terminal-names', {})
   // 给终端组起的名字，按组 id 记，不改左侧列表的工作区别名。
@@ -47,9 +49,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
     layouts.value = mergeLayouts(layouts.value, value, loadedWs)
   })
 
-  function ensureGroup(id, wsId) {
+  function nextCreated(wsId) {
+    let max = 0
+    for (const found of Object.values(groups)) {
+      if (found.wsId === wsId) max = Math.max(max, Number(found.created) || 0)
+    }
+    return max + 1
+  }
+
+  function ensureGroup(id, wsId, created = 0) {
     if (!id) return null
-    if (!groups[id]) groups[id] = reactive(emptyGroup(id, wsId))
+    if (!groups[id]) groups[id] = reactive(emptyGroup(id, wsId, created || nextCreated(wsId)))
     return groups[id]
   }
 
@@ -90,6 +100,33 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function setView(groupId) {
     viewGroupId.value = groupId || ''
+  }
+
+  // 拖拽调整终端组顺序；重建对象键顺序，让布局快照按新顺序落盘。
+  function moveGroup(groupId, targetId, after = false) {
+    if (!groupId || !targetId || groupId === targetId) return false
+    const moving = groups[groupId]
+    const target = groups[targetId]
+    if (!moving || !target) return false
+    const entries = Object.entries(groups).filter(([id]) => id !== groupId)
+    const at = entries.findIndex(([id]) => id === targetId)
+    if (at < 0) return false
+    entries.splice(after ? at + 1 : at, 0, [groupId, moving])
+    for (const key of Object.keys(groups)) delete groups[key]
+    for (const [id, value] of entries) groups[id] = value
+    return true
+  }
+
+  // 拖拽调整同一终端组内的终端顺序；数组顺序同时决定标签顺序与布局落盘顺序。
+  function moveSlot(groupId, key, targetKey, after = false) {
+    const found = groups[groupId]
+    if (!found || !key || !targetKey || key === targetKey) return false
+    const from = found.items.findIndex((item) => item.key === key)
+    if (from < 0 || !found.items.some((item) => item.key === targetKey)) return false
+    const [slot] = found.items.splice(from, 1)
+    const at = found.items.findIndex((item) => item.key === targetKey)
+    found.items.splice(after ? at + 1 : at, 0, slot)
+    return true
   }
 
   // 调用方实际该显示哪组：查看组失效时回落到当前工作区的第一组。
@@ -153,14 +190,20 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   // 新建一个终端组并带一个终端；该工作区的第一组沿用工作区 id，方便接回旧布局。
-  // 有空组就先用空组，别让关空的上一组继续占着序号。
+  // 有空组就复用它的 id，但删除后重新插入，保证新组始终排在最后。
   function createGroup(wsId, dir = '') {
     if (!wsId) return null
     loadedWs.add(wsId)
     const own = groupsOf(wsId)
     const empty = own.find((found) => !found.items.length)
-    const id = empty ? empty.id : own.length ? nextGroupId() : wsId
-    const found = ensureGroup(id, wsId)
+    let id
+    if (empty) {
+      id = empty.id
+      delete groups[id]
+    } else {
+      id = own.length ? nextGroupId() : wsId
+    }
+    const found = ensureGroup(id, wsId, nextCreated(wsId))
     const slot = makeSlot(wsId, dir)
     found.items.push(slot)
     found.activeKey = slot.key
@@ -216,7 +259,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
       for (const entry of saved) {
         const items = (entry.ids || []).map((id) => byId.get(id)).filter(Boolean)
         if (!items.length) continue
-        const found = ensureGroup(entry.id, wsId)
+        const created = Number.isFinite(Number(entry.created)) && Number(entry.created) > 0
+          ? Number(entry.created)
+          : nextCreated(wsId)
+        const found = ensureGroup(entry.id, wsId, created)
         for (const item of items) {
           if (used.has(item.id)) continue
           used.add(item.id)
@@ -350,6 +396,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     restoreAll,
     setActive,
     setView,
+    moveGroup,
+    moveSlot,
     renameSlot,
     renameGroup,
     shown,

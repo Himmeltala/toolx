@@ -48,7 +48,7 @@ import { ref } from 'vue'
 defineProps({
   tabs: { type: Array, default: () => [] },
   activePath: { type: String, default: '' },
-  // 拖拽中：{ active, path, drop }，由 useBrowseTabDrag 维护。
+  // 拖拽中：{ active, path, drop }，由 BrowsePanel 维护。
   drag: { type: Object, default: () => ({ active: false, path: '', drop: -1 }) },
   // 页签图标按文件名取；父组件把插件图标表包一层传进来。
   iconOf: { type: Function, required: true },

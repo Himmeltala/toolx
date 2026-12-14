@@ -255,7 +255,7 @@ import { api } from '../../../utils/api'
 import { useBrowseProps } from '../composables/useBrowseProps'
 import { useBrowseUploads } from '../composables/useBrowseUploads'
 import { useBrowseDiskSync } from '../composables/useBrowseDiskSync'
-import { fileIcon } from '@toolx/web-shared'
+import { fileIcon, usePointerDrag } from '@toolx/web-shared'
 import { EmptyState, SplitHandle } from '@toolx/web-shared/layouts'
 import { ContextMenu } from '@toolx/web-shared/feedbacks'
 import './dialogs/dialogStyles.css'
@@ -296,7 +296,6 @@ import { useBrowseSymbolMenu } from '../composables/useBrowseSymbolMenu'
 import { useBrowseViewers } from '../composables/useBrowseViewers'
 import { useBrowseArchiveOps } from '../composables/useBrowseArchiveOps'
 import { useBrowseTabMenu } from '../composables/useBrowseTabMenu'
-import { useBrowseTabDrag } from '../composables/useBrowseTabDrag'
 import { useBrowseFiles } from '../composables/useBrowseFiles'
 import { tabOf, updateTab } from '../lib/browseTabs'
 import { saveSession, sessionOf } from '../lib/browseSessions'
@@ -1062,19 +1061,67 @@ const diskSync = useBrowseDiskSync({
 })
 const { activateTab } = diskSync
 
-// 页签拖拽的按住、落点与切换都在组合式函数里。
-const tabDragApi = useBrowseTabDrag({
-  tabs,
-  tabbar: () => tabbarRef.value?.rootEl || null,
-  activate: activateTab,
-  move: moveTab,
-})
+// 页签拖拽：指针按住挪出一点开始拖，落点按页签位置算，松手后移动页签。
+const tabDrag = reactive({ active: false, path: '', drop: -1 })
 const {
-  drag: tabDrag,
-  onClick: onTabClick,
-  onPointerDown: onTabPointerDown,
+  onPointerDown: startTabDrag,
+  consumeClick: consumeTabClick,
   cancel: cancelTabDrag,
-} = tabDragApi
+} = usePointerDrag({
+  threshold: 4,
+  bodyClass: 'browse-tab-dragging',
+  onStart(tab, event) {
+    tabDrag.active = true
+    tabDrag.path = tab.path
+    tabDrag.drop = tabs.value.findIndex((item) => item.path === tab.path)
+    updateTabDrop(event.clientX)
+  },
+  onMove(tab, event) {
+    updateTabDrop(event.clientX)
+  },
+  onDrop(tab) {
+    const from = tabDrag.path || tab.path
+    const drop = tabDrag.drop
+    resetTabDrag()
+    const index = tabs.value.findIndex((item) => item.path === from)
+    if (index < 0 || drop < 0) return
+    const target = drop > index ? drop - 1 : drop
+    if (target !== index) moveTab(from, target)
+  },
+  onCancel() {
+    resetTabDrag()
+  },
+})
+
+function resetTabDrag() {
+  tabDrag.active = false
+  tabDrag.path = ''
+  tabDrag.drop = -1
+}
+
+function updateTabDrop(x) {
+  const root = tabbarRef.value?.rootEl || null
+  const nodes = root ? [...root.querySelectorAll('.tab')] : []
+  let drop = nodes.length
+  for (const [index, node] of nodes.entries()) {
+    const rect = node.getBoundingClientRect()
+    if (x < rect.left + rect.width / 2) {
+      drop = index
+      break
+    }
+  }
+  tabDrag.drop = drop
+}
+
+function onTabPointerDown(tab, event) {
+  if (event.target?.closest?.('.tab-close')) return
+  startTabDrag(tab, event)
+}
+
+function onTabClick(tab) {
+  if (consumeTabClick()) return
+  activateTab(tab)
+}
 
 // 上传：选文件或拖进来，逐个传，各自显示进度；同名文件逐个问要不要覆盖。
 const {

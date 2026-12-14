@@ -29,11 +29,11 @@ const groups = {
   a2: { id: 'a2', wsId: 'a', items: [{}], activeKey: 't3' },
 }
 
-test('同一工作区的多个组按创建顺序给出名称与数量', () => {
+test('终端组按组表顺序列出，名称按工作区内创建顺序编号', () => {
   assert.deepEqual(groupRows(groups, ws), [
     { groupId: 'a', wsId: 'a', name: '主工程', count: 2 },
-    { groupId: 'a2', wsId: 'a', name: '主工程 2', count: 1 },
     { groupId: 'b', wsId: 'b', name: 'llmx', count: 1 },
+    { groupId: 'a2', wsId: 'a', name: '主工程 2', count: 1 },
   ])
 })
 
@@ -64,8 +64,8 @@ test('只有任何工作区都没终端时才算首次', () => {
 test('终端组名可以单独改，不动工作区别名', () => {
   const rows = groupRows(groups, ws, { b: '接口终端', a2: '构建' })
   assert.equal(rows[0].name, '主工程')
-  assert.equal(rows[1].name, '构建')
-  assert.equal(rows[2].name, '接口终端')
+  assert.equal(rows[1].name, '接口终端')
+  assert.equal(rows[2].name, '构建')
   assert.equal(ws[1].alias, '')
 })
 
@@ -80,8 +80,8 @@ test('持久化布局记下组、会话与当前标签', () => {
     b: { id: 'b', wsId: 'b', items: [{ key: 't3', id: 's3' }], activeKey: 't3' },
   })
   assert.deepEqual(layout, [
-    { id: 'a', wsId: 'a', ids: ['s1'], active: '' },
-    { id: 'b', wsId: 'b', ids: ['s3'], active: 's3' },
+    { id: 'a', wsId: 'a', created: 0, ids: ['s1'], active: '' },
+    { id: 'b', wsId: 'b', created: 0, ids: ['s3'], active: 's3' },
   ])
   assert.equal(layoutWsOf(layout, 'a'), 'a')
   assert.equal(layoutWsOf(layout, 'gone'), '')

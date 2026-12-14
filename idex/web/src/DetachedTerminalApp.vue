@@ -29,7 +29,8 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useLocalStorage } from '@vueuse/core'
 import { useSettingsStore } from './stores/settings'
 import { useTerminalsStore } from './stores/terminals'
 import { api } from './utils/api'
@@ -41,8 +42,10 @@ const groupId = params.get('detached-terminal') || ''
 const settings = useSettingsStore()
 const terminals = useTerminalsStore()
 const workspaces = ref([])
-// 组可能还没接回本地，工作区从地址里拿，拿不到再按布局反查。
-const wsId = params.get('ws') || terminals.wsOf(groupId)
+// 当前工作副本跟着主窗口走；地址里的 ws 只在主窗口没选时兜底。
+const fallbackWsId = params.get('ws') || terminals.wsOf(groupId)
+const currentWsId = useLocalStorage('idex-ws', '', { writeDefaults: false })
+const wsId = computed(() => currentWsId.value || fallbackWsId)
 // 查看目标跟着独立窗口走；面板挂载时按布局接回这个组。
 if (groupId) terminals.setView(groupId)
 

@@ -15,26 +15,33 @@ export function displayName(ws) {
   return parts[parts.length - 1] || String(ws.root || '')
 }
 
-// 只列有终端的组，工作区之间按列表顺序，同一工作区的组按创建顺序。
-// 组名优先用改过的名字，没改过就用工作区名，第二组起带序号。
+// 只列有终端的组，按组表自身顺序排，支持跨工作区拖拽。
+// 组名优先用改过的名字，没改过就用工作区名，同一工作区第二组起带序号。
 export function groupRows(groups, workspaces, names) {
-  const rows = []
+  const wsById = new Map((workspaces || []).map((ws) => [ws.id, ws]))
+  const own = Object.values(groups || {}).filter(
+    (found) => wsById.has(found.wsId) && (found.items?.length || 0) > 0,
+  )
+  // 默认组名按创建顺序编号，拖拽改变显示顺序后名字不跟着位置变。
+  const ordinals = new Map()
   for (const ws of workspaces || []) {
-    const own = Object.values(groups || {}).filter(
-      (found) => found.wsId === ws.id && (found.items?.length || 0) > 0,
-    )
-    own.forEach((found, index) => {
-      const base = displayName(ws)
-      const fallback = index === 0 ? base : `${base} ${index + 1}`
-      rows.push({
-        groupId: found.id,
-        wsId: ws.id,
-        name: names?.[found.id] || fallback,
-        count: found.items.length,
-      })
-    })
+    const list = own
+      .filter((found) => found.wsId === ws.id)
+      .sort((left, right) => (Number(left.created) || 0) - (Number(right.created) || 0))
+    ordinals.set(ws.id, new Map(list.map((found, index) => [found.id, index])))
   }
-  return rows
+  return own.map((found) => {
+    const ws = wsById.get(found.wsId)
+    const index = ordinals.get(found.wsId)?.get(found.id) || 0
+    const base = displayName(ws)
+    const fallback = index === 0 ? base : `${base} ${index + 1}`
+    return {
+      groupId: found.id,
+      wsId: found.wsId,
+      name: names?.[found.id] || fallback,
+      count: found.items.length,
+    }
+  })
 }
 
 // 只有所有工作区都没终端时，打开面板才自动建一个；之后一律等用户点 +。
@@ -60,6 +67,7 @@ export function layoutOf(groups) {
     return {
       id: found.id,
       wsId: found.wsId,
+      created: Number(found.created) || 0,
       ids: (found.items || []).map((item) => item.id).filter(Boolean),
       active: (active && active.id) || '',
     }

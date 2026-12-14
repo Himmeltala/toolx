@@ -45,20 +45,18 @@
       :title="labels.empty"
     />
 
-    <v-list density="compact" nav class="items" @drop.prevent="dropRow">
+    <v-list density="compact" nav class="items">
       <v-list-item
         v-for="row in rows"
         :key="row.key"
+        :data-row-key="row.key"
         :active="row.kind === 'ws' && row.id === current"
         color="primary"
-        draggable="true"
         :style="{ paddingLeft: `${12 + row.depth * 18}px` }"
         :class="[rowClass(row), { picked: isPicked(row) }]"
-        @click="rowClick(row, $event)"
+        @pointerdown="onRowPointerDown($event, row)"
+        @click="onRowClick(row, $event)"
         @contextmenu.prevent.stop="rowMenu($event, row)"
-        @dragstart="dragStart($event, row)"
-        @dragover.prevent="dragOver($event, row)"
-        @dragend="dragEnd"
       >
         <!-- 分组层级参考线：放到父级图标的竖中线上，子项层级一眼能看出来。 -->
         <span
@@ -268,6 +266,7 @@ import EmptyState from '../../layouts/commons/EmptyState.vue'
 import DirectoryPicker from '../commons/DirectoryPicker/index.js'
 import FloatingDialog from '../../feedbacks/commons/FloatingDialog.vue'
 import { copyText } from '../../utils/commons/clipboard.js'
+import { usePointerDrag } from '../../composables/commons/usePointerDrag.js'
 import {
   adoptIntoGroup,
   flattenRows,
@@ -406,6 +405,33 @@ function togglePicked(id) {
   selected.value = next
 }
 
+const { onPointerDown: startRowDrag, consumeClick } = usePointerDrag({
+  onStart(item, event) {
+    dragItem.value = { kind: item.kind, id: item.id }
+    dropTarget.value = null
+    updateDrop(event)
+  },
+  onMove(item, event) {
+    updateDrop(event)
+  },
+  onDrop() {
+    dropRow()
+  },
+  onCancel() {
+    dragEnd()
+  },
+})
+
+function onRowPointerDown(event, row) {
+  if (event.target?.closest?.('button, a, input')) return
+  startRowDrag(row, event)
+}
+
+function onRowClick(row, event) {
+  if (consumeClick()) return
+  rowClick(row, event)
+}
+
 function rowClick(row, event) {
   if (event && (event.ctrlKey || event.metaKey)) {
     togglePicked(row.id)
@@ -455,24 +481,17 @@ function rowClass(row) {
 }
 
 // 拖动：工作区与分组都能拖；落在分组中间一半就放进这个分组。
-function dragStart(event, row) {
-  dragItem.value = { kind: row.kind, id: row.id }
-  dropTarget.value = null
-  // 不设数据，Firefox 不起拖。
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', row.id)
-  }
-}
-
-function dragOver(event, row) {
-  if (!dragItem.value) return
+function updateDrop(event) {
   const item = dragItem.value
-  if (item.kind === row.kind && item.id === row.id) {
+  if (!item) return
+  const el = document.elementFromPoint(event.clientX, event.clientY)
+  const rowEl = el?.closest?.('.v-list-item')
+  const row = rows.value.find((candidate) => candidate.key === rowEl?.dataset?.rowKey)
+  if (!row || (item.kind === row.kind && item.id === row.id)) {
     dropTarget.value = null
     return
   }
-  const box = event.currentTarget.getBoundingClientRect()
+  const box = rowEl.getBoundingClientRect()
   const y = event.clientY - box.top
   let mode = y > box.height / 2 ? 'after' : 'before'
   if (row.kind === 'group') {

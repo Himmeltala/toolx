@@ -9,12 +9,21 @@
 <template>
   <div class="nav">
     <div ref="navEl" class="groups" @wheel="onWheel">
-      <template v-for="row in rows" :key="row.groupId">
+      <div
+        v-for="row in rows"
+        :key="row.groupId"
+        class="group-block"
+        :data-group-id="row.groupId"
+        :class="[groupDropClass(row), { 'drag-src': dragGroupId === row.groupId }]"
+        @pointerdown="startGroupDrag($event, row)"
+      >
         <button
           type="button"
           class="group"
           :class="{ active: row.groupId === currentGroupId }"
           :title="row.wsId === current ? '当前工作区的终端组' : '只看这一组终端，不切换工作区'"
+          draggable="false"
+          @dragstart.prevent
           @click="selectGroup(row.groupId)"
           @contextmenu.prevent.stop="openGroupMenu(row, $event)"
         >
@@ -26,8 +35,16 @@
           :key="slot.key"
           type="button"
           class="term"
-          :class="{ active: isActive(row.groupId, slot.key), exited: slot.status === 'exited' }"
+          :data-slot-key="slot.key"
+          :class="[
+            { active: isActive(row.groupId, slot.key), exited: slot.status === 'exited' },
+            slotDropClass(row, slot),
+            { 'drag-src': isDragSlot(row, slot) },
+          ]"
           :title="slot.title"
+          draggable="false"
+          @pointerdown.stop="startSlotDrag($event, row, slot)"
+          @dragstart.prevent
           @click="selectSlot(row.groupId, slot.key)"
           @contextmenu.prevent.stop="openSlotMenu(row.groupId, slot, $event)"
         >
@@ -43,7 +60,7 @@
           :title="`在「${row.name}」新建终端`"
           @click="store.createSlot(row.groupId)"
         />
-      </template>
+      </div>
     </div>
     <div class="nav-actions">
       <v-btn
@@ -158,6 +175,7 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { ContextMenu, FloatingDialog } from '@toolx/web-shared/feedbacks'
+import { dropSide, usePointerDrag } from '@toolx/web-shared'
 import { useTerminalsStore } from '../../../stores/terminals'
 import { detachTerminal } from '../composables/useDetachedTerminal'
 import { groupRows } from '../lib/groups'
@@ -221,10 +239,125 @@ function isActive(groupId, key) {
 }
 
 function selectGroup(groupId) {
+  if (consumeClick()) return
   store.setView(groupId)
 }
 
+const dragGroupId = ref('')
+const dropGroupTarget = ref(null)
+const dragSlot = ref(null)
+const dropSlotTarget = ref(null)
+
+const { onPointerDown: startPointerDrag, consumeClick } = usePointerDrag({
+  onStart(item, event) {
+    if (item.kind === 'group') dragGroupId.value = item.row.groupId
+    else dragSlot.value = { groupId: item.row.groupId, key: item.slot.key }
+    updateDrop(item, event)
+  },
+  onMove(item, event) {
+    updateDrop(item, event)
+  },
+  onDrop(item) {
+    const groupTarget = item.kind === 'group' ? dropGroupTarget.value : null
+    const slotTarget = item.kind === 'slot' ? dropSlotTarget.value : null
+    resetDrop()
+    if (item.kind === 'group' && groupTarget) {
+      store.moveGroup(item.row.groupId, groupTarget.id, groupTarget.after)
+    } else if (item.kind === 'slot' && slotTarget) {
+      store.moveSlot(item.row.groupId, item.slot.key, slotTarget.key, slotTarget.after)
+    }
+  },
+  onCancel() {
+    resetDrop()
+  },
+})
+
+function resetDrop() {
+  dragGroupId.value = ''
+  dropGroupTarget.value = null
+  dragSlot.value = null
+  dropSlotTarget.value = null
+}
+
+function groupDropClass(row) {
+  const target = dropGroupTarget.value
+  if (!target || target.id !== row.groupId) return {}
+  return target.after ? { 'drop-after': true } : { 'drop-before': true }
+}
+
+function isDragSlot(row, slot) {
+  const moving = dragSlot.value
+  return !!moving && moving.groupId === row.groupId && moving.key === slot.key
+}
+
+function slotDropClass(row, slot) {
+  const target = dropSlotTarget.value
+  if (!target || target.groupId !== row.groupId || target.key !== slot.key) return {}
+  return target.after ? { 'drop-after': true } : { 'drop-before': true }
+}
+
+function startGroupDrag(event, row) {
+  if (event.target?.closest?.('.term, .v-btn')) return
+  startPointerDrag({ kind: 'group', row }, event)
+}
+
+function startSlotDrag(event, row, slot) {
+  startPointerDrag({ kind: 'slot', row, slot }, event)
+}
+
+function nearestElement(elements, event, tolerance = 12) {
+  let best = null
+  let bestDistance = Infinity
+  for (const el of elements) {
+    const rect = el.getBoundingClientRect()
+    if (event.clientY < rect.top - tolerance || event.clientY > rect.bottom + tolerance) continue
+    let distance = 0
+    if (event.clientX < rect.left) distance = rect.left - event.clientX
+    else if (event.clientX > rect.right) distance = event.clientX - rect.right
+    if (distance < bestDistance) {
+      best = el
+      bestDistance = distance
+    }
+  }
+  return bestDistance <= tolerance ? best : null
+}
+
+function updateDrop(item, event) {
+  const blocks = [...document.querySelectorAll('.groups .group-block')]
+  if (item.kind === 'group') {
+    const block = nearestElement(blocks, event, 18)
+    const target = block ? rows.value.find((row) => row.groupId === block.dataset.groupId) : null
+    if (!target || target.groupId === item.row.groupId) {
+      dropGroupTarget.value = null
+      return
+    }
+    dropGroupTarget.value = {
+      id: target.groupId,
+      after: dropSide(block, event, 'x') === 'after',
+    }
+    return
+  }
+  const block = blocks.find((el) => el.dataset.groupId === item.row.groupId)
+  const terms = block ? [...block.querySelectorAll('.term')] : []
+  const termEl = nearestElement(terms, event, 12)
+  if (!termEl) {
+    dropSlotTarget.value = null
+    return
+  }
+  const key = termEl.dataset.slotKey
+  if (!key || key === item.slot.key) {
+    dropSlotTarget.value = null
+    return
+  }
+  dropSlotTarget.value = {
+    groupId: item.row.groupId,
+    key,
+    after: dropSide(termEl, event, 'x') === 'after',
+  }
+}
+
 function selectSlot(groupId, key) {
+  if (consumeClick()) return
   store.setActive(groupId, key)
 }
 
@@ -372,13 +505,54 @@ async function closeTerminal() {
 .groups::-webkit-scrollbar {
   display: none;
 }
+.group-block {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+}
+.group-block + .group-block {
+  margin-left: 14px;
+}
+.group-block + .group-block::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: rgba(var(--v-theme-on-surface), 0.16);
+}
+.group-block {
+  border-radius: 6px;
+  transition:
+    box-shadow var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
+    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
+}
+.group-block.drag-src {
+  opacity: 0.45;
+}
+.group-block.drop-before {
+  box-shadow: inset 2px 0 0 rgb(var(--v-theme-primary));
+}
+.group-block.drop-after {
+  box-shadow: inset -2px 0 0 rgb(var(--v-theme-primary));
+}
+.group {
+  cursor: grab;
+}
+.group:active {
+  cursor: grabbing;
+}
 .group {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   height: 24px;
-  margin-left: 4px;
+  margin-left: 0;
   padding: 0 8px;
   border: 0;
   border-radius: 6px;
@@ -388,6 +562,9 @@ async function closeTerminal() {
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
 .group.active {
   background: rgba(var(--v-theme-primary), 0.14);
@@ -411,7 +588,25 @@ async function closeTerminal() {
   color: rgb(var(--v-theme-on-surface-variant));
   font: inherit;
   font-size: 0.74rem;
-  cursor: pointer;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transition:
+    box-shadow var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
+    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
+}
+.term:active {
+  cursor: grabbing;
+}
+.term.drag-src {
+  opacity: 0.45;
+}
+.term.drop-before {
+  box-shadow: inset 2px 0 0 rgb(var(--v-theme-primary));
+}
+.term.drop-after {
+  box-shadow: inset -2px 0 0 rgb(var(--v-theme-primary));
 }
 .term:hover {
   background: rgba(var(--v-theme-on-surface), 0.06);
