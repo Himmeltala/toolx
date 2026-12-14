@@ -125,7 +125,7 @@
 
 .up-conflict {
   margin: 0;
-  font-family: var(--bash-font-mono);
+  font-family: var(--toolx-font-mono);
   font-size: 0.84rem;
   word-break: break-all;
 }

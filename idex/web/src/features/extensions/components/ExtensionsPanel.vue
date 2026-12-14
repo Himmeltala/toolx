@@ -335,7 +335,7 @@ const visible = computed(() => {
   overflow: auto;
 }
 .ext-doc :deep(code) {
-  font-family: var(--bash-font-mono);
+  font-family: var(--toolx-font-mono);
   font-size: 12px;
 }
 .ext-doc :deep(table) {

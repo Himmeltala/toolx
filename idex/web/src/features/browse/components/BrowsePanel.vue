@@ -1235,8 +1235,8 @@ onBeforeUnmount(() => {
 }
 .upload-pop-enter-active,
 .upload-pop-leave-active {
-  transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease),
-    transform var(--bash-anim-dur-fast) var(--bash-anim-ease);
+  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
+    transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .upload-pop-enter-from,
 .upload-pop-leave-to {

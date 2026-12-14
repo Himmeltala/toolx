@@ -317,7 +317,7 @@ function resetDrag() {
   z-index: 3100;
   transform: translate(-50%, calc(100% + 18px));
   opacity: 0;
-  transition: transform var(--bash-anim-dur-fast) var(--bash-anim-ease), opacity var(--bash-anim-dur-fast) var(--bash-anim-ease);
+  transition: transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease), opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -392,7 +392,7 @@ function resetDrag() {
 .sheet-left-leave-active,
 .sheet-right-enter-active,
 .sheet-right-leave-active {
-  transition: transform var(--bash-anim-dur) var(--bash-anim-ease), opacity var(--bash-anim-dur) var(--bash-anim-ease);
+  transition: transform var(--toolx-anim-dur) var(--toolx-anim-ease), opacity var(--toolx-anim-dur) var(--toolx-anim-ease);
 }
 .sheet-bottom-enter-from,
 .sheet-bottom-leave-to {
@@ -455,8 +455,8 @@ function resetDrag() {
   pointer-events: var(--dock-hover-pointer, auto);
   transform: translateX(var(--dock-hover-shift, 0px));
   transition:
-    opacity var(--bash-anim-dur-fast) var(--bash-anim-ease),
-    transform var(--bash-anim-dur-fast) var(--bash-anim-ease);
+    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
+    transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .dock-panel-body {
   position: relative;

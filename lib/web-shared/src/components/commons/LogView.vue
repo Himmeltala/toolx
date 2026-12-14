@@ -42,7 +42,7 @@ function themeFor(dark) {
 
 // xterm 用画布量字宽，认不了 CSS 变量，先取出变量里的真实字体串。
 function monoFont() {
-  const value = getComputedStyle(document.documentElement).getPropertyValue('--bash-font-mono')
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--toolx-font-mono')
   return value.trim() || 'monospace'
 }
 

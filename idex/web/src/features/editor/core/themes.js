@@ -12,8 +12,8 @@ import { registeredThemes } from './themeRegistry.js'
 
 // 字体、字号、行高、字重与字间距都由编辑器设置写到根节点。
 const SCROLLER_FONT = {
-  fontFamily: 'var(--idex-editor-font, var(--bash-font-mono))',
-  fontSize: 'var(--idex-editor-size, var(--bash-code-size))',
+  fontFamily: 'var(--idex-editor-font, var(--toolx-font-mono))',
+  fontSize: 'var(--idex-editor-size, var(--toolx-code-size))',
   lineHeight: 'var(--idex-editor-line-height, 1.6)',
   fontWeight: 'var(--idex-editor-weight, normal)',
   letterSpacing: 'var(--idex-editor-letter-spacing, normal)',

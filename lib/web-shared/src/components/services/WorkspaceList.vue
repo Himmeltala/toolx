@@ -894,7 +894,7 @@ function drop() {
   gap: 2px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease);
+  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .head:hover .head-actions {
   opacity: 1;
@@ -964,7 +964,7 @@ function drop() {
 }
 .forget {
   opacity: 0;
-  transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease);
+  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .items :deep(.v-list-item:hover) .forget {
   opacity: 1;

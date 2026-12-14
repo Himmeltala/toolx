@@ -132,7 +132,7 @@ onMounted(async () => {
 }
 .csv-table {
   border-collapse: collapse;
-  font-family: var(--idex-editor-font, var(--bash-font-mono, monospace));
+  font-family: var(--idex-editor-font, var(--toolx-font-mono, monospace));
   font-size: 0.76rem;
 }
 .csv-table th,

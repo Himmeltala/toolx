@@ -317,7 +317,7 @@ onBeforeUnmount(() => {
 }
 .pdf-state-path {
   max-width: 40rem;
-  font-family: var(--idex-editor-font, var(--bash-font-mono, monospace));
+  font-family: var(--idex-editor-font, var(--toolx-font-mono, monospace));
   font-size: 0.84rem;
   word-break: break-all;
 }

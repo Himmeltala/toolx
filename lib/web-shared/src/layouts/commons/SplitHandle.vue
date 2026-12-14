@@ -48,7 +48,7 @@ function dbl() {
   content: '';
   position: absolute;
   background: rgba(var(--v-theme-on-surface), 0.14);
-  transition: background var(--bash-anim-dur-fast, 120ms) ease;
+  transition: background var(--toolx-anim-dur-fast, 120ms) ease;
 }
 .handle.x {
   cursor: col-resize;

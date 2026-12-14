@@ -151,7 +151,7 @@ function onClick(event) {
   padding: 1px 4px;
   border-radius: 4px;
   background: rgba(var(--v-theme-on-surface), 0.08);
-  font-family: var(--bash-font-mono);
+  font-family: var(--toolx-font-mono);
   font-size: 0.92em;
 }
 .md-body :deep(pre) {

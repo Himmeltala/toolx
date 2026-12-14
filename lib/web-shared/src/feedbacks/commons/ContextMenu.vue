@@ -86,9 +86,9 @@ const timing = reactive({ duration: 0.18, exit: 0.11, ease: [0.16, 1, 0.3, 1] })
 function readTiming() {
   if (typeof document === 'undefined') return
   const style = getComputedStyle(document.documentElement)
-  timing.duration = parseTime(style.getPropertyValue('--bash-anim-dur'))
+  timing.duration = parseTime(style.getPropertyValue('--toolx-anim-dur'))
   timing.exit = timing.duration * 0.6
-  timing.ease = parseEase(style.getPropertyValue('--bash-anim-ease'))
+  timing.ease = parseEase(style.getPropertyValue('--toolx-anim-ease'))
 }
 // 菜单从鼠标那个角长出来；被窗口挤到另一边时换成对角的角。
 const style = computed(() => ({

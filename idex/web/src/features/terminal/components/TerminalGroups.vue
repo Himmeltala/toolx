@@ -355,8 +355,8 @@ async function closeTerminal() {
   pointer-events: var(--dock-hover-pointer, auto);
   transform: translateX(var(--dock-hover-shift, 0px));
   transition:
-    opacity var(--bash-anim-dur-fast) var(--bash-anim-ease),
-    transform var(--bash-anim-dur-fast) var(--bash-anim-ease);
+    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
+    transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .groups {
   flex: 1 1 auto;

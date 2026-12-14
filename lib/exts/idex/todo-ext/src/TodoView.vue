@@ -205,7 +205,7 @@ watch([markers, skipDirs, maxResults], () => {
 }
 .todo-path {
   flex: 0 0 auto;
-  font-family: var(--idex-editor-font, var(--bash-font-mono, monospace));
+  font-family: var(--idex-editor-font, var(--toolx-font-mono, monospace));
   max-width: 40%;
   overflow: hidden;
   text-overflow: ellipsis;

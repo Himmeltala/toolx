@@ -381,7 +381,7 @@ watch(maxTextKB, () => {
   min-height: 0;
   padding: 6px 0;
   overflow: auto;
-  font-family: var(--idex-editor-font, var(--bash-font-mono, monospace));
+  font-family: var(--idex-editor-font, var(--toolx-font-mono, monospace));
   font-size: 0.78rem;
   line-height: 1.25;
 }

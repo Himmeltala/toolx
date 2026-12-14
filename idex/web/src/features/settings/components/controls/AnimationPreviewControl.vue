@@ -71,7 +71,7 @@ const preset = computed({
   height: 18px;
   border-radius: 50%;
   background: rgb(var(--v-theme-primary));
-  transition: transform var(--bash-anim-dur) var(--bash-anim-ease);
+  transition: transform var(--toolx-anim-dur) var(--toolx-anim-ease);
 }
 .dot.moved {
   transform: translateX(102px);

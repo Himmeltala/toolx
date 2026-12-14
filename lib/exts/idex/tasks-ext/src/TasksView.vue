@@ -380,13 +380,13 @@ watch(kinds, () => load())
   padding: 6px 10px 10px;
   overflow: auto;
   background: rgba(var(--v-theme-on-surface), 0.03);
-  font-family: var(--idex-editor-font, var(--bash-font-mono, monospace));
+  font-family: var(--idex-editor-font, var(--toolx-font-mono, monospace));
   font-size: 0.72rem;
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-all;
 }
 .mono {
-  font-family: var(--idex-editor-font, var(--bash-font-mono, monospace));
+  font-family: var(--idex-editor-font, var(--toolx-font-mono, monospace));
 }
 </style>

@@ -122,13 +122,13 @@ function terminalTheme() {
 
 // xterm 在 canvas 里画字，读不到 CSS 变量，先把字体栈和字号取成具体的值。
 function codeFont() {
-  const value = getComputedStyle(document.documentElement).getPropertyValue('--bash-font-mono')
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--toolx-font-mono')
   return value.trim() || 'monospace'
 }
 
 function codeSize() {
   const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const rem = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bash-code-size'))
+  const rem = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toolx-code-size'))
   return Math.round(root * (rem || 0.86) * 100) / 100
 }
 

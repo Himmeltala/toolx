@@ -365,13 +365,13 @@ watch(results, (rows) => {
 <style scoped>
 .quick-enter-active,
 .quick-leave-active {
-  transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease);
+  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .quick-enter-active .quick-card,
 .quick-leave-active .quick-card {
   transition:
-    transform var(--bash-anim-dur-fast) var(--bash-anim-ease),
-    opacity var(--bash-anim-dur-fast) var(--bash-anim-ease);
+    transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
+    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .quick-enter-from,
 .quick-leave-to {
