@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-16 11:32:33
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 02:16:41
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \llmx\web\src\views\settings\claude\widgets\ClaudeSessions.vue
  * @Description: 
 -->
@@ -97,7 +97,7 @@ function decorate(row) {
   return {
     ...row,
     tokensText: row.total_tokens ? formatCompact(row.total_tokens) : '-',
-    costText: row.cost == null ? '-' : formatMoney(row.cost),
+    costText: row.cost == null ? '-' : `¥${formatMoney(row.cost)}`,
     sizeText: formatBytes(row.size),
   }
 }

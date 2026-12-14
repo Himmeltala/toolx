@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-21 17:30:21
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 02:16:41
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \llmx\web\src\views\budget\index.vue
  * @Description: 
 -->
@@ -144,7 +144,8 @@ function tone(spent, limit) {
             v-model.number="draft.daily"
             type="number"
             min="0"
-            label="每日上限（元）"
+            label="每日上限"
+            prefix="¥"
             density="compact"
             variant="outlined"
           />
@@ -152,7 +153,8 @@ function tone(spent, limit) {
             v-model.number="draft.weekly"
             type="number"
             min="0"
-            label="每周上限（元）"
+            label="每周上限"
+            prefix="¥"
             density="compact"
             variant="outlined"
           />
@@ -160,7 +162,8 @@ function tone(spent, limit) {
             v-model.number="draft.monthly"
             type="number"
             min="0"
-            label="每月上限（元）"
+            label="每月上限"
+            prefix="¥"
             density="compact"
             variant="outlined"
           />
@@ -220,7 +223,8 @@ function tone(spent, limit) {
             v-model.number="item.limit"
             type="number"
             min="0"
-            label="月度上限（元）"
+            label="月度上限"
+            prefix="¥"
             density="compact"
             variant="outlined"
             hide-details

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-11 14:18:02
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 02:16:41
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \llmx\web\src\views\usage\lib\format.js
  * @Description: 
  */
@@ -75,7 +75,7 @@ export function cellValue(column, row, blankMissing = false) {
   if (column.key === 'session') return value && value.length > 12 ? `${value.slice(0, 10)}..` : value || '-'
   if (column.percent) return value == null ? '-' : `${(Number(value) * 100).toFixed(1)}%`
   if (column.compact) return value == null ? '-' : fmtTokens(value)
-  if (column.money) return fmtMoney(value)
+  if (column.money) return value == null ? fmtMoney(value) : `¥${fmtMoney(value)}`
   if (column.num) return fmtNum(value)
   if (column.key === 'label') return value === '高峰窗口' ? '高峰' : value
   return value === '' || value == null ? '-' : String(value)

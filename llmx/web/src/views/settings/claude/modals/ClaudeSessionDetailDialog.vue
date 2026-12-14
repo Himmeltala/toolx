@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-07 22:32:37
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 02:16:41
+ * @LastEditTime: 2026-12-14 00:00:00
  * @FilePath: \llmx\web\src\views\settings\claude\modals\ClaudeSessionDetailDialog.vue
  * @Description: 
 -->
@@ -29,7 +29,7 @@
         <span>最后活动：{{ info.ended || '-' }}</span>
         <span>请求：{{ info.requests }}</span>
         <span>token：{{ formatCompact(info.total_tokens) }}</span>
-        <span>费用：{{ info.cost == null ? '-' : formatMoney(info.cost) }}</span>
+        <span>费用：{{ info.cost == null ? '-' : `¥${formatMoney(info.cost)}` }}</span>
         <span>文件：{{ info.files.length }} 个，{{ formatBytes(info.size) }}</span>
       </div>
       <p class="hint files">
@@ -67,7 +67,7 @@
               <td class="mono">{{ row.api || '-' }}</td>
               <td class="num">{{ row.requests }}</td>
               <td class="num">{{ formatCompact(row.total_tokens) }}</td>
-              <td class="num">{{ formatMoney(row.cost) }}</td>
+              <td class="num">{{ row.cost == null ? '-' : `¥${formatMoney(row.cost)}` }}</td>
             </tr>
           </tbody>
         </v-table>
