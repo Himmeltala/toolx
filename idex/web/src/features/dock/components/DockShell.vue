@@ -48,10 +48,7 @@
         @reset="resetDrag"
       />
       <div class="dock-panel-inner">
-        <div
-          class="dock-panel-bar"
-          :class="{ 'dock-panel-bar-terminal': activeView?.id === 'terminal' }"
-        >
+        <div class="dock-panel-bar">
           <v-icon size="16">{{ activeView?.icon }}</v-icon>
           <span class="dock-panel-title">{{ activeView?.title }}</span>
           <slot name="panel-bar" :view="activeView" />
@@ -439,13 +436,13 @@ function resetDrag() {
   align-items: center;
   gap: 2px;
 }
-.dock-panel-bar-terminal {
+.dock-panel-bar {
   --dock-hover-opacity: 0;
   --dock-hover-shift: 4px;
   --dock-hover-pointer: none;
 }
-.dock-panel-bar-terminal:hover,
-.dock-panel-bar-terminal:focus-within {
+.dock-panel-bar:hover,
+.dock-panel-bar:focus-within {
   --dock-hover-opacity: 1;
   --dock-hover-shift: 0px;
   --dock-hover-pointer: auto;
