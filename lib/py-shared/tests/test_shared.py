@@ -614,13 +614,14 @@ class TomlOutTest(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "inotify 只在 Linux 上")
 class DirWatchTest(unittest.TestCase):
-    """inotify 递归 watcher：树刷新只听文件系统，和版本库无关。"""
+    """inotify 按需 watcher：开始时只盯根，页面读过的目录再补 watch。"""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="dirwatch-")
         self.root = Path(self.tmp.name)
         (self.root / "sub").mkdir()
         self.watch = dirwatch.DirWatch(str(self.root)).start()
+        self.assertTrue(self.watch.watch_dir(self.root / "sub"))
 
     def tearDown(self):
         self.watch.close()
@@ -670,9 +671,17 @@ class DirWatchTest(unittest.TestCase):
         (vcs / "HEAD").write_text("ref: refs/heads/main\n", "utf-8")
         self.assertEqual(self.drain(".git/HEAD", timeout=0.5), [])
 
-    def test_too_many_directories_is_unavailable(self):
-        with self.assertRaises(dirwatch.WatchUnavailable):
-            dirwatch.DirWatch(str(self.root), max_dirs=1).start()
+    def test_start_watches_root_only(self):
+        extra = self.root / "extra"
+        extra.mkdir()
+        watch = dirwatch.DirWatch(str(self.root)).start()
+        self.addCleanup(watch.close)
+        self.assertEqual(watch.count, 1)
+
+    def test_directory_cap_stops_new_watches(self):
+        watch = dirwatch.DirWatch(str(self.root), max_dirs=1).start()
+        self.addCleanup(watch.close)
+        self.assertFalse(watch.watch_dir(self.root / "sub"))
 
 
 if __name__ == "__main__":

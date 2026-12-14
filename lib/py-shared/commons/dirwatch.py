@@ -1,9 +1,9 @@
 # @Author: Himmeltala
 # @Date: 2026-12-12 00:00:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-14 00:00:00
 # @FilePath: \lib\py-shared\commons\dirwatch.py
-# @Description: 用 Linux inotify 递归盯目录变化，给页面实时刷新用。
+# @Description: 用 Linux inotify 按需盯目录，页面展开哪一层就盯哪一层。
 
 import ctypes
 import errno
@@ -12,6 +12,7 @@ import os
 import select
 import struct
 import sys
+import threading
 
 IN_MODIFY = 0x00000002
 IN_ATTRIB = 0x00000004
@@ -43,7 +44,7 @@ WATCH_MASK = (
 EVENT = struct.Struct("iIII")
 BUFFER = 64 * 1024
 
-# 一个工作副本最多盯这么多目录；再多就交给调用方退回轮询。
+# 一个工作副本最多盯这么多目录；到顶后新目录只是不再补 watch。
 MAX_DIRS = 20000
 
 # 退回轮询时一轮最多扫这么多项，免得几万个文件的目录每轮全量走一遍。
@@ -124,7 +125,7 @@ def _fstype(path):
 
 
 class DirWatch:
-    """递归盯住一棵目录树；wait 返回这一批变动的相对路径。"""
+    """按需盯目录：开始时只盯根，页面展开哪一层再由调用方补哪一层。"""
 
     def __init__(self, root, max_dirs=MAX_DIRS, skip=SKIP_DIRS):
         self.root = os.path.abspath(root)
@@ -132,10 +133,12 @@ class DirWatch:
         self.skip = tuple(skip)
         self.fd = -1
         self.by_wd = {}
+        self.by_path = {}
         self.count = 0
+        self.lock = threading.Lock()
 
     def start(self):
-        """登记整棵树；失败抛 WatchUnavailable，调用方退回轮询。"""
+        """只登记根目录；失败抛 WatchUnavailable，调用方退回轮询。"""
         if not sys.platform.startswith("linux"):
             raise WatchUnavailable("inotify 只在 Linux 上可用")
         if _fstype(self.root) in POLL_ONLY_FS:
@@ -147,11 +150,22 @@ class DirWatch:
         self.fd = fd
         self._add = add
         try:
-            self._walk(self.root)
+            if not self._add_dir(self.root, strict=True):
+                raise WatchUnavailable("根目录挂不上 watch：%s" % self.root)
         except BaseException:
             self.close()
             raise
         return self
+
+    def watch_dir(self, path):
+        """页面展开某一层时补挂 watch；超出上限或路径不可用就返回 False。"""
+        path = os.path.abspath(path)
+        rel = self._rel(path)
+        if rel == os.pardir or rel.startswith(os.pardir + "/"):
+            return False
+        if not os.path.isdir(path):
+            return False
+        return self._add_dir(path)
 
     def close(self):
         """关掉 fd；内核会顺带清掉所有 watch。"""
@@ -160,8 +174,10 @@ class DirWatch:
                 os.close(self.fd)
             except OSError:
                 pass
-        self.fd = -1
-        self.by_wd = {}
+        with self.lock:
+            self.fd = -1
+            self.by_wd = {}
+            self.by_path = {}
 
     def _rel(self, path):
         rel = os.path.relpath(path, self.root)
@@ -173,39 +189,26 @@ class DirWatch:
                 return True
         return False
 
-    def _add_dir(self, path):
-        wd = self._add(self.fd, os.fsencode(path), WATCH_MASK)
-        if wd < 0:
-            err = ctypes.get_errno()
-            if err in (errno.ENOSPC, errno.EMFILE):
-                raise WatchUnavailable("inotify watch 用完了：%s" % os.strerror(err))
-            if err in (errno.EACCES, errno.ENOENT, errno.ENOTDIR):
-                return
-            raise WatchUnavailable("inotify_add_watch 失败：%s" % os.strerror(err))
-        self.by_wd[wd] = path
-        self.count += 1
-        if self.count > self.max_dirs:
-            raise WatchUnavailable("目录太多，超过 %d 个" % self.max_dirs)
-
-    def _walk(self, base):
-        """从 base 往下逐目录登记；符号链接不跟。"""
-        stack = [base]
-        while stack:
-            current = stack.pop()
-            rel = self._rel(current)
-            if rel and self._skipped(rel):
-                continue
-            self._add_dir(current)
-            try:
-                with os.scandir(current) as it:
-                    for entry in it:
-                        try:
-                            if entry.is_dir(follow_symlinks=False):
-                                stack.append(entry.path)
-                        except OSError:
-                            continue
-            except OSError:
-                continue
+    def _add_dir(self, path, strict=False):
+        """挂上一个目录；同路径只挂一次，超过上限或挂不上就返回 False。"""
+        rel = self._rel(path)
+        if rel and self._skipped(rel):
+            return False
+        with self.lock:
+            if path in self.by_path:
+                return True
+            if self.count >= self.max_dirs:
+                return False
+            wd = self._add(self.fd, os.fsencode(path), WATCH_MASK)
+            if wd < 0:
+                err = ctypes.get_errno()
+                if strict and err in (errno.ENOSPC, errno.EMFILE):
+                    raise WatchUnavailable("inotify watch 用完了：%s" % os.strerror(err))
+                return False
+            self.by_wd[wd] = path
+            self.by_path[path] = wd
+            self.count += 1
+            return True
 
     def _read(self):
         """把内核里排着的事件全读出来；返回 (wd, mask, name) 列表。"""
@@ -245,11 +248,16 @@ class DirWatch:
             if mask & IN_Q_OVERFLOW:
                 overflow = True
                 continue
-            base = self.by_wd.get(wd)
+            with self.lock:
+                base = self.by_wd.get(wd)
             if base is None:
                 continue
             if mask & IN_IGNORED:
-                self.by_wd.pop(wd, None)
+                with self.lock:
+                    gone = self.by_wd.pop(wd, None)
+                    if gone is not None:
+                        self.by_path.pop(gone, None)
+                        self.count = max(0, self.count - 1)
                 continue
             if mask & (IN_DELETE_SELF | IN_MOVE_SELF):
                 rel = self._rel(base)
@@ -258,8 +266,8 @@ class DirWatch:
                 if not rel:
                     continue
             if mask & IN_ISDIR and mask & (IN_CREATE | IN_MOVED_TO):
-                # 新目录先把 watch 挂上，再把它自己报给页面重读这一层。
-                self._walk(os.path.join(base, name))
+                # 新目录只盯它自己；里面还有哪些层等页面展开时再补。
+                self._add_dir(os.path.join(base, name))
             if rel == ".git" or rel.startswith(".git/"):
                 # 版本库内部的变化用来唤醒核对，但目录树不显示这些。
                 continue

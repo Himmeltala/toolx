@@ -1,10 +1,11 @@
 # @Author: Himmeltala
 # @Date: 2026-12-12 00:00:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-14 00:00:00
 # @FilePath: \idex\src\idex\web\file_watch.py
 # @Description: 浏览页的文件系统推送：inotify 直接给变动路径，与版本库无关；盯不住时退回轮询。
 
+import os
 import queue
 import threading
 import time
@@ -20,6 +21,8 @@ PATHS_MAX = 500
 FALLBACK_INTERVAL = 3
 # inotify 没有事件时等待的上限；页面断开后线程最多再撑这么久。
 IDLE_WAIT = 6
+# 一个工作副本登记过多少层要补 watch；页面翻过的目录再多也只记这么多。
+WANTED_MAX = 2000
 
 
 class FileWatch:
@@ -32,6 +35,21 @@ class FileWatch:
         self.stopping = {}
         self.gens = {}
         self.roots = {}
+        # 页面读过哪些目录、当前活着的 watcher；按需盯就靠这两张表。
+        self.wanted = {}
+        self.live = {}
+
+    def touch(self, wid, path):
+        """页面读某一层目录时登记它；watcher 在跑就顺手挂上 watch。"""
+        path = os.path.abspath(path)
+        with self.lock:
+            room = self.wanted.setdefault(wid, set())
+            if len(room) >= WANTED_MAX and path not in room:
+                return
+            room.add(path)
+            watch = self.live.get(wid)
+        if watch is not None:
+            watch.watch_dir(path)
 
     def subscribe(self, ws):
         box = queue.Queue(maxsize=200)
@@ -77,6 +95,7 @@ class FileWatch:
             self.gens.pop(wid, None)
             self.stopping.pop(wid, None)
             self.roots.pop(wid, None)
+            self.wanted.pop(wid, None)
             return False
 
     def _broadcast(self, wid, paths):
@@ -108,41 +127,56 @@ class FileWatch:
         watch = None
         try:
             watch = DirWatch(ws["root"]).start()
+            with self.lock:
+                self.live[wid] = watch
+                wanted = list(self.wanted.get(wid, ()))
+            # 页面断线重连后，之前读过的那些层照样要补回来。
+            for path in wanted:
+                watch.watch_dir(path)
         except WatchUnavailable:
             watch = None
         signature = None
-        while self._alive(wid, gen):
-            if watch is not None:
-                paths, overflow = [], False
-                try:
-                    batch = watch.wait(IDLE_WAIT)
-                    if batch is not None:
-                        paths, overflow = self._collect(watch, batch[0], batch[1])
-                except WatchUnavailable:
-                    watch.close()
-                    watch = None
-                    continue
-                if batch is None:
-                    continue
-                # 版本状态该不该变由 VCS 自己核对；这里只发信号，不传路径。
-                VCS_WATCH.check_now(wid)
-                if overflow:
-                    # 内核队列溢出：具体路径不知道，页面整棵展开树重读。
-                    self._broadcast(wid, [])
-                elif paths:
-                    self._broadcast(wid, paths[:PATHS_MAX])
-                continue
-            # 盯不住目录：比较整棵树的指纹，变了就让页面整棵展开树重读。
-            try:
-                current, _ = tree_signature(ws["root"])
-            except OSError:
-                current = None
-            if current is not None and current != signature:
-                if signature is not None:
-                    self._broadcast(wid, [])
+        try:
+            while self._alive(wid, gen):
+                if watch is not None:
+                    paths, overflow = [], False
+                    try:
+                        batch = watch.wait(IDLE_WAIT)
+                        if batch is not None:
+                            paths, overflow = self._collect(watch, batch[0], batch[1])
+                    except WatchUnavailable:
+                        watch.close()
+                        with self.lock:
+                            if self.live.get(wid) is watch:
+                                self.live.pop(wid, None)
+                        watch = None
+                        continue
+                    if batch is None:
+                        continue
+                    # 版本状态该不该变由 VCS 自己核对；这里只发信号，不传路径。
                     VCS_WATCH.check_now(wid)
-                signature = current
-            time.sleep(FALLBACK_INTERVAL)
+                    if overflow:
+                        # 内核队列溢出：具体路径不知道，页面整棵展开树重读。
+                        self._broadcast(wid, [])
+                    elif paths:
+                        self._broadcast(wid, paths[:PATHS_MAX])
+                    continue
+                # 盯不住目录：比较整棵树的指纹，变了就让页面整棵展开树重读。
+                try:
+                    current, _ = tree_signature(ws["root"])
+                except OSError:
+                    current = None
+                if current is not None and current != signature:
+                    if signature is not None:
+                        self._broadcast(wid, [])
+                        VCS_WATCH.check_now(wid)
+                    signature = current
+                time.sleep(FALLBACK_INTERVAL)
+        finally:
+            with self.lock:
+                # 新的一代可能已经接管了 live，别把它的顶掉。
+                if watch is not None and self.live.get(wid) is watch:
+                    self.live.pop(wid, None)
 
 
 FILE_WATCH = FileWatch()
