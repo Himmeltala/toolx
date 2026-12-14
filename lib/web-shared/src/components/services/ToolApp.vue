@@ -25,7 +25,6 @@
         :workspaces="state.workspaces"
         :groups="state.groups"
         :current="currentId"
-        :busy="adding"
         :dirs="api.dirs"
         :save-alias="api.setAlias"
         :texts="listTexts"
@@ -94,7 +93,6 @@ const {
   state,
   current,
   currentId,
-  adding,
   snack,
   toast,
   metrics,

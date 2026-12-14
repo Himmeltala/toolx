@@ -75,7 +75,7 @@ export function cellValue(column, row, blankMissing = false) {
   if (column.key === 'session') return value && value.length > 12 ? `${value.slice(0, 10)}..` : value || '-'
   if (column.percent) return value == null ? '-' : `${(Number(value) * 100).toFixed(1)}%`
   if (column.compact) return value == null ? '-' : fmtTokens(value)
-  if (column.money) return value == null ? fmtMoney(value) : `¥${fmtMoney(value)}`
+  if (column.money) return value == null ? '--' : `¥${fmtMoney(value)}`
   if (column.num) return fmtNum(value)
   if (column.key === 'label') return value === '高峰窗口' ? '高峰' : value
   return value === '' || value == null ? '-' : String(value)

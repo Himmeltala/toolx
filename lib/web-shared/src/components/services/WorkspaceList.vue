@@ -11,19 +11,31 @@
   <div class="list" @contextmenu.prevent.stop="blankMenu">
     <div class="head">
       <span class="head-title">{{ labels.headTitle }}</span>
-      <v-btn
-        v-if="groupCount"
-        size="x-small"
-        density="comfortable"
-        variant="text"
-        :icon="true"
-        :title="collapsedAll ? labels.expandAll : labels.collapseAll"
-        @click="toggleAll"
-      >
-        <v-icon size="16">
-          {{ collapsedAll ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal' }}
-        </v-icon>
-      </v-btn>
+      <div class="head-actions">
+        <v-btn
+          v-if="groupCount"
+          size="x-small"
+          density="comfortable"
+          variant="text"
+          :icon="true"
+          :title="collapsedAll ? labels.expandAll : labels.collapseAll"
+          @click="toggleAll"
+        >
+          <v-icon size="16">
+            {{ collapsedAll ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal' }}
+          </v-icon>
+        </v-btn>
+        <v-btn
+          size="x-small"
+          density="comfortable"
+          variant="text"
+          :icon="true"
+          :title="labels.resetOrder"
+          @click="resetOrder"
+        >
+          <v-icon size="16">mdi-sort-variant</v-icon>
+        </v-btn>
+      </div>
     </div>
 
     <EmptyState
@@ -178,7 +190,6 @@
       <DirectoryPicker
         :key="dialogKey"
         v-model="path"
-        :tip="labels.addTip"
         :label="labels.addLabel"
         :placeholder="labels.addPlaceholder"
         :loader="dirs"
@@ -263,6 +274,7 @@ import {
   fullNodes as buildNodes,
   inSubtree as isInside,
   listGroups,
+  sortSiblings,
 } from '../../utils/services/workspaceLayout.js'
 
 const props = defineProps({
@@ -284,6 +296,7 @@ const DEFAULTS = {
   headTitle: '工作区',
   collapseAll: '一键收起分组',
   expandAll: '一键展开分组',
+  resetOrder: '恢复默认排序',
   empty: '还没有工作区',
   forgetTitle: '移出工作区',
   menuAlias: '设置别名',
@@ -331,6 +344,16 @@ const collapsedAll = computed(
 
 function toggleAll() {
   setCollapsed(collapsedAll.value ? new Set() : new Set(allGroupIds.value))
+}
+
+function resetOrder() {
+  const nodes = fullNodes().map((node) => {
+    if (!('order' in node)) return node
+    const rest = { ...node }
+    delete rest.order
+    return rest
+  })
+  commit(nodes)
 }
 
 const rows = computed(() => flattenRows(props.groups, props.workspaces, collapsedIds.value))
@@ -473,20 +496,26 @@ function dropRow() {
   const from = nodes.findIndex((node) => node.kind === item.kind && node.id === item.id)
   if (from < 0) return dragEnd()
   const moving = nodes.splice(from, 1)[0]
+  const byId = new Map(props.workspaces.map((ws) => [ws.id, ws]))
+  let parent = ''
+  let siblings = []
   if (target.mode === 'into') {
-    moving.parent = target.id
-    nodes.push(moving)
+    parent = target.id
+    siblings = [...sortSiblings(nodes.filter((node) => (node.parent || '') === parent), byId), moving]
     expandGroup(target.id)
   } else {
-    const at = nodes.findIndex((node) => node.kind === target.kind && node.id === target.id)
-    if (at < 0) {
-      moving.parent = ''
-      nodes.push(moving)
-    } else {
-      moving.parent = nodes[at].parent || ''
-      nodes.splice(target.mode === 'before' ? at : at + 1, 0, moving)
-    }
+    const targetRow = rows.value.find((row) => row.kind === target.kind && row.id === target.id)
+    parent = targetRow ? targetRow.parent : ''
+    siblings = sortSiblings(nodes.filter((node) => (node.parent || '') === parent), byId)
+    const at = siblings.findIndex((node) => node.kind === target.kind && node.id === target.id)
+    if (at < 0) siblings.push(moving)
+    else siblings.splice(target.mode === 'before' ? at : at + 1, 0, moving)
   }
+  moving.parent = parent
+  siblings.forEach((node, index) => {
+    node.order = index
+  })
+  nodes.push(moving)
   commit(nodes)
   dragEnd()
 }
@@ -859,6 +888,18 @@ function drop() {
   letter-spacing: 0.06em;
   color: rgb(var(--v-theme-on-surface-variant));
 }
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease);
+}
+.head:hover .head-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
 .items :deep(.v-list-item) {
   border-radius: 8px;
   position: relative;
@@ -923,7 +964,7 @@ function drop() {
 }
 .forget {
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease);
 }
 .items :deep(.v-list-item:hover) .forget {
   opacity: 1;

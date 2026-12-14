@@ -415,8 +415,8 @@ class LayoutStoreTest(unittest.TestCase):
 
             out = store.set(
                 [
-                    {"kind": "group", "id": "g1", "name": "  前端\n组 ", "parent": ""},
-                    {"kind": "ws", "id": "ws1", "parent": "g1", "name": "多余的字段"},
+                    {"kind": "group", "id": "g1", "name": "  前端\n组 ", "parent": "", "order": 1.5},
+                    {"kind": "ws", "id": "ws1", "parent": "g1", "name": "多余的字段", "order": "bad"},
                     {"kind": "group", "id": "g2", "name": "", "parent": ""},
                     {"kind": "nope", "id": "x"},
                     "不是对象",
@@ -425,7 +425,7 @@ class LayoutStoreTest(unittest.TestCase):
             self.assertEqual(
                 out,
                 [
-                    {"kind": "group", "id": "g1", "name": "前端 组", "parent": ""},
+                    {"kind": "group", "id": "g1", "name": "前端 组", "parent": "", "order": 1.5},
                     {"kind": "ws", "id": "ws1", "parent": "g1"},
                 ],
             )

@@ -65,16 +65,26 @@
               :workspaces="state.workspaces"
               :groups="state.groups"
               :current="currentId"
+              :dirs="api.dirs"
+              :save-alias="api.setAlias"
+              :texts="wsTexts"
+              :scan="true"
+              storage-key="idex-ws-collapsed"
               @select="select"
               @add="addWorkspace"
-              :scan="true"
               @scan="scanWorkspaces"
               @remove="removeWorkspace"
               @remove-many="removeWorkspaces"
               @changed="refresh"
               @groups-change="setGroups"
               @notice="toast($event.text, $event.color)"
-            />
+            >
+              <template #title-extra="{ ws }">
+                <v-icon size="14" class="vcs" :title="capabilitiesOf(ws.vcs).workspaceLabel">
+                  {{ capabilitiesOf(ws.vcs).icon }}
+                </v-icon>
+              </template>
+            </WorkspaceList>
           </aside>
         </div>
         <SplitHandle
@@ -115,7 +125,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
-import WorkspaceList from './features/workspaces/components/WorkspaceList.vue'
 import WorkspacePanel from './features/workspaces/components/WorkspacePanel.vue'
 import StartingServices from './features/workspaces/components/StartingServices.vue'
 import RecentWorkspaces from './features/workspaces/components/RecentWorkspaces.vue'
@@ -128,10 +137,11 @@ import { useThemeToggle } from '@toolx/web-shared/theme'
 import { EmptyState } from '@toolx/web-shared/layouts'
 import { ToastHost } from '@toolx/web-shared/feedbacks'
 import { SplitHandle } from '@toolx/web-shared/layouts'
-import { applyAnimation } from '@toolx/web-shared'
+import { applyAnimation, WorkspaceList } from '@toolx/web-shared'
 import { useSplitPane } from '@toolx/web-shared/split'
 import { Metrics } from '@toolx/web-shared/metrics'
 import { api, metricsEventsUrl, stateEventsUrl } from './utils/api'
+import { capabilitiesOf } from './utils/vcs'
 import { snack, toast } from './utils/notice'
 import { usePreferencesStore } from './stores/preferences'
 import { useSettingsStore } from './stores/settings'
@@ -155,6 +165,17 @@ import { useGlobalKeys } from './composables/useGlobalKeys'
 import { useExtensionHost } from './composables/useExtensionHost'
 
 const VIEW_KEY = 'idex-ws'
+const wsTexts = {
+  headTitle: '工作副本',
+  empty: '还没有添加过工作副本',
+  forgetTitle: '移出列表',
+  addTitle: '添加工作副本',
+  addLabel: '工作副本目录',
+  addPlaceholder: '输入目录路径，如 ~/project 或 ~/.config/tool',
+  scan: '扫描此目录',
+  removeTitle: '移出列表',
+  removeText: '只是不在这里显示，工作副本本身不动，也不会跑任何修改版本库或工作副本的命令。',
+}
 
 const { dark, toggle: toggleTheme } = useThemeToggle({ rememberTheme })
 const state = reactive({ workspaces: [], groups: [] })
@@ -358,7 +379,7 @@ function connectMetrics() {
 }
 
 async function addWorkspace(root) {
-  const path = typeof root === 'string' ? root : ''
+  const path = root || ''
   try {
     const data = await api.addWorkspace(path)
     await refresh()
@@ -370,7 +391,7 @@ async function addWorkspace(root) {
 }
 
 async function scanWorkspaces(root) {
-  const path = typeof root === 'string' ? root : ''
+  const path = root || ''
   if (!path) return
   try {
     const data = await api.scanWorkspaces(path)
@@ -486,5 +507,9 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.vcs {
+  flex: 0 0 auto;
+  opacity: 0.65;
 }
 </style>

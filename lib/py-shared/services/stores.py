@@ -5,6 +5,7 @@
 # @FilePath: \lib\py-shared\services\stores.py
 # @Description: 状态行与别名存储：bash 写状态文件，这里只读行、另存别名与左侧分组。
 
+import math
 import os
 import threading
 from pathlib import Path
@@ -109,6 +110,9 @@ def clean_node(item):
     if len(parent) > LAYOUT_ID_MAX or parent == ident:
         parent = ""
     node = {"kind": kind, "id": ident, "parent": parent}
+    order = item.get("order")
+    if isinstance(order, (int, float)) and not isinstance(order, bool) and math.isfinite(order):
+        node["order"] = order
     if kind == "group":
         name = " ".join(str(item.get("name") or "").split())[:LAYOUT_MAX_NAME]
         if not name:
@@ -118,7 +122,7 @@ def clean_node(item):
 
 
 class LayoutStore:
-    """左侧工作区的分组结构，存在状态文件旁边；整份读写，同一父级下的先后按数组位置。"""
+    """左侧工作区的分组结构，存在状态文件旁边；整份读写，同一父级下的先后按 order，缺省按默认排序。"""
 
     def __init__(self, path):
         self.path = Path(path)
