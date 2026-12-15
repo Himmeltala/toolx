@@ -10,7 +10,6 @@
 import { computed } from 'vue'
 import { ANIMATION_DEFAULTS } from '@toolx/web-shared'
 import { useSettingsStore } from '../../../stores/settings'
-import { useUiThemeStore } from '../../../stores/uiTheme'
 import { TERMINAL_DEFAULTS } from '../../terminal/lib/options'
 import { CURVE } from '../../log/lib/gitGraph'
 import { EDITOR_FONT_FALLBACK } from '../../editor/core/fonts'
@@ -48,27 +47,21 @@ export function useTerminalSettings() {
 
 export function useEditorSettings() {
   const settings = useSettingsStore()
-  const uiTheme = useUiThemeStore()
-  return computed(() => {
-    const chosen = valueOf(settings, 'editor.theme', 'auto')
-    return {
-      font: {
-        font_family: valueOf(settings, 'editor.font_family', EDITOR_FONT_FALLBACK.font_family),
-        font_size: valueOf(settings, 'editor.font_size', EDITOR_FONT_FALLBACK.font_size),
-        line_height: valueOf(settings, 'editor.line_height', EDITOR_FONT_FALLBACK.line_height),
-        font_weight: valueOf(settings, 'editor.font_weight', EDITOR_FONT_FALLBACK.font_weight),
-        letter_spacing: valueOf(settings, 'editor.letter_spacing', EDITOR_FONT_FALLBACK.letter_spacing),
-      },
-      // 自动跟随界面时优先用当前主题变体指定的代码配色，没有才用内置跟随。
-      theme: chosen !== 'auto' ? chosen : uiTheme.editorTheme || 'auto',
-      minimap: boolOf(settings, 'editor.minimap', false),
-      minimapOpacity: valueOf(settings, 'editor.minimap_opacity', 0),
-      minimapWidth: valueOf(settings, 'editor.minimap_width', 72),
-      minimapTextOpacity: valueOf(settings, 'editor.minimap_text_opacity', 100),
-      minimapRow: valueOf(settings, 'editor.minimap_row', 3),
-      minimapSyntax: boolOf(settings, 'editor.minimap_syntax', true),
-    }
-  })
+  return computed(() => ({
+    font: {
+      font_family: valueOf(settings, 'editor.font_family', EDITOR_FONT_FALLBACK.font_family),
+      font_size: valueOf(settings, 'editor.font_size', EDITOR_FONT_FALLBACK.font_size),
+      line_height: valueOf(settings, 'editor.line_height', EDITOR_FONT_FALLBACK.line_height),
+      font_weight: valueOf(settings, 'editor.font_weight', EDITOR_FONT_FALLBACK.font_weight),
+      letter_spacing: valueOf(settings, 'editor.letter_spacing', EDITOR_FONT_FALLBACK.letter_spacing),
+    },
+    minimap: boolOf(settings, 'editor.minimap', false),
+    minimapOpacity: valueOf(settings, 'editor.minimap_opacity', 0),
+    minimapWidth: valueOf(settings, 'editor.minimap_width', 72),
+    minimapTextOpacity: valueOf(settings, 'editor.minimap_text_opacity', 100),
+    minimapRow: valueOf(settings, 'editor.minimap_row', 3),
+    minimapSyntax: boolOf(settings, 'editor.minimap_syntax', true),
+  }))
 }
 
 export function useLogSettings() {

@@ -13,7 +13,6 @@ import { createCommandApi } from './lib/commands.js'
 import { createWorkspaceApi } from './lib/workspace.js'
 import { sanitizeExtension } from './lib/validate.js'
 import { registerHandlers } from '../editor/core/handlers/registry.js'
-import { registerThemes } from '../editor/core/themeRegistry.js'
 import { api } from '../../utils/api'
 
 // 插件放在 lib/exts/idex/<名称>-ext/src/index.js，构建期自动收编；贡献点见 extension-api.d.ts。
@@ -124,9 +123,8 @@ async function loadExtensions() {
 
   host.setExtensions(catalog.map((item) => item.extension))
 
-  // 语言与配色注册进各自的表；界面挂载前完成，打开文件即用得上。
+  // 语言注册进各自的表；界面挂载前完成，打开文件即用得上。
   registerHandlers(host.point('editor.languages'))
-  registerThemes(host.point('editor.themes'))
   return catalog
 }
 

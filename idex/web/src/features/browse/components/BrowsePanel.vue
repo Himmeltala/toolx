@@ -492,7 +492,6 @@ const editorViewProps = computed(() => ({
   },
   capabilities: capabilitiesOf,
   notice: (text) => flash(text),
-  theme: editorSettings.value.theme,
   diff: diffCache.value,
   // 插件装饰：行样式、行尾文字与 gutter，输入停下再由编辑器来问。
   decorate: (path, text, line) =>

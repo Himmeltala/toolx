@@ -1,9 +1,9 @@
 {
-  "name": "@toolx/idex-ext-themes",
+  "name": "@toolx/idex-ext-one-theme",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "界面主题与编辑器配色：GitHub、One 整套主题及多套代码配色。",
+  "description": "One 界面主题：白昼与黑夜两套界面及编辑器配色。",
   "main": "./src/index.js",
   "files": [
     "src",

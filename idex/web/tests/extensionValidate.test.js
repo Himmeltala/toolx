@@ -176,7 +176,12 @@ test('界面主题要求白昼与黑夜两套合法变体', () => {
         {
           id: 'ok',
           title: '好主题',
-          light: { colors: { primary: '#111111' }, vars: { '--x': '1' }, css: '.a{}', editor: 'e1' },
+          light: {
+            colors: { primary: '#111111' },
+            vars: { '--x': '1' },
+            css: '.a{}',
+            editor: { build: () => [] },
+          },
           dark: {
             colors: { primary: '#222222' },
             variables: { 'high-emphasis-opacity': 1 },
@@ -186,12 +191,24 @@ test('界面主题要求白昼与黑夜两套合法变体', () => {
         { id: 'no-dark', title: '缺黑夜', light: {} },
         { id: 'bad-color', title: '坏颜色', light: { colors: { primary: 3 } }, dark: {} },
         { id: 'bad-css', title: '坏样式', light: { css: 1 }, dark: {} },
+        { id: 'bad-editor', title: '坏编辑器外观', light: { editor: 'e1' }, dark: {} },
       ],
     },
   })
   assert.equal(extension.contributes['ui.themes'].length, 1)
   assert.equal(extension.contributes['ui.themes'][0].id, 'ok')
-  assert.equal(warnings.length, 3)
+  assert.equal(warnings.length, 4)
+})
+
+test('一个插件只保留一套界面主题', () => {
+  const theme = (id) => ({ id, title: id, light: {}, dark: {} })
+  const { extension, warnings } = sanitizeExtension({
+    id: 'multi-theme',
+    contributes: { 'ui.themes': [theme('a'), theme('b')] },
+  })
+  assert.equal(extension.contributes['ui.themes'].length, 1)
+  assert.equal(extension.contributes['ui.themes'][0].id, 'a')
+  assert.equal(warnings.length, 1)
 })
 
 test('activate 抛错不影响其他插件登记', () => {

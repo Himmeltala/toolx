@@ -120,7 +120,7 @@ export function useAppTheme() {
     applyVuetify('dark', appTheme ? appTheme.dark || null : null)
     applyVars(variant ? variant.vars : null)
     applyCss(variant ? variant.css : '')
-    uiTheme.editorTheme = variant && typeof variant.editor === 'string' ? variant.editor : ''
+    uiTheme.editor = variant && variant.editor ? variant.editor : null
     if (typeof document !== 'undefined') {
       const root = document.documentElement
       root.dataset.idexTheme = effectiveId
@@ -133,6 +133,7 @@ export function useAppTheme() {
   onBeforeUnmount(() => {
     applyVars(null)
     applyCss('')
+    uiTheme.editor = null
     if (styleEl) styleEl.remove()
     styleEl = null
   })

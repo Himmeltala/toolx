@@ -191,11 +191,11 @@ export interface LanguageHandler {
   formatOptions?: (path: string) => { tabSize?: number; insertSpaces?: boolean }
 }
 
-export interface EditorTheme {
-  id: string
-  title: string
-  // 调色板字段见 lib/exts/idex/themes-ext/README.md
-  palette: Record<string, unknown>
+export interface AppThemeEditor {
+  // 返回 CodeMirror 扩展数组（主题、语法高亮等）；省略变体的 editor 时编辑器跟随界面色变量。
+  build: () => unknown[]
+  // 代码地图复用的 HighlightStyle；省略时用默认高亮。
+  highlight?: unknown
 }
 
 export interface AppThemeVariant {
@@ -207,8 +207,8 @@ export interface AppThemeVariant {
   vars?: Record<string, string>
   // 该模式下注入的任意全局 CSS；可用 :root[data-idex-theme][data-idex-scheme] 限定作用域。
   css?: string
-  // 该模式下代码配色，指向 editor.themes 的 id；editor.theme 为 auto 时生效。
-  editor?: string
+  // 该模式的编辑器配色与语法高亮，由主题插件直接提供。
+  editor?: AppThemeEditor
 }
 
 export interface AppTheme {
@@ -476,8 +476,8 @@ export interface Extension {
     'explorer.menus'?: ExplorerMenuItem[]
     'workspace.symbols'?: ((ctx: ExtensionContext) => WorkspaceSymbol[] | Promise<WorkspaceSymbol[]>)[]
     'editor.languages'?: LanguageHandler[]
-    'editor.themes'?: EditorTheme[]
-    'ui.themes'?: AppTheme[]
+    // 一个主题插件只贡献一套界面主题，数组只能放一项。
+    'ui.themes'?: [AppTheme]
     'editor.viewers'?: ViewerView[]
     'editor.fileHandlers'?: FileHandler[]
     'ui.fileIcons'?: IconSet[]

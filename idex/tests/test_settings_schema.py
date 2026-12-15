@@ -35,6 +35,13 @@ class SettingsSchemaTest(unittest.TestCase):
         self.assertEqual(row.default, "icons")
         self.assertTrue(callable(row.choices))
 
+    def test_app_theme_setting_is_registered(self):
+        row = SETTINGS_BY_KEY["ui.theme"]
+        self.assertEqual(row.type, "enum")
+        self.assertEqual(row.default, "idex")
+        self.assertTrue(callable(row.choices))
+        self.assertNotIn("editor.theme", SETTINGS_BY_KEY)
+
 
 if __name__ == "__main__":
     unittest.main()

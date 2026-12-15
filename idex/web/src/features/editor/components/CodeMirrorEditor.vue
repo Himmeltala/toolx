@@ -51,6 +51,7 @@ import {
   releaseExtHover,
 } from '../core/extDecorations.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
+import { useUiThemeStore } from '../../../stores/uiTheme'
 import {
   completionAnchor,
   completionOptions,
@@ -79,7 +80,6 @@ const props = defineProps({
   format: { type: Function, default: null },
   capabilities: { type: [Function, Object], default: () => ({}) },
   notice: { type: Function, default: null },
-  theme: { type: String, default: 'auto' },
   // 右侧代码地图；设置里开关，切换时重配置。
   minimap: { type: Boolean, default: false },
   // 代码地图占的宽度，像素；设置里可调。
@@ -111,6 +111,7 @@ const emit = defineEmits([
 ])
 
 const shortcuts = useShortcutBindings()
+const uiTheme = useUiThemeStore()
 const host = ref(null)
 const hoverBox = ref(null)
 const language = new Compartment()
@@ -442,7 +443,7 @@ function minimapMarks() {
 function minimapOptions() {
   return {
     marks: minimapMarks(),
-    highlight: minimapHighlight(props.theme),
+    highlight: minimapHighlight(uiTheme.editor),
     width: props.minimapWidth,
     textOpacity: props.minimapTextOpacity,
     row: props.minimapRow,
@@ -527,7 +528,7 @@ function buildExtensions() {
   return [
     editorSetup,
     search(),
-    appearance.of(editorThemeExtensions(props.theme)),
+    appearance.of(editorThemeExtensions(uiTheme.editor)),
     minimapConf.of(minimapExtension(props.minimap, minimapOptions())),
     indentUnit.of('    '),
     keymapConf.of([Prec.high(keymap.of(findKeys())), keymap.of(editorKeys())]),
@@ -581,12 +582,12 @@ watch(
 )
 
 watch(
-  () => props.theme,
+  () => uiTheme.editor,
   () => {
     if (!view) return
     view.dispatch({
       effects: [
-        appearance.reconfigure(editorThemeExtensions(props.theme)),
+        appearance.reconfigure(editorThemeExtensions(uiTheme.editor)),
         minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
       ],
     })

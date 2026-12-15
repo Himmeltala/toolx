@@ -1,0 +1,20 @@
+{
+  "name": "@toolx/idex-ext-github-theme",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub 界面主题：白昼与黑夜两套界面及编辑器配色。",
+  "main": "./src/index.js",
+  "files": [
+    "src",
+    "backend"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  },
+  "dependencies": {
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/view": "^6.43.15",
+    "@lezer/highlight": "^1.2.5"
+  }
+}

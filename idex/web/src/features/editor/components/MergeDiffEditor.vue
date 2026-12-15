@@ -33,6 +33,7 @@ import EditorFindBar from './EditorFindBar.vue'
 import { languageExtension } from '../core/languageExtension.js'
 import { jumpHintExtension } from '../core/jumpHint.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
+import { useUiThemeStore } from '../../../stores/uiTheme'
 import { mergeViewOptions, unifiedOptions } from '../core/mergeDiff.js'
 import { textDiffMarks } from '../core/diffLines.js'
 import {
@@ -58,7 +59,6 @@ const props = defineProps({
   writable: { type: Boolean, default: false },
   inline: { type: Boolean, default: false },
   collapse: { type: Boolean, default: false },
-  theme: { type: String, default: 'auto' },
   minimap: { type: Boolean, default: false },
   // 代码地图占的宽度，像素；设置里可调。
   minimapWidth: { type: Number, default: 72 },
@@ -93,6 +93,7 @@ let pendingResolve = null
 let hoverTimer = 0
 let hoverKey = ''
 const shortcuts = useShortcutBindings()
+const uiTheme = useUiThemeStore()
 const appearance = new Compartment()
 const minimapConf = new Compartment()
 const keymapConf = new Compartment()
@@ -301,7 +302,7 @@ function minimapOptions() {
   return {
     // 右侧工作副本与左侧原版本的行级差异，代码地图左侧画成色条。
     marks: () => textDiffMarks(props.original, currentText()),
-    highlight: minimapHighlight(props.theme),
+    highlight: minimapHighlight(uiTheme.editor),
     width: props.minimapWidth,
     textOpacity: props.minimapTextOpacity,
     row: props.minimapRow,
@@ -319,7 +320,7 @@ function editorExtensions(readonly) {
   const extensions = [
     editorSetup,
     search(),
-    appearance.of(editorThemeExtensions(props.theme)),
+    appearance.of(editorThemeExtensions(uiTheme.editor)),
     minimapConf.of(
       minimapOn() ? minimapExtension(true, minimapOptions()) : []
     ),
@@ -458,9 +459,9 @@ function reconfigure(compartment, extension) {
 }
 
 watch(
-  () => props.theme,
+  () => uiTheme.editor,
   () => {
-    reconfigure(appearance, editorThemeExtensions(props.theme))
+    reconfigure(appearance, editorThemeExtensions(uiTheme.editor))
     const views = merge.value ? [merge.value.b] : single.value ? [single.value] : []
     for (const view of views) {
       view.dispatch({

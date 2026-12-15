@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 09:40:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-16 00:00:00
 # @FilePath: \idex\src\idex\web\settings_schema.py
 # @Description: 设置登记表：每一项的键、类型、默认值、范围与界面元数据，读写与校验都由它派生。
 
@@ -92,17 +92,6 @@ HEADER_RUN_LABELS = {"start": "启动", "package": "打包", "install": "安装"
 
 WEIGHT_LABELS = (("normal", "常规"), ("500", "中等"), ("bold", "加粗"))
 CURSOR_LABELS = (("block", "方块"), ("bar", "竖线"), ("underline", "下划线"))
-
-
-def theme_choices():
-    """自动跟随界面由核心提供，其余配色由插件贡献。"""
-    try:
-        from extension_host import EXTENSION_HOST
-
-        extra = EXTENSION_HOST.choices_for("editor.theme")
-    except Exception:
-        extra = []
-    return (("auto", "跟随界面"), *extra)
 
 
 def app_theme_choices():
@@ -231,15 +220,6 @@ def _clean_shortcuts(value):
     return out
 
 
-def _clean_theme(value):
-    """配色 id 只收核心与插件当前登记过的，认不出回落到跟随界面。"""
-    if not isinstance(value, str):
-        return "auto"
-    text = value.strip()[:64]
-    allowed = {item[0] for item in theme_choices()}
-    return text if text in allowed else "auto"
-
-
 def _clean_app_theme(value):
     """界面主题 id 只收核心与插件当前登记过的，认不出回落到内置主题。"""
     if not isinstance(value, str):
@@ -275,13 +255,9 @@ SETTINGS = (
              group="编辑器", section="字体", order=24,
              minimum=-2, maximum=5, decimals=2, step=0.5),
     _setting("ui.theme", "enum", "idex", "界面主题",
-             description="整套界面主题，白昼与黑夜各用主题对应的配色与样式；候选来自已启用的主题插件。",
+             description="整套界面主题，白昼与黑夜各用主题对应的界面、代码配色与样式；候选来自已启用的主题插件。",
              group="编辑器", section="外观", order=29, choices=app_theme_choices,
              clean=_clean_app_theme),
-    _setting("editor.theme", "enum", "auto", "代码配色",
-             description="选中即预览，保存后下次打开仍沿用；跟随界面时优先用当前主题自带的代码配色。",
-             group="编辑器", section="外观", order=30, choices=theme_choices,
-             clean=_clean_theme),
     _setting("editor.minimap", "bool", False, "代码地图",
              description="在编辑器右侧显示当前文件的缩略图，点击可快速跳转。",
              group="编辑器", section="外观", order=31),

@@ -66,11 +66,6 @@ function validLanguage(item) {
     && Array.isArray(item.extensions) && item.extensions.length > 0
 }
 
-function validTheme(item) {
-  return !!item && typeof item.id === 'string' && !!item.id
-    && !!item.palette && typeof item.palette === 'object'
-}
-
 function validStringMap(value, allowNumber = false) {
   if (value === undefined) return true
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
@@ -79,13 +74,22 @@ function validStringMap(value, allowNumber = false) {
   ))
 }
 
+function validThemeEditor(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  if (typeof value.build !== 'function') return false
+  if (value.highlight !== undefined && (!value.highlight || typeof value.highlight !== 'object')) {
+    return false
+  }
+  return true
+}
+
 function validThemeVariant(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   if (!validStringMap(value.colors)) return false
   if (!validStringMap(value.variables, true)) return false
   if (!validStringMap(value.vars)) return false
   if (value.css !== undefined && typeof value.css !== 'string') return false
-  if (value.editor !== undefined && typeof value.editor !== 'string') return false
+  if (value.editor !== undefined && !validThemeEditor(value.editor)) return false
   return true
 }
 
@@ -144,7 +148,6 @@ const CHECKS = {
   'explorer.menus': validExplorerMenu,
   'workspace.symbols': validProvider,
   'editor.languages': validLanguage,
-  'editor.themes': validTheme,
   'ui.themes': validAppTheme,
   'editor.viewers': validViewer,
   'editor.fileHandlers': validFileHandler,
@@ -160,11 +163,17 @@ function filterPoint(point, value, warnings) {
   const check = CHECKS[point]
   if (!check) return value
   const values = Array.isArray(value) ? value : [value]
-  return values.filter((item, index) => {
+  const kept = values.filter((item, index) => {
     if (check(item)) return true
     warnings.push(`贡献点 ${point} 的第 ${index + 1} 项不合法，已忽略`)
     return false
   })
+  // 一个主题插件只贡献一套界面主题，多出的条目丢掉。
+  if (point === 'ui.themes' && kept.length > 1) {
+    warnings.push('贡献点 ui.themes 每个插件只能提供一个主题，已忽略多余项')
+    return kept.slice(0, 1)
+  }
+  return kept
 }
 
 // 返回清理过的插件与告警，不改原对象。

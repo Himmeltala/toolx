@@ -27,7 +27,6 @@
       :format="format"
       :capabilities="capabilities"
       :notice="notice"
-      :theme="theme"
       :minimap="minimap"
       :minimap-width="minimapWidth"
       :minimap-text-opacity="minimapTextOpacity"
@@ -56,7 +55,6 @@ const props = defineProps({
   format: { type: Function, default: null },
   capabilities: { type: [Function, Object], default: () => ({}) },
   notice: { type: Function, default: null },
-  theme: { type: String, default: 'auto' },
   minimap: { type: Boolean, default: false },
   minimapWidth: { type: Number, default: 72 },
   minimapTextOpacity: { type: Number, default: 100 },

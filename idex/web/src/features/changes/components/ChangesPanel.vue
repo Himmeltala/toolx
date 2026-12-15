@@ -98,7 +98,6 @@
             :writable="canEdit"
             :inline="mergeInline"
             :collapse="diffScope === 'hunks'"
-            :theme="editorSettings.theme"
             :minimap="editorSettings.minimap"
             :minimap-width="editorSettings.minimapWidth"
             :minimap-text-opacity="editorSettings.minimapTextOpacity"

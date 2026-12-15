@@ -1308,7 +1308,7 @@ class SearchSettings(unittest.TestCase):
         store = gitmod.Settings(str(path))
         values = store.values()
         self.assertEqual(values["search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
-        self.assertEqual(values["editor.theme"], "auto")
+        self.assertEqual(values["ui.theme"], "idex")
         self.assertFalse(values["editor.minimap"])
 
         # 只收目录名：去空白、去重，带路径分隔符的丢掉。
@@ -1319,13 +1319,13 @@ class SearchSettings(unittest.TestCase):
         store.update({"values": {"search.ignore": []}})
         self.assertEqual(gitmod.Settings(str(path)).values()["search.ignore"], [])
 
-        # 编辑器设置按字段更新，没提到的字段不动；非法配色回 auto。
-        store.update({"values": {"editor.theme": "dracula", "editor.minimap": True}})
+        # 编辑器设置按字段更新，没提到的字段不动；非法界面主题回 idex。
+        store.update({"values": {"ui.theme": "idex", "editor.minimap": True}})
         again = gitmod.Settings(str(path))
-        self.assertEqual(again.values()["editor.theme"], "dracula")
+        self.assertEqual(again.values()["ui.theme"], "idex")
         self.assertTrue(again.values()["editor.minimap"])
-        again.update({"values": {"editor.theme": "不存在"}})
-        self.assertEqual(gitmod.Settings(str(path)).values()["editor.theme"], "auto")
+        again.update({"values": {"ui.theme": "不存在"}})
+        self.assertEqual(gitmod.Settings(str(path)).values()["ui.theme"], "idex")
         self.assertTrue(gitmod.Settings(str(path)).values()["editor.minimap"])
 
     def test_extension_settings_persist_and_unknown_keys_rejected(self):
@@ -1381,7 +1381,7 @@ class SearchSettings(unittest.TestCase):
         again = gitmod.Settings(str(path)).values()
         self.assertEqual(again["terminal.cursor_style"], "bar")
         self.assertEqual(again["terminal.font_size"], 48)
-        self.assertEqual(again["editor.theme"], "auto")
+        self.assertEqual(again["ui.theme"], "idex")
 
     def test_editor_font_defaults_and_clamp(self):
         path = self.base / "settings.json"
@@ -1516,7 +1516,7 @@ class SearchSettingsApi(unittest.TestCase):
         code, data = self.call("/settings")
         self.assertEqual(code, 200, data)
         self.assertEqual(data["values"]["search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
-        self.assertEqual(data["defaults"]["editor.theme"], "auto")
+        self.assertEqual(data["defaults"]["ui.theme"], "idex")
         self.assertFalse(data["defaults"]["editor.minimap"])
 
         code, data = self.call("/search?ws=%s&q=x.txt&mode=name" % self.ws)
@@ -1539,16 +1539,16 @@ class SearchSettingsApi(unittest.TestCase):
 
         # 编辑器设置与服务端持久化；只改提到的键，其余保留。
         code, data = self.call(
-            "/settings", {"values": {"editor.theme": "one-dark", "editor.minimap": True}}
+            "/settings", {"values": {"editor.minimap_width": 90, "editor.minimap": True}}
         )
         self.assertEqual(code, 200, data)
-        self.assertEqual(data["values"]["editor.theme"], "one-dark")
+        self.assertEqual(data["values"]["editor.minimap_width"], 90)
         self.assertTrue(data["values"]["editor.minimap"])
         code, data = self.call("/settings", {"values": {"search.ignore": ["vendor"]}})
-        self.assertEqual(data["values"]["editor.theme"], "one-dark")
+        self.assertEqual(data["values"]["editor.minimap_width"], 90)
         self.assertTrue(data["values"]["editor.minimap"])
         code, data = self.call("/settings")
-        self.assertEqual(data["values"]["editor.theme"], "one-dark")
+        self.assertEqual(data["values"]["editor.minimap_width"], 90)
 
     def test_settings_values_patch(self):
         code, data = self.call("/settings")
