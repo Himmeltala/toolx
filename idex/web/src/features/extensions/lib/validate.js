@@ -71,6 +71,30 @@ function validTheme(item) {
     && !!item.palette && typeof item.palette === 'object'
 }
 
+function validStringMap(value, allowNumber = false) {
+  if (value === undefined) return true
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  return Object.entries(value).every(([key, item]) => (
+    !!key && (typeof item === 'string' || (allowNumber && typeof item === 'number'))
+  ))
+}
+
+function validThemeVariant(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  if (!validStringMap(value.colors)) return false
+  if (!validStringMap(value.variables, true)) return false
+  if (!validStringMap(value.vars)) return false
+  if (value.css !== undefined && typeof value.css !== 'string') return false
+  if (value.editor !== undefined && typeof value.editor !== 'string') return false
+  return true
+}
+
+function validAppTheme(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.title === 'string' && !!item.title
+    && validThemeVariant(item.light) && validThemeVariant(item.dark)
+}
+
 function validAction(action) {
   return !!action
     && typeof action.id === 'string' && !!action.id
@@ -121,6 +145,7 @@ const CHECKS = {
   'workspace.symbols': validProvider,
   'editor.languages': validLanguage,
   'editor.themes': validTheme,
+  'ui.themes': validAppTheme,
   'editor.viewers': validViewer,
   'editor.fileHandlers': validFileHandler,
   'ui.fileIcons': validIconSet,

@@ -145,6 +145,7 @@ import { capabilitiesOf } from './utils/vcs'
 import { snack, toast } from './utils/notice'
 import { usePreferencesStore } from './stores/preferences'
 import { useSettingsStore } from './stores/settings'
+import { useAppTheme } from './features/theme/composables/useAppTheme'
 import {
   useAnimationSettings,
   useEditorSettings,
@@ -214,6 +215,7 @@ extensionHost.setSettingsProvider((extension) => settings.settingsFor(extension.
 const terminals = useTerminalsStore()
 const dock = useDockStore()
 const extensions = useExtensionsStore()
+useAppTheme()
 const commandOpen = ref(false)
 // 快速打开是全局的：任何页签下按 Ctrl+P 都能打开，选完文件再切到资源管理器。
 const quickOpen = ref(false)

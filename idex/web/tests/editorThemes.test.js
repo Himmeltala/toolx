@@ -14,11 +14,24 @@ import themesExt from '../../../lib/exts/idex/themes-ext/src/index.js'
 
 registerThemes(themesExt.contributes['editor.themes'])
 
-test('主题表包含五套预设', () => {
+test('主题表包含六套预设', () => {
   assert.deepEqual(
     editorThemes().map((item) => item.id),
-    ['auto', 'github-light', 'github-dark', 'one-dark', 'dracula'],
+    ['auto', 'github-light', 'github-dark', 'one-light', 'one-dark', 'dracula'],
   )
+})
+
+test('整套界面主题同时提供白昼与黑夜两套变体', () => {
+  const themes = themesExt.contributes['ui.themes']
+  assert.deepEqual(themes.map((item) => item.id), ['github', 'one'])
+  for (const item of themes) {
+    assert.ok(item.title)
+    assert.ok(item.light && item.light.colors && item.light.editor)
+    assert.ok(item.dark && item.dark.colors && item.dark.editor)
+    const editorIds = themesExt.contributes['editor.themes'].map((theme) => theme.id)
+    assert.ok(editorIds.includes(item.light.editor), item.light.editor)
+    assert.ok(editorIds.includes(item.dark.editor), item.dark.editor)
+  }
 })
 
 test('未知主题回落跟随界面', () => {

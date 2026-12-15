@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "编辑器配色预设：GitHub Light、GitHub Dark、One Dark、Dracula。",
+  "description": "界面主题与编辑器配色：GitHub、One 整套主题及多套代码配色。",
   "main": "./src/index.js",
   "files": [
     "src",

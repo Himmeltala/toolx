@@ -198,6 +198,26 @@ export interface EditorTheme {
   palette: Record<string, unknown>
 }
 
+export interface AppThemeVariant {
+  // 覆盖 Vuetify 语义色与 idex 业务色；键名见文档，值写 CSS 颜色。
+  colors?: Record<string, string>
+  // 覆盖 Vuetify 主题变量，例如 high-emphasis-opacity。
+  variables?: Record<string, string | number>
+  // 任意自定义 CSS 变量，写到 document.documentElement.style。
+  vars?: Record<string, string>
+  // 该模式下注入的任意全局 CSS；可用 :root[data-idex-theme][data-idex-scheme] 限定作用域。
+  css?: string
+  // 该模式下代码配色，指向 editor.themes 的 id；editor.theme 为 auto 时生效。
+  editor?: string
+}
+
+export interface AppTheme {
+  id: string
+  title: string
+  light: AppThemeVariant
+  dark: AppThemeVariant
+}
+
 export interface ViewerView {
   id: string
   // 预览时切回源码的按钮文字。
@@ -457,6 +477,7 @@ export interface Extension {
     'workspace.symbols'?: ((ctx: ExtensionContext) => WorkspaceSymbol[] | Promise<WorkspaceSymbol[]>)[]
     'editor.languages'?: LanguageHandler[]
     'editor.themes'?: EditorTheme[]
+    'ui.themes'?: AppTheme[]
     'editor.viewers'?: ViewerView[]
     'editor.fileHandlers'?: FileHandler[]
     'ui.fileIcons'?: IconSet[]

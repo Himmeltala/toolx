@@ -33,6 +33,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { useSettingsStore } from './stores/settings'
 import { useTerminalsStore } from './stores/terminals'
+import { useAppTheme } from './features/theme/composables/useAppTheme'
 import { api } from './utils/api'
 import TerminalGroups from './features/terminal/components/TerminalGroups.vue'
 import TerminalPanel from './features/terminal/components/TerminalPanel.vue'
@@ -40,6 +41,7 @@ import TerminalPanel from './features/terminal/components/TerminalPanel.vue'
 const params = new URLSearchParams(window.location.search)
 const groupId = params.get('detached-terminal') || ''
 const settings = useSettingsStore()
+useAppTheme()
 const terminals = useTerminalsStore()
 const workspaces = ref([])
 // 当前工作副本跟着主窗口走；地址里的 ws 只在主窗口没选时兜底。
