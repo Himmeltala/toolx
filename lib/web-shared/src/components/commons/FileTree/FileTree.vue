@@ -172,9 +172,12 @@ const rootState = computed(() => cache[rootKey.value] || EMPTY)
 
 async function load(key, force = false) {
   if (!force && cache[key]) return
-  if (!cache[key]) cache[key] = { loading: false, error: '', entries: [], truncated: false }
+  const existing = cache[key]
+  // 已有内容的目录后台重读：保留旧行到新数据回来，不闪 loading。
+  const silent = force && !!existing && !existing.error
+  if (!existing) cache[key] = { loading: false, error: '', entries: [], truncated: false }
   const state = cache[key]
-  state.loading = true
+  if (!silent) state.loading = true
   state.error = ''
   try {
     const data = await props.loader(key)

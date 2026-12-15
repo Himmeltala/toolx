@@ -95,13 +95,69 @@ def _libc():
         lib = ctypes.CDLL(None, use_errno=True)
         init = lib.inotify_init1
         add = lib.inotify_add_watch
+        rm = lib.inotify_rm_watch
     except (OSError, AttributeError):
         raise WatchUnavailable("没有 inotify")
     init.argtypes = [ctypes.c_int]
     init.restype = ctypes.c_int
     add.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
     add.restype = ctypes.c_int
-    return init, add
+    rm.argtypes = [ctypes.c_int, ctypes.c_int]
+    rm.restype = ctypes.c_int
+    return init, add, rm
+
+
+def read_dir_entries(path):
+    """某目录直属子项的轻量快照；读不到返回 None。"""
+    entries = {}
+    try:
+        with os.scandir(path) as it:
+            for entry in it:
+                try:
+                    st = entry.stat(follow_symlinks=False)
+                    entries[entry.name] = (
+                        entry.is_dir(follow_symlinks=False),
+                        st.st_size,
+                        st.st_mtime_ns,
+                    )
+                except OSError:
+                    continue
+    except OSError:
+        return None
+    return entries
+
+
+def poll_dirs(root, paths, snapshots, max_entries=SCAN_MAX):
+    """比较已展开目录的直属子项，返回 (变化路径, 是否超出扫描上限)。"""
+    root = os.path.abspath(root)
+    if not os.path.isdir(root):
+        return [], True
+    wanted = set(paths)
+    for stale in [path for path in snapshots if path not in wanted]:
+        snapshots.pop(stale, None)
+    changed = []
+    seen = 0
+    for path in paths:
+        current = read_dir_entries(path)
+        if current is None:
+            previous = snapshots.pop(path, None)
+            if previous is not None:
+                rel = os.path.relpath(path, root).replace(os.sep, "/")
+                if rel != ".":
+                    changed.append(rel)
+            continue
+        seen += len(current)
+        if seen > max_entries:
+            return [], True
+        previous = snapshots.get(path)
+        snapshots[path] = current
+        if previous is None:
+            continue
+        for name in set(previous) | set(current):
+            if previous.get(name) != current.get(name):
+                rel = os.path.relpath(os.path.join(path, name), root).replace(os.sep, "/")
+                changed.append(rel)
+    return list(dict.fromkeys(changed)), False
 
 
 def _fstype(path):
@@ -135,6 +191,7 @@ class DirWatch:
         self.by_wd = {}
         self.by_path = {}
         self.count = 0
+        self.exhausted = False
         self.lock = threading.Lock()
 
     def start(self):
@@ -143,12 +200,13 @@ class DirWatch:
             raise WatchUnavailable("inotify 只在 Linux 上可用")
         if _fstype(self.root) in POLL_ONLY_FS:
             raise WatchUnavailable("这个文件系统不产生 inotify 事件")
-        init, add = _libc()
+        init, add, rm = _libc()
         fd = init(os.O_NONBLOCK | os.O_CLOEXEC)
         if fd < 0:
             raise WatchUnavailable("inotify_init1 失败：%s" % os.strerror(ctypes.get_errno()))
         self.fd = fd
         self._add = add
+        self._rm = rm
         try:
             if not self._add_dir(self.root, strict=True):
                 raise WatchUnavailable("根目录挂不上 watch：%s" % self.root)
@@ -160,6 +218,9 @@ class DirWatch:
     def watch_dir(self, path):
         """页面展开某一层时补挂 watch；超出上限或路径不可用就返回 False。"""
         path = os.path.abspath(path)
+        with self.lock:
+            if path in self.by_path:
+                return True
         rel = self._rel(path)
         if rel == os.pardir or rel.startswith(os.pardir + "/"):
             return False
@@ -167,17 +228,38 @@ class DirWatch:
             return False
         return self._add_dir(path)
 
-    def close(self):
-        """关掉 fd；内核会顺带清掉所有 watch。"""
-        if self.fd >= 0:
+    def unwatch(self, path):
+        """解除某个目录的 watch；目录折叠或超出登记上限时调用。"""
+        path = os.path.abspath(path)
+        with self.lock:
+            wd = self.by_path.pop(path, None)
+            if wd is None:
+                return False
+            self.by_wd.pop(wd, None)
+            self.count = max(0, self.count - 1)
+            fd = self.fd
+            rm = getattr(self, "_rm", None)
+        if rm is not None and fd >= 0:
             try:
-                os.close(self.fd)
+                rm(fd, wd)
             except OSError:
                 pass
+        return True
+
+    def close(self):
+        """关掉 fd；内核会顺带清掉所有 watch。"""
         with self.lock:
+            fd = self.fd
             self.fd = -1
             self.by_wd = {}
             self.by_path = {}
+            self.count = 0
+            self._rm = None
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
     def _rel(self, path):
         rel = os.path.relpath(path, self.root)
@@ -195,19 +277,26 @@ class DirWatch:
         if rel and self._skipped(rel):
             return False
         with self.lock:
-            if path in self.by_path:
-                return True
+            if self.fd < 0 or path in self.by_path:
+                return self.fd >= 0
             if self.count >= self.max_dirs:
+                self.exhausted = True
                 return False
             wd = self._add(self.fd, os.fsencode(path), WATCH_MASK)
             if wd < 0:
                 err = ctypes.get_errno()
-                if strict and err in (errno.ENOSPC, errno.EMFILE):
-                    raise WatchUnavailable("inotify watch 用完了：%s" % os.strerror(err))
+                if err in (errno.ENOSPC, errno.EMFILE):
+                    self.exhausted = True
+                    if strict:
+                        raise WatchUnavailable("inotify watch 用完了：%s" % os.strerror(err))
                 return False
+            old_path = self.by_wd.get(wd)
+            if old_path is None:
+                self.count += 1
+            elif old_path != path:
+                self.by_path.pop(old_path, None)
             self.by_wd[wd] = path
             self.by_path[path] = wd
-            self.count += 1
             return True
 
     def _read(self):

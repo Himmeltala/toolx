@@ -109,33 +109,24 @@ const repoKey = ref(0)
 let events = null
 let fileEvents = null
 
-function closeEvents() {
+function closeWorkspaceEvents() {
   if (events) {
     events.close()
     events = null
   }
+}
+
+function closeFileEvents() {
   if (fileEvents) {
     fileEvents.close()
     fileEvents = null
   }
 }
 
-function openEvents() {
-  closeEvents()
+function openWorkspaceEvents() {
+  closeWorkspaceEvents()
   // 页面在后台就不占着服务端的检查线程，回到前台再连，首推会补上这段变化。
   if (!props.ws || !props.ws.id || document.hidden) return
-  // 文件系统的变动单独一条流：只管浏览页，路径直接来自 inotify。
-  fileEvents = new EventSource(filesEventsUrl(props.ws.id))
-  fileEvents.addEventListener('files', (event) => {
-    let data = {}
-    try {
-      data = JSON.parse(event.data)
-    } catch (err) {
-      data = {}
-    }
-    filePaths.value = Array.isArray(data.paths) ? data.paths : []
-    filesKey.value += 1
-  })
   events = new EventSource(workspaceEventsUrl(props.ws.id))
   events.addEventListener('changes', (event) => {
     let data = {}
@@ -161,10 +152,37 @@ function openEvents() {
   // 连接断了 EventSource 会自己重连，不必在这里处理。
 }
 
-function onVisibility() {
-  if (document.hidden) closeEvents()
-  else openEvents()
+function openFileEvents() {
+  closeFileEvents()
+  if (!props.ws || !props.ws.id || document.hidden || shownTab.value !== 'browse') return
+  // 文件系统的变动单独一条流：只在资源管理器页签打开时订阅，路径直接来自 inotify。
+  fileEvents = new EventSource(filesEventsUrl(props.ws.id))
+  fileEvents.addEventListener('files', (event) => {
+    let data = {}
+    try {
+      data = JSON.parse(event.data)
+    } catch (err) {
+      data = {}
+    }
+    filePaths.value = Array.isArray(data.paths) ? data.paths : []
+    filesKey.value += 1
+  })
 }
+
+function onVisibility() {
+  if (document.hidden) {
+    closeWorkspaceEvents()
+    closeFileEvents()
+    return
+  }
+  openWorkspaceEvents()
+  openFileEvents()
+}
+
+watch(shownTab, (value) => {
+  if (value === 'browse') openFileEvents()
+  else closeFileEvents()
+})
 
 // 换工作副本时清掉上一个目录的变更数，页签保持不动。
 watch(
@@ -173,7 +191,8 @@ watch(
     count.value = 0
     filePaths.value = []
     detectTools()
-    openEvents()
+    openWorkspaceEvents()
+    openFileEvents()
   }
 )
 // 全局搜索快捷键：不论停在哪个页签，都切到资源管理器并打开对应模式。
@@ -197,12 +216,14 @@ onMounted(() => {
   window.addEventListener('keydown', onGlobalKey)
   document.addEventListener('visibilitychange', onVisibility)
   detectTools()
-  openEvents()
+  openWorkspaceEvents()
+  openFileEvents()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKey)
   document.removeEventListener('visibilitychange', onVisibility)
-  closeEvents()
+  closeWorkspaceEvents()
+  closeFileEvents()
 })
 </script>
 

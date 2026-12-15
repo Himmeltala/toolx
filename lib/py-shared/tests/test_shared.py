@@ -682,6 +682,46 @@ class DirWatchTest(unittest.TestCase):
         watch = dirwatch.DirWatch(str(self.root), max_dirs=1).start()
         self.addCleanup(watch.close)
         self.assertFalse(watch.watch_dir(self.root / "sub"))
+        self.assertTrue(watch.exhausted)
+
+    def test_unwatch_and_moved_directory_keep_mapping_consistent(self):
+        moved = self.root / "moved"
+        (self.root / "sub").rename(moved)
+        self.assertTrue(self.watch.watch_dir(moved))
+        self.assertEqual(self.watch.count, 2)
+        self.assertNotIn(str(self.root / "sub"), self.watch.by_path)
+        self.assertIn(str(moved), self.watch.by_path)
+        self.assertTrue(self.watch.unwatch(moved))
+        self.assertEqual(self.watch.count, 1)
+        self.assertFalse(self.watch.unwatch(moved))
+
+
+class PollDirsTest(unittest.TestCase):
+    def test_polls_only_given_directories_and_reports_changed_children(self):
+        with tempfile.TemporaryDirectory(prefix="polldirs-") as td:
+            root = Path(td)
+            (root / "sub").mkdir()
+            (root / "sub" / "a.txt").write_text("one\n", "utf-8")
+            snapshots = {}
+            paths = [str(root), str(root / "sub")]
+            self.assertEqual(dirwatch.poll_dirs(str(root), paths, snapshots), ([], False))
+            self.assertEqual(dirwatch.poll_dirs(str(root), paths, snapshots), ([], False))
+
+            (root / "sub" / "a.txt").write_text("two\n", "utf-8")
+            changed, overflow = dirwatch.poll_dirs(str(root), paths, snapshots)
+            self.assertFalse(overflow)
+            self.assertEqual(changed, ["sub/a.txt"])
+
+    def test_unexpanded_nested_changes_are_not_scanned(self):
+        with tempfile.TemporaryDirectory(prefix="polldirs-") as td:
+            root = Path(td)
+            (root / "other").mkdir()
+            (root / "other" / "a.txt").write_text("one\n", "utf-8")
+            snapshots = {}
+            paths = [str(root)]
+            dirwatch.poll_dirs(str(root), paths, snapshots)
+            (root / "other" / "a.txt").write_text("two\n", "utf-8")
+            self.assertEqual(dirwatch.poll_dirs(str(root), paths, snapshots), ([], False))
 
 
 if __name__ == "__main__":

@@ -9,8 +9,9 @@ import os
 import queue
 import threading
 import time
+from collections import OrderedDict
 
-from dirwatch import DirWatch, WatchUnavailable, tree_signature
+from dirwatch import DirWatch, WatchUnavailable, poll_dirs
 from vcs_watch import VCS_WATCH
 
 # 连续变化（构建、批量生成）合并成一窗再推，别一条事件推一次。
@@ -42,13 +43,20 @@ class FileWatch:
     def touch(self, wid, path):
         """页面读某一层目录时登记它；watcher 在跑就顺手挂上 watch。"""
         path = os.path.abspath(path)
+        evicted = []
         with self.lock:
-            room = self.wanted.setdefault(wid, set())
-            if len(room) >= WANTED_MAX and path not in room:
-                return
-            room.add(path)
+            room = self.wanted.setdefault(wid, OrderedDict())
+            if path in room:
+                room.move_to_end(path)
+            else:
+                room[path] = None
+                while len(room) > WANTED_MAX:
+                    old, _ = room.popitem(last=False)
+                    evicted.append(old)
             watch = self.live.get(wid)
         if watch is not None:
+            for old in evicted:
+                watch.unwatch(old)
             watch.watch_dir(path)
 
     def subscribe(self, ws):
@@ -130,14 +138,24 @@ class FileWatch:
             with self.lock:
                 self.live[wid] = watch
                 wanted = list(self.wanted.get(wid, ()))
-            # 页面断线重连后，之前读过的那些层照样要补回来。
+            # 线程启动前页面已经读过的目录补挂 watch。
             for path in wanted:
                 watch.watch_dir(path)
         except WatchUnavailable:
             watch = None
-        signature = None
+        snapshots = {}
+        overflowed = False
         try:
             while self._alive(wid, gen):
+                if watch is not None and watch.exhausted:
+                    watch.close()
+                    with self.lock:
+                        if self.live.get(wid) is watch:
+                            self.live.pop(wid, None)
+                    watch = None
+                    snapshots = {}
+                    overflowed = False
+                    self._broadcast(wid, [])
                 if watch is not None:
                     paths, overflow = [], False
                     try:
@@ -150,6 +168,9 @@ class FileWatch:
                             if self.live.get(wid) is watch:
                                 self.live.pop(wid, None)
                         watch = None
+                        snapshots = {}
+                        overflowed = False
+                        self._broadcast(wid, [])
                         continue
                     if batch is None:
                         continue
@@ -161,16 +182,20 @@ class FileWatch:
                     elif paths:
                         self._broadcast(wid, paths[:PATHS_MAX])
                     continue
-                # 盯不住目录：比较整棵树的指纹，变了就让页面整棵展开树重读。
-                try:
-                    current, _ = tree_signature(ws["root"])
-                except OSError:
-                    current = None
-                if current is not None and current != signature:
-                    if signature is not None:
+                # 盯不住目录：只轮询页面实际展开过的目录，比较直属子项。
+                with self.lock:
+                    wanted = list(self.wanted.get(wid, ()))
+                changed, overflow = poll_dirs(ws["root"], wanted, snapshots)
+                if overflow:
+                    if not overflowed:
                         self._broadcast(wid, [])
                         VCS_WATCH.check_now(wid)
-                    signature = current
+                    overflowed = True
+                else:
+                    overflowed = False
+                    if changed:
+                        self._broadcast(wid, changed[:PATHS_MAX])
+                        VCS_WATCH.check_now(wid)
                 time.sleep(FALLBACK_INTERVAL)
         finally:
             with self.lock:
