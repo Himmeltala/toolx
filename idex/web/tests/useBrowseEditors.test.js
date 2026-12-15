@@ -17,6 +17,7 @@ function fakeEditor(path) {
     text: '磁盘内容',
     dirty: false,
     restored: '',
+    located: 0,
     leave: true,
     async open(name, line) {
       this.path = name
@@ -35,13 +36,11 @@ function fakeEditor(path) {
     locate(line) {
       this.located = line
     },
-    async reload() {},
   }
 }
 
 function setup() {
-  const editors = useBrowseEditors({ kept: null, refreshDiagnostics: () => {} })
-  return { ...editors, editorsReady: true }
+  return useBrowseEditors({ kept: null, refreshDiagnostics: () => {} })
 }
 
 test('打开文件建页签并切换过去，重复打开不重复建', async () => {

@@ -25,28 +25,42 @@ def _workspace_roots(root):
         dirnames[:] = [name for name in dirnames if not name.startswith(".")]
 
 
-def _child_group(nodes, parent, name):
-    """取父级下同名分组的 id，没有就补一个；新分组接在同级末尾。"""
+def _group_at_path(nodes, path):
+    """按真实目录找已经绑定过路径的分组。"""
+    if not path:
+        return ""
     for node in nodes:
-        if node["kind"] == "group" and node["parent"] == parent and node["name"] == name:
+        if node["kind"] == "group" and node.get("path") == path:
             return node["id"]
+    return ""
+
+
+def _child_group(nodes, parent, name, path):
+    """取该目录对应的分组 id，没有就补一个；新分组接在同级末尾。"""
+    hit = _group_at_path(nodes, path)
+    if hit:
+        return hit
     seed = "%s\0%s" % (parent, name)
     gid = "g-" + hashlib.md5(seed.encode("utf-8")).hexdigest()[:8]
     used = {node["id"] for node in nodes}
     while gid in used:
         gid = "g-" + hashlib.md5((seed + gid).encode("utf-8")).hexdigest()[:8]
-    nodes.append({"kind": "group", "id": gid, "parent": parent, "name": name})
+    nodes.append({"kind": "group", "id": gid, "parent": parent, "name": name, "path": path})
     return gid
 
 
 def _group_path(nodes, root, dirpath):
     """扫描根到工作副本父目录的每一层都建成分组，返回最内层的 id。"""
-    rel = os.path.relpath(dirpath, root)
+    root = os.path.normpath(os.path.abspath(root))
+    target = os.path.normpath(os.path.abspath(dirpath))
+    rel = os.path.relpath(target, root)
+    parent = _group_at_path(nodes, root)
     if rel == os.curdir or rel.startswith(os.pardir):
-        return ""
-    parent = ""
+        return parent
+    current = root
     for part in rel.split(os.sep):
-        parent = _child_group(nodes, parent, part)
+        current = os.path.normpath(os.path.join(current, part))
+        parent = _child_group(nodes, parent, part, current)
     return parent
 
 
@@ -55,11 +69,13 @@ def _scan_workspaces(handler, body):
     root = os.path.abspath(os.path.expanduser(str(body.get("root", "")).strip()))
     if not os.path.isdir(root):
         raise ApiError(400, "目录不存在：%s" % root)
+    root = os.path.normpath(root)
     nodes = handler.groups.nodes() if handler.groups is not None else []
     known = {item["root"] for item in handler.store.load()}
     added = 0
     existing = 0
     for path in _workspace_roots(root):
+        path = os.path.normpath(path)
         if path in known:
             existing += 1
             continue

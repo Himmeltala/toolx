@@ -51,21 +51,6 @@ class ScanRouteTest(unittest.TestCase):
         self.groups = web.LayoutStore(self.root / "groups.json")
         self.handler = FakeHandler(self.store, self.groups)
 
-    def test_groups_follow_every_parent_directory(self):
-        scan = self.root / "扫描根"
-        git_init(scan / "省" / "项目" / "后端")
-        result = web._scan_workspaces(self.handler, {"root": str(scan)})
-        self.assertEqual(result["added"], 1)
-        self.assertEqual(result["existing"], 0)
-
-        nodes = self.groups.nodes()
-        province = group_id(nodes, "省")
-        project = group_id(nodes, "项目", province)
-        self.assertTrue(province and project)
-        ws = [node for node in nodes if node["kind"] == "ws"]
-        self.assertEqual(len(ws), 1)
-        self.assertEqual(ws[0]["parent"], project)
-
     def test_stops_at_working_copy(self):
         scan = self.root / "根"
         git_init(scan / "工程")
@@ -91,6 +76,47 @@ class ScanRouteTest(unittest.TestCase):
         self.assertEqual(result["added"], 0)
         self.assertEqual(result["existing"], 1)
         self.assertEqual(self.groups.nodes(), before)
+
+    def test_groups_record_real_directory_and_reuse_when_scanning_subdir(self):
+        scan = self.root / "A"
+        git_init(scan / "B" / "C" / "工程一")
+        web._scan_workspaces(self.handler, {"root": str(scan)})
+        nodes = self.groups.nodes()
+        group_b = group_id(nodes, "B")
+        group_c = group_id(nodes, "C", group_b)
+        by_id = {node["id"]: node for node in nodes}
+        self.assertEqual(by_id[group_b]["path"], str(scan / "B"))
+        self.assertEqual(by_id[group_c]["path"], str(scan / "B" / "C"))
+
+        git_init(scan / "B" / "C" / "工程二")
+        git_init(scan / "B" / "C" / "D" / "工程三")
+        result = web._scan_workspaces(self.handler, {"root": str(scan / "B" / "C")})
+        self.assertEqual(result["added"], 2)
+        self.assertEqual(result["existing"], 1)
+        nodes = self.groups.nodes()
+        self.assertEqual(len([n for n in nodes if n["kind"] == "group" and n["name"] == "C"]), 1)
+        by_id = {node["id"]: node for node in nodes}
+        group_d = group_id(nodes, "D", group_c)
+        self.assertEqual(by_id[group_d]["path"], str(scan / "B" / "C" / "D"))
+        roots_by_id = {item["id"]: item["root"] for item in self.store.load()}
+        parents = {
+            roots_by_id[node["id"]]: node["parent"]
+            for node in nodes if node["kind"] == "ws"
+        }
+        self.assertEqual(parents[str(scan / "B" / "C" / "工程一")], group_c)
+        self.assertEqual(parents[str(scan / "B" / "C" / "工程二")], group_c)
+        self.assertEqual(parents[str(scan / "B" / "C" / "D" / "工程三")], group_d)
+
+    def test_manual_group_without_path_is_not_bound_by_scan(self):
+        scan = self.root / "A"
+        git_init(scan / "C" / "工程")
+        self.groups.set([{"kind": "group", "id": "manual", "name": "C", "parent": ""}])
+        web._scan_workspaces(self.handler, {"root": str(scan)})
+        nodes = self.groups.nodes()
+        manual = next(node for node in nodes if node["id"] == "manual")
+        self.assertNotIn("path", manual)
+        groups_c = [node for node in nodes if node["kind"] == "group" and node["name"] == "C"]
+        self.assertEqual(len(groups_c), 2)
 
 
 if __name__ == "__main__":

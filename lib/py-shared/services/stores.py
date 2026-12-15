@@ -94,6 +94,7 @@ class AliasStore(LineStore):
 LAYOUT_MAX_NODES = 2000
 LAYOUT_MAX_NAME = 80
 LAYOUT_ID_MAX = 64
+LAYOUT_MAX_PATH = 1024
 
 
 def clean_node(item):
@@ -118,6 +119,9 @@ def clean_node(item):
         if not name:
             return None
         node["name"] = name
+        path = str(item.get("path") or "").strip()
+        if path and len(path) <= LAYOUT_MAX_PATH:
+            node["path"] = path
     return node
 
 

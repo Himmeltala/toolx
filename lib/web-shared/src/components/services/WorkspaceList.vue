@@ -613,12 +613,18 @@ const menuItems = computed(() => {
     ]
   }
   if (menu.mode === 'group') {
-    return [
+    const items = [
       { action: 'add-in-group', label: labels.value.menuAddInGroup, icon: 'mdi-plus' },
       { action: 'new-subgroup', label: '新建子分组', icon: 'mdi-folder-plus-outline' },
+    ]
+    if (menu.target?.path) {
+      items.push({ action: 'scan-group', label: '刷新此分组', icon: 'mdi-refresh' })
+    }
+    items.push(
       { action: 'rename-group', label: '重命名', icon: 'mdi-rename-box' },
       { action: 'delete-group', label: '删除分组', icon: 'mdi-trash-can-outline', danger: true },
-    ]
+    )
+    return items
   }
   if (menu.mode === 'batch') {
     const items = []
@@ -668,6 +674,12 @@ function runMenu(action) {
   if (action === 'new-group-move') return newGroupAndMove()
   if (action === 'add-in-group') return addInGroup(menu.target)
   if (action === 'new-subgroup') return newSubGroup()
+  if (action === 'scan-group') {
+    const path = menu.target?.path
+    menu.open = false
+    if (path) emit('scan', path)
+    return
+  }
   if (action === 'rename-group') return startRename(menu.target)
   if (action === 'delete-group') return askDeleteGroup()
   if (action === 'add-top') {
