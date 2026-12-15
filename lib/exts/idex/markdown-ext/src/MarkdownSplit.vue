@@ -19,7 +19,7 @@
     </div>
     <SplitHandle axis="x" :active="resizing" @start="start" @reset="reset" />
     <div class="md-pane render">
-      <MarkdownView :model-value="modelValue" :path="path" />
+      <MarkdownView ref="viewRef" :model-value="modelValue" :path="path" />
     </div>
   </div>
 </template>
@@ -43,6 +43,7 @@ defineEmits(['update:modelValue'])
 
 const area = ref(null)
 const editorRef = ref(null)
+const viewRef = ref(null)
 const { size, resizing, start, reset } = useSplitPane({
   area,
   initial: 50,
@@ -53,8 +54,20 @@ const { size, resizing, start, reset } = useSplitPane({
 })
 
 const api = {
-  resetScroll: () => editorRef.value?.resetScroll(),
+  resetScroll: () => {
+    editorRef.value?.resetScroll()
+    viewRef.value?.resetScroll()
+  },
   locate: (line) => editorRef.value?.locate(line),
+  getViewState: () => ({
+    source: editorRef.value?.getViewState?.() || null,
+    render: viewRef.value?.getViewState?.() || null,
+  }),
+  restoreViewState: (state) => {
+    if (!state) return
+    editorRef.value?.restoreViewState?.(state.source)
+    viewRef.value?.restoreViewState?.(state.render)
+  },
 }
 
 onMounted(() => {

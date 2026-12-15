@@ -36,6 +36,8 @@ const editorRef = ref(null)
 const api = {
   resetScroll: () => editorRef.value?.resetScroll(),
   locate: (line) => editorRef.value?.locate(line),
+  getViewState: () => editorRef.value?.getViewState?.() || null,
+  restoreViewState: (state) => editorRef.value?.restoreViewState?.(state),
 }
 
 onMounted(() => {

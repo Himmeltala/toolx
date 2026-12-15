@@ -4,7 +4,7 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-11-24 21:41:59
  * @FilePath: \idex\web\src\features\browse\composables\useBrowseEditors.js
- * @Description: 浏览页的页签、编辑器实例与未保存草稿，按工作区恢复。
+ * @Description: 浏览页的页签、编辑器实例、未保存草稿与视图位置，按工作区恢复。
  */
 import { computed, nextTick, ref } from 'vue'
 import { emitEvent } from '../../extensions/lib/events.js'
@@ -21,6 +21,8 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
   const tabs = ref(kept ? kept.tabs : [])
   const activePath = ref(kept ? kept.active : '')
   const drafts = new Map(kept && kept.drafts ? kept.drafts : [])
+  // 按文件路径记编辑器视图位置；跨工作区切换时随工作区 session 保存，恢复时按同一路径取回。
+  const views = new Map(Object.entries(kept?.views || {}))
   const editors = new Map()
   // 编辑器实例是普通 Map，挂上或摘下来时靠这个序号让依赖它的计算属性重算。
   const editorVersion = ref(0)
@@ -57,6 +59,30 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
     setDirty(path, editor.dirty)
   }
 
+  // 取走所有已加载编辑器的视图位置；关掉的页签不再保留，避免旧路径越积越多。
+  function takeViews() {
+    const live = new Set(tabs.value.map((tab) => tab.path))
+    for (const path of [...views.keys()]) {
+      if (!live.has(path)) views.delete(path)
+    }
+    for (const tab of tabs.value) {
+      const editor = editorOf(tab.path)
+      if (!editor || !editor.path || typeof editor.getViewState !== 'function') continue
+      const state = editor.getViewState()
+      if (state) views.set(tab.path, state)
+      else views.delete(tab.path)
+    }
+    return Object.fromEntries(views)
+  }
+
+  // 读一个新挂上来的编辑器：带上草稿与该文件上次的视图位置。
+  async function loadEditor(path, editor, line = 0, column = 0) {
+    if (!(await editor.open(path, line, column, line ? null : views.get(path) || null))) return false
+    restoreDraft(path, editor)
+    if (onLoaded) onLoaded(path)
+    return true
+  }
+
   function setDirty(path, on) {
     const tab = tabOf(tabs.value, path)
     if (!tab || tab.dirty === on) return
@@ -88,10 +114,7 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
     refreshDiagnostics(node.path)
     // 实例还没读过内容（新页签、回到旧页签，或刚从过大文件的占位换回编辑器），读一遍。
     if (!editor.path) {
-      if (await editor.open(node.path, line, column)) {
-        restoreDraft(node.path, editor)
-        if (onLoaded) onLoaded(node.path)
-      }
+      await loadEditor(node.path, editor, line, column)
       return
     }
     if (!line) return
@@ -106,10 +129,7 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
     await nextTick()
     const editor = editorOf(tab.path)
     if (!editor || editor.path) return
-    if (await editor.open(tab.path)) {
-      restoreDraft(tab.path, editor)
-      if (onLoaded) onLoaded(tab.path)
-    }
+    await loadEditor(tab.path, editor)
     refreshDiagnostics(tab.path)
   }
 
@@ -121,6 +141,7 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
     const result = closeTabIn(tabs.value, tab.path, before)
     tabs.value = result.tabs
     drafts.delete(tab.path)
+    views.delete(tab.path)
     if (result.active !== before) activePath.value = result.active
     emitEvent('file.closed', { path: tab.path })
   }
@@ -139,6 +160,7 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
     editorVersion,
     setEditor,
     takeDrafts,
+    takeViews,
     restoreDraft,
     setDirty,
     show,

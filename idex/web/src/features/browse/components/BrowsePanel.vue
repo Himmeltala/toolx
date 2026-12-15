@@ -319,7 +319,7 @@ const props = defineProps({
 const treeRef = ref(null)
 const tabbarRef = ref(null)
 // 打开过的文件各占一个页签，每个页签一个编辑器实例：草稿、视图与滚动都留在各自那份里。
-// 面板换走再回来（换工作区、切到别的页签）接上次的样子：页签、停的位置与没保存的草稿都按工作区留着。
+// 面板换走再回来（换工作区、切到别的页签）接上次的样子：页签、阅读位置与没保存的草稿都按工作区留着。
 const kept = sessionOf(props.ws.id)
 // 左侧树上次展开到哪些目录；换回这个工作区时原样摊开。
 const keptExpanded = kept && kept.expanded ? kept.expanded : []
@@ -343,7 +343,7 @@ const {
   editorVersion,
   setEditor,
   takeDrafts,
-  restoreDraft,
+  takeViews,
   setDirty,
   show,
   activate,
@@ -796,11 +796,7 @@ async function toggleSource(path) {
     return
   }
   sourceView.add(path)
-  await nextTick()
-  const opened = editorOf(path)
-  if (!opened || opened.path) return
-  if (await opened.open(path)) restoreDraft(path, opened)
-  refreshDiagnostics(path)
+  await activate({ path }, { record: false })
 }
 
 // 状态栏与 IDE 快捷键：快速打开、符号大纲、跳到行。
@@ -1243,13 +1239,15 @@ onMounted(async () => {
   locate(activePath.value)
 })
 
-// 换走或刷新之前把页签、草稿与树的展开层次收进这个工作区的 session，下次回来接着用。
+// 换走或刷新之前把页签、草稿、各文件视图位置与树的展开层次收进这个工作区的 session，下次回来接着用。
 function rememberSession() {
   takeDrafts()
+  const views = takeViews()
   saveSession(props.ws.id, {
     tabs: tabs.value.map((tab) => ({ ...tab, dirty: drafts.has(tab.path) })),
     active: activePath.value,
     drafts,
+    views,
     expanded: treeRef.value ? treeRef.value.expandedKeys() : keptExpanded,
   })
 }

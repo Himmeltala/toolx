@@ -8,7 +8,7 @@
 -->
 
 <template>
-  <div class="markdown-view">
+  <div ref="rootEl" class="markdown-view">
     <div
       ref="bodyEl"
       class="md-body"
@@ -21,7 +21,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ContextMenu, useToast } from '@toolx/web-shared/feedbacks'
 import { downloadBlob } from '@toolx/web-shared/files'
 import { formatTime } from '@toolx/web-shared/format'
@@ -33,15 +33,56 @@ const props = defineProps({
   modelValue: { type: String, default: '' },
   // 这期只占位，留给以后解析相对路径的图片与链接。
   path: { type: String, default: '' },
-  // 文件视图统一传入；纯渲染视图不用标记、上下文与注册回调。
+  // 文件视图统一传入；纯渲染视图只用到注册回调，用来交视图位置。
   markers: { type: Object, default: () => ({}) },
   editor: { type: Object, default: () => ({}) },
   register: { type: Function, default: null },
 })
 
+const rootEl = ref(null)
 const bodyEl = ref(null)
 const html = computed(() => renderMarkdown(props.modelValue))
 useMermaid(bodyEl, html)
+
+function resetScroll() {
+  const el = rootEl.value
+  if (!el) return
+  el.scrollTop = 0
+  el.scrollLeft = 0
+}
+
+function getViewState() {
+  const el = rootEl.value
+  if (!el) return null
+  return {
+    top: Math.round(el.scrollTop),
+    left: Math.round(el.scrollLeft),
+  }
+}
+
+function restoreViewState(state) {
+  const el = rootEl.value
+  if (!el || !state) return
+  const apply = () => {
+    if (!el) return
+    el.scrollTop = Math.max(0, Number(state.top) || 0)
+    el.scrollLeft = Math.max(0, Number(state.left) || 0)
+  }
+  apply()
+  requestAnimationFrame(apply)
+}
+
+const api = { resetScroll, getViewState, restoreViewState }
+
+onMounted(() => {
+  if (props.register) props.register(api)
+})
+
+onBeforeUnmount(() => {
+  if (props.register) props.register(null)
+})
+
+defineExpose(api)
 
 const { toast } = useToast()
 const menu = reactive({ on: false, x: 0, y: 0 })

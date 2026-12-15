@@ -373,7 +373,7 @@ const rows = computed(() => {
         cmd: svc.cmd,
         typeText: TYPE_TEXT[svc.type] || '',
         typeColor: TYPE_COLOR[svc.type] || 'grey',
-        action: svc.type === 'script' ? '执行' : TYPE_TEXT[svc.type] || '执行',
+        action: TYPE_TEXT[svc.type] || '执行',
         live,
         blocked: svc.type === 'install' && installLive,
         statusText: run ? STATUS_TEXT[run.status] || run.status : '',

@@ -114,6 +114,29 @@ test('草稿取出来再放回去，未保存标记跟着回来', async () => {
   assert.equal(view.tabs.value[0].dirty, true)
 })
 
+test('视图位置按文件保存，重新挂载打开时还原', async () => {
+  const kept = {
+    tabs: [{ path: 'a.js', name: 'a.js', type: 'file' }],
+    active: 'a.js',
+    drafts: new Map(),
+    views: { 'a.js': { top: 120, left: 0, anchor: 3, head: 3 } },
+  }
+  const view = useBrowseEditors({ kept, refreshDiagnostics: () => {} })
+  const editor = fakeEditor('')
+  editor.open = async function (name, _line, _column, state) {
+    this.path = name
+    this.viewState = state
+    return true
+  }
+  editor.getViewState = () => ({ top: 240, left: 0, anchor: 8, head: 8 })
+  view.setEditor('a.js', editor)
+  await view.show(kept.tabs[0], 0, { record: false })
+  assert.deepEqual(editor.viewState, kept.views['a.js'])
+  assert.deepEqual(view.takeViews(), {
+    'a.js': { top: 240, left: 0, anchor: 8, head: 8 },
+  })
+})
+
 test('有未保存草稿时关页签先问，取消就留下', async () => {
   const view = setup()
   const editor = fakeEditor('a.js')

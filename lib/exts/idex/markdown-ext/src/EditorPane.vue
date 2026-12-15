@@ -163,7 +163,41 @@ async function locate(line) {
   syncCaret()
 }
 
-defineExpose({ resetScroll, locate })
+function getViewState() {
+  const el = editorRef.value
+  if (!el) return null
+  return {
+    top: Math.round(el.scrollTop),
+    left: Math.round(el.scrollLeft),
+    selectionStart: el.selectionStart,
+    selectionEnd: el.selectionEnd,
+    selectionDirection: el.selectionDirection || 'none',
+  }
+}
+
+function restoreViewState(state) {
+  const el = editorRef.value
+  if (!el || !state) return
+  const apply = () => {
+    if (!el) return
+    el.scrollTop = Math.max(0, Number(state.top) || 0)
+    el.scrollLeft = Math.max(0, Number(state.left) || 0)
+    const max = el.value.length
+    const start = Math.min(Math.max(Number(state.selectionStart) || 0, 0), max)
+    const end = Math.min(Math.max(Number(state.selectionEnd) || start, 0), max)
+    try {
+      el.setSelectionRange(start, end, state.selectionDirection || 'none')
+    } catch (err) {
+      // 选区方向不合法时忽略，滚动位置仍然还原。
+    }
+    syncScroll(el)
+    scrollTop.value = el.scrollTop
+  }
+  apply()
+  requestAnimationFrame(apply)
+}
+
+defineExpose({ resetScroll, locate, getViewState, restoreViewState })
 </script>
 
 <style scoped src="./EditorPane.css"></style>

@@ -206,15 +206,17 @@ const modeEntry = computed(() => modes.value.find((item) => item.id === mode.val
 const modeComp = shallowRef(null)
 const modeLoading = ref(false)
 const modeError = ref('')
-// 搜索命中要求的行号与列：处理器组件可能还在加载，挂上之后再定位。
+// 搜索命中要求的行号与列、要恢复的视图位置，或重置滚动：处理器组件可能还在加载，挂上之后再应用。
 let pendingLocate = 0
 let pendingColumn = 0
+let pendingViewState = null
+let pendingReset = false
 
 function currentView() {
   return slotActive.value ? viewApi.value : paneRef.value || viewApi.value
 }
 
-// 插件可以只走 register 不暴露 ref：定位与回顶按能力挑实例。
+// 插件可以只走 register 不暴露 ref：定位、回顶与视图状态按能力挑实例。
 function viewWith(method) {
   const pane = paneRef.value
   if (pane && typeof pane[method] === 'function') return pane
@@ -240,22 +242,50 @@ function applyEdit(range, text) {
 
 function registerView(view) {
   viewApi.value = view
-  if (view) locateWhenReady()
+  if (view) applyPendingView()
 }
 
 function updateDraft(value) {
   state.draft = value == null ? '' : String(value)
 }
 
-function locateWhenReady() {
-  if (!pendingLocate) return
-  const pane = viewWith('locate')
-  if (!pane) return
-  const line = pendingLocate
-  const column = pendingColumn
+function clearPendingView() {
   pendingLocate = 0
   pendingColumn = 0
-  pane.locate(line, column)
+  pendingViewState = null
+  pendingReset = false
+}
+
+function applyPendingView() {
+  if (!currentView()) return
+  if (pendingLocate) {
+    const pane = viewWith('locate')
+    if (!pane) return
+    const line = pendingLocate
+    const column = pendingColumn
+    pendingLocate = 0
+    pendingColumn = 0
+    pane.locate(line, column)
+    return
+  }
+  if (pendingViewState) {
+    const state = pendingViewState
+    pendingViewState = null
+    const pane = viewWith('restoreViewState')
+    if (pane) pane.restoreViewState(state)
+    else viewWith('resetScroll')?.resetScroll()
+    return
+  }
+  if (pendingReset) {
+    pendingReset = false
+    viewWith('resetScroll')?.resetScroll()
+  }
+}
+
+function getViewState() {
+  if (!currentView()) return null
+  const pane = viewWith('getViewState')
+  return pane ? pane.getViewState() : null
 }
 
 // 换到没有这个视图的文件时回源码；同一会话里换文件不重置已选模式。
@@ -296,7 +326,7 @@ watch(
     modeComp.value = null
     modeError.value = ''
     modeLoading.value = false
-    locateWhenReady()
+    applyPendingView()
   },
   { immediate: true },
 )
@@ -319,7 +349,7 @@ watch(
       if (modeEntry.value !== target) return
       modeComp.value = mod.default
       await nextTick()
-      locateWhenReady()
+      applyPendingView()
     } catch (err) {
       // 分块加载失败（旧页面、断网、产物没同步）：退回源码并说明，别让按钮停在别的视图。
       if (modeEntry.value === target) {
@@ -349,21 +379,21 @@ function discard() {
 const leaveAsk = ref(false)
 let leaveResolve = null
 
-async function open(target, line = 0, column = 0) {
+async function open(target, line = 0, column = 0, viewState = null) {
   modeError.value = ''
   // 搜索命中带行号：渲染视图定位不了那一行，先回源码，跟改动前的跳行一致。
   mode.value = viewForOpen(mode.value, line, modes.value)
   pendingLocate = line
   pendingColumn = column
+  pendingViewState = !line && viewState ? viewState : null
+  pendingReset = !line && !pendingViewState
   if (!(await load(target))) {
-    pendingLocate = 0
-    pendingColumn = 0
+    clearPendingView()
     return false
   }
   await nextTick()
-  if (!line) viewWith('resetScroll')?.resetScroll()
-  // 处理器组件可能还在加载，挂上后由 locateWhenReady 接着定位。
-  locateWhenReady()
+  // 处理器组件可能还在加载，挂上后由 applyPendingView 接着定位或还原视图位置。
+  applyPendingView()
   return true
 }
 
@@ -371,9 +401,11 @@ async function open(target, line = 0, column = 0) {
 function locate(line, column = 0) {
   if (!line) return
   mode.value = viewForOpen(mode.value, line, modes.value)
+  pendingViewState = null
+  pendingReset = false
   pendingLocate = line
   pendingColumn = column
-  locateWhenReady()
+  applyPendingView()
 }
 
 async function reload() {
@@ -386,6 +418,7 @@ async function reload() {
 
 function close() {
   cancelLeave()
+  clearPendingView()
   reset()
 }
 
@@ -440,6 +473,7 @@ defineExpose({
   session,
   revision,
   restore,
+  getViewState,
   selection,
   applyEdit,
 })

@@ -217,9 +217,15 @@ export interface FilePosition {
   character: number
 }
 
+// 视图位置状态：可 JSON 序列化的普通对象，形状由插件自定，宿主不解释内容。
+// 宿主按工作区和文件路径随浏览会话保存，切走工作区或刷新后重新打开时原样传回。
+export type FileViewState = Record<string, unknown>
+
 export interface FileHandlerViewApi {
   locate?: (line: number, column?: number) => void
   resetScroll?: () => void
+  getViewState?: () => FileViewState | null
+  restoreViewState?: (state: FileViewState) => void
   selection?: () => {
     path: string
     from: FilePosition
@@ -262,7 +268,7 @@ export interface FileHandlerMode {
   title: string
   icon?: string
   // 组件 prop：modelValue、path、markers、editor（FileHandlerEditorContext）、
-  // register（收 locate/resetScroll/selection/applyEdit）。
+  // register（收 locate/resetScroll/getViewState/restoreViewState/selection/applyEdit）。
   // 事件：update:modelValue 回写；edit、caret、symbol、menu、rename、hover、
   // hover-end、diffhunk 与代码编辑器同名同载荷，宿主统一补 path 后转给插件与语言服务。
   load: () => Promise<unknown>

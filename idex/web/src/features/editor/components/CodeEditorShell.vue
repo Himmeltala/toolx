@@ -117,6 +117,14 @@ function resetScroll() {
   innerRef.value?.resetScroll()
 }
 
+function getViewState() {
+  return innerRef.value?.getViewState?.() || null
+}
+
+function restoreViewState(state) {
+  innerRef.value?.restoreViewState?.(state)
+}
+
 function selection() {
   return innerRef.value?.selection?.() || null
 }
@@ -142,10 +150,20 @@ onMounted(async () => {
     return
   }
   flushPending()
-  if (props.register) props.register({ locate, resetScroll, selection, applyEdit })
+  if (props.register) {
+    props.register({ locate, resetScroll, getViewState, restoreViewState, selection, applyEdit })
+  }
 })
 
-defineExpose({ locate, resetScroll, setCollapsedRanges, selection, applyEdit })
+defineExpose({
+  locate,
+  resetScroll,
+  getViewState,
+  restoreViewState,
+  setCollapsedRanges,
+  selection,
+  applyEdit,
+})
 
 onBeforeUnmount(() => {
   if (props.register) props.register(null)

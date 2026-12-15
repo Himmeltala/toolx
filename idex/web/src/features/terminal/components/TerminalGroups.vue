@@ -512,6 +512,10 @@ async function closeTerminal() {
   align-items: center;
   gap: 2px;
   padding: 0 2px;
+  border-radius: 6px;
+  transition:
+    box-shadow var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
+    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .group-block + .group-block {
   margin-left: 14px;
@@ -525,12 +529,6 @@ async function closeTerminal() {
   width: 1px;
   background: rgba(var(--v-theme-on-surface), 0.16);
 }
-.group-block {
-  border-radius: 6px;
-  transition:
-    box-shadow var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
-    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
-}
 .group-block.drag-src {
   opacity: 0.45;
 }
@@ -541,18 +539,11 @@ async function closeTerminal() {
   box-shadow: inset -2px 0 0 rgb(var(--v-theme-primary));
 }
 .group {
-  cursor: grab;
-}
-.group:active {
-  cursor: grabbing;
-}
-.group {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   height: 24px;
-  margin-left: 0;
   padding: 0 8px;
   border: 0;
   border-radius: 6px;
@@ -561,10 +552,13 @@ async function closeTerminal() {
   font: inherit;
   font-size: 0.74rem;
   font-weight: 600;
-  cursor: pointer;
+  cursor: grab;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+}
+.group:active {
+  cursor: grabbing;
 }
 .group.active {
   background: rgba(var(--v-theme-primary), 0.14);

@@ -736,6 +736,40 @@ function resetScroll() {
   resetViewScroll(view)
 }
 
+// 当前滚动位置与选区：可序列化，随工作区会话保存，回来时按同一份内容还原。
+function getViewState() {
+  if (!view) return null
+  const { scrollTop, scrollLeft } = view.scrollDOM
+  const main = view.state.selection.main
+  return {
+    top: Math.round(scrollTop),
+    left: Math.round(scrollLeft),
+    anchor: main.anchor,
+    head: main.head,
+  }
+}
+
+function restoreViewState(state) {
+  if (!view || !state) return
+  const doc = view.state.doc
+  const clamp = (value) => Math.max(0, Math.min(Number(value) || 0, doc.length))
+  const anchor = clamp(state.anchor)
+  const head = clamp(state.head)
+  const main = view.state.selection.main
+  if (anchor !== main.anchor || head !== main.head) {
+    view.dispatch({ selection: { anchor, head } })
+  }
+  const top = Math.max(0, Number(state.top) || 0)
+  const left = Math.max(0, Number(state.left) || 0)
+  const apply = () => {
+    if (!view) return
+    view.scrollDOM.scrollTop = top
+    view.scrollDOM.scrollLeft = left
+  }
+  apply()
+  requestAnimationFrame(apply)
+}
+
 // 折叠一组行区间（1 起、含两端），用来只显示差异附近的代码；LSP 行号不受影响。
 function setCollapsedRanges(ranges) {
   if (!view) return
@@ -755,7 +789,15 @@ function setCollapsedRanges(ranges) {
   view.dispatch({ effects })
 }
 
-defineExpose({ locate, resetScroll, setCollapsedRanges, selection, applyEdit })
+defineExpose({
+  locate,
+  resetScroll,
+  getViewState,
+  restoreViewState,
+  setCollapsedRanges,
+  selection,
+  applyEdit,
+})
 </script>
 
 <style scoped>

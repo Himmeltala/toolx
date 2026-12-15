@@ -43,5 +43,7 @@ const lineCount = computed(() => props.modelValue.split('\n').length)
 defineExpose({
   resetScroll: () => paneRef.value?.resetScroll(),
   locate: (line) => paneRef.value?.locate(line),
+  getViewState: () => paneRef.value?.getViewState?.() || null,
+  restoreViewState: (state) => paneRef.value?.restoreViewState?.(state),
 })
 </script>
