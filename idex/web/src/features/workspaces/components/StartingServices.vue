@@ -155,6 +155,7 @@ const ACTIONS = {
   dev: { text: '启动', color: 'primary' },
   package: { text: '打包', color: 'warning' },
   build: { text: '打包', color: 'warning' },
+  script: { text: '脚本', color: 'grey' },
   install: { text: '安装', color: 'success' },
 }
 const liveCount = computed(() => items.value.filter((item) => item.live).length)

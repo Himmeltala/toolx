@@ -133,6 +133,11 @@ web_scan() {
 
   while IFS= read -r rec; do
     IFS="$FS" read -r tag dir rel args display cmdtext <<<"$rec"
+    web_svc_line "$id" script "$tag" "$dir" "$rel" "$args" "$display" "$cmdtext" "$NODE_PM"
+  done < <(collect_script | shell_assign_tags)
+
+  while IFS= read -r rec; do
+    IFS="$FS" read -r tag dir rel args display cmdtext <<<"$rec"
     web_svc_line "$id" install "$tag" "$dir" "$rel" "$args" "$display" "$cmdtext" "$NODE_PM"
   done < <(collect_install | shell_assign_tags)
 

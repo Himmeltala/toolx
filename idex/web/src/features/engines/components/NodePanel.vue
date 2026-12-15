@@ -206,10 +206,11 @@ const TYPE_TEXT = {
   build: '打包',
   install: '安装',
 }
-// 类型列的颜色：启动蓝、打包橙、安装绿。
+// 类型列的颜色：启动蓝、打包橙、安装绿；其余脚本不标类型。
 const TYPE_COLOR = {
   dev: 'primary',
   build: 'warning',
+  script: 'grey',
   install: 'success',
 }
 const LIVE = LIVE_STATUSES
@@ -372,7 +373,7 @@ const rows = computed(() => {
         cmd: svc.cmd,
         typeText: TYPE_TEXT[svc.type] || '',
         typeColor: TYPE_COLOR[svc.type] || 'grey',
-        action: TYPE_TEXT[svc.type] || '执行',
+        action: svc.type === 'script' ? '执行' : TYPE_TEXT[svc.type] || '执行',
         live,
         blocked: svc.type === 'install' && installLive,
         statusText: run ? STATUS_TEXT[run.status] || run.status : '',

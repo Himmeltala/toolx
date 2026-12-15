@@ -76,6 +76,7 @@ const TYPE_TEXT = {
   dev: '启动',
   build: '打包',
   install: '安装',
+  script: '脚本',
 }
 
 const props = defineProps({
@@ -89,7 +90,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'save', 'load-more'])
 
 const args = ref('')
-const actionName = computed(() => TYPE_TEXT[props.svc && props.svc.type] || '')
+const actionName = computed(() => TYPE_TEXT[props.svc && props.svc.type] || '脚本')
 
 // 打开时按这个动作存着的参数填，改的就是它。
 watch(
@@ -111,6 +112,7 @@ const placeholder = computed(() => {
   const type = props.svc && props.svc.type
   if (type === 'install') return 'npm install'
   if (type === 'build') return 'npm run build'
+  if (type === 'script') return 'npm run <脚本名>'
   return 'npm run dev'
 })
 

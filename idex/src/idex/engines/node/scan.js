@@ -8,8 +8,8 @@
 */
 
 // 扫描 Node 工作区：包管理器和工作区里的脚本，按行输出给 bash 读。
-// 输出用 \x1f 分列：meta<FS>包管理器，script<FS>相对路径<FS>脚本名<FS>启动脚本<FS>构建脚本。
-// 脚本列可以是空格分隔的多个名字，表示这个目录有多个同义脚本；为空表示没有，不参与那一类动作。
+// 输出用 \x1f 分列：meta<FS>包管理器，script<FS>相对路径<FS>包名，action<FS>相对路径<FS>类型<FS>脚本名。
+// 类型取 dev（启动）、build（打包）、script（其余脚本）；package.json 里的脚本全部输出，不丢弃。
 
 const fs = require('fs')
 const path = require('path')
@@ -131,19 +131,11 @@ function walk(dir, rel, out) {
   }
 }
 
-// 一个目录可能有多个同类脚本：精确名字优先，没有就收带冒号的变体（dev:pcsp-web 这种）。
-function scriptsOf(scripts, names) {
-  if (!scripts || typeof scripts !== 'object') return []
-  for (const name of names) {
-    if (typeof scripts[name] === 'string' && scripts[name].trim()) return [name]
-  }
-  const heads = names.map((name) => name + ':')
-  return Object.keys(scripts)
-    .filter((name) => {
-      if (typeof scripts[name] !== 'string' || !scripts[name].trim()) return false
-      return heads.some((head) => name.startsWith(head))
-    })
-    .sort()
+// 按脚本名归类：dev/start/serve 及其带冒号的变体算启动，build 及其变体算打包，其余保持原样列出。
+function scriptType(name) {
+  if (/^(dev|start|serve)(:|$)/.test(name)) return 'dev'
+  if (/^build(:|$)/.test(name)) return 'build'
+  return 'script'
 }
 
 const rootPkg = readJson(path.join(root, 'package.json'))
@@ -176,14 +168,18 @@ for (const rel of found) {
   const pkg = rel === '.' ? rootPkg : readJson(path.join(root, rel, 'package.json'))
   if (!pkg) continue
   const name = typeof pkg.name === 'string' && pkg.name.trim() ? pkg.name.trim() : (rel === '.' ? path.basename(root) : rel)
-  const dev = scriptsOf(pkg.scripts, ['dev', 'start', 'serve']).join(' ')
-  const build = scriptsOf(pkg.scripts, ['build']).join(' ')
-  rows.push([rel, name, dev, build])
+  rows.push({ rel, name, scripts: pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {} })
 }
 
 // 根排最前，其余按路径排，页面上顺序稳定。
-rows.sort((a, b) => (a[0] === '.' ? -1 : b[0] === '.' ? 1 : a[0].localeCompare(b[0])))
+rows.sort((a, b) => (a.rel === '.' ? -1 : b.rel === '.' ? 1 : a.rel.localeCompare(b.rel)))
 
 const lines = ['meta' + FS + pm]
-for (const row of rows) lines.push(['script', ...row].join(FS))
+for (const row of rows) {
+  lines.push(['script', row.rel, row.name].join(FS))
+  for (const [script, body] of Object.entries(row.scripts)) {
+    if (typeof body !== 'string' || !body.trim()) continue
+    lines.push(['action', row.rel, scriptType(script), script].join(FS))
+  }
+}
 process.stdout.write(lines.join('\n') + '\n')

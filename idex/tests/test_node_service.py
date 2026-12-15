@@ -422,6 +422,26 @@ class EngineProtocolTest(unittest.TestCase):
         dev = next(item for item in ws["services"] if item["type"] == "dev")
         self.assertEqual(dev["cmd"], "npm run dev")
 
+    def test_all_package_scripts_are_listed_with_known_types_marked(self):
+        """package.json 里的脚本全部列出，只给启动、打包归类型，其余脚本保持未归类。"""
+        root = Path(self.tmp.name) / "all"
+        self.write_package(
+            root, "web",
+            {"test": "echo fail", "dev": "vite", "build": "webpack",
+             "build:pack": "node pack.js", "format": "prettier --write", "analyz": "npm run build"},
+        )
+        self.eng.add_workspace(str(root))
+
+        ws = self.state.snapshot()["workspaces"][0]
+        got = {
+            item["cmd"].split(" run ", 1)[1]: item["type"]
+            for item in ws["services"] if item["type"] != "install"
+        }
+        self.assertEqual(got, {
+            "test": "script", "dev": "dev", "build": "build",
+            "build:pack": "build", "format": "script", "analyz": "script",
+        })
+
     def test_tick_trims_finished_run_history(self):
         self.eng.add_workspace(str(self.root))
         path = self.home / "state.tsv"

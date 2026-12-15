@@ -12,6 +12,7 @@ export const RUN_CATEGORY = {
   run: 'start',
   war: 'start',
   dev: 'start',
+  script: 'start',
   package: 'package',
   build: 'package',
   install: 'install',

@@ -36,7 +36,7 @@
         </td>
         <td v-if="hasTypes">
           <!-- 启动、打包、安装各用一种颜色；不分类型的调用方这一列不出现。 -->
-          <v-chip size="small" variant="tonal" :color="row.typeColor || 'grey'">
+          <v-chip v-if="row.typeText" size="small" variant="tonal" :color="row.typeColor || 'grey'">
             {{ row.typeText }}
           </v-chip>
         </td>

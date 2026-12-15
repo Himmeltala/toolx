@@ -13,9 +13,8 @@ readonly NODE_SCAN_JS="$engine_dir/scan.js"
 NODE_PM='npm'
 NODE_ROOT=''
 declare -a NODE_SCRIPTS=()
+declare -a NODE_ACTIONS=()
 declare -A SCRIPT_NAME=()
-declare -A SCRIPT_DEV=()
-declare -A SCRIPT_BUILD=()
 
 # scan.js 的输出按 $FS 分列，行内再切一次；read -a 会吞掉末尾空列，按五列补齐。
 NFRAG=()
@@ -62,7 +61,7 @@ find_workspace_root() {
 
 # 扫一个根，填全局表。必须在主 shell 里做：收集函数在命令替换的子 shell 里跑，子 shell 的写入随其丢失。
 prepare_scripts() {
-  local root=$1 pmroot line kind rel name dev build
+  local root=$1 pmroot line kind rel name type script
   command -v node >/dev/null 2>&1 || die '找不到 node，确认 Node.js 在 PATH 中'
 
   # 包管理器与锁文件看工作区根：在子包里执行时也要用整个工作区那一套。
@@ -71,25 +70,26 @@ prepare_scripts() {
   NODE_ROOT=$root
   NODE_PM='npm'
   NODE_SCRIPTS=()
+  NODE_ACTIONS=()
   SCRIPT_NAME=()
-  SCRIPT_DEV=()
-  SCRIPT_BUILD=()
 
   while IFS= read -r line; do
     node_split "$line"
     kind=${NFRAG[0]}
     rel=${NFRAG[1]}
-    name=${NFRAG[2]}
-    dev=${NFRAG[3]}
-    build=${NFRAG[4]}
     case "$kind" in
       meta) NODE_PM=${rel:-npm} ;;
       script)
+        name=${NFRAG[2]}
         [[ -n "$rel" ]] || continue
         NODE_SCRIPTS+=("$rel")
         SCRIPT_NAME[$rel]=${name:-$rel}
-        SCRIPT_DEV[$rel]=$dev
-        SCRIPT_BUILD[$rel]=$build
+        ;;
+      action)
+        type=${NFRAG[2]}
+        script=${NFRAG[3]}
+        [[ -n "$rel" && -n "$script" ]] || continue
+        NODE_ACTIONS+=("$rel$FS$type$FS$script")
         ;;
     esac
   done < <(node "$NODE_SCAN_JS" "$root" "$pmroot" 2>/dev/null)
@@ -110,39 +110,42 @@ emit_action_record() {
   emit_record "$name" "$dir" "$rel" "$NODE_PM run $script" "$rel" "$NODE_PM run $script"
 }
 
-each_script_do() {
-  local pred=$1 cb=$2 rel dir
+# 某一类脚本逐个出记录：启动、打包用包名作标签，一个目录有多个同类脚本时缀上脚本名；
+# 其余脚本直接用脚本名作标签，每个脚本各占一行。
+collect_type() {
+  local want=$1 rel dir name tag rel2 type script action
+  local -a scripts=()
   for rel in "${NODE_SCRIPTS[@]}"; do
-    "$pred" "$rel" || continue
+    scripts=()
+    for action in "${NODE_ACTIONS[@]}"; do
+      IFS="$FS" read -r rel2 type script <<< "$action"
+      [[ "$rel2" == "$rel" && "$type" == "$want" ]] && scripts+=("$script")
+    done
+    ((${#scripts[@]})) || continue
     dir=$(script_dir "$rel")
-    "$cb" "$dir" "$rel" "${SCRIPT_NAME[$rel]}"
+    name=${SCRIPT_NAME[$rel]}
+    for script in "${scripts[@]}"; do
+      if [[ "$want" == 'script' ]]; then
+        tag=$script
+      elif ((${#scripts[@]} > 1)); then
+        tag="$name:$script"
+      else
+        tag=$name
+      fi
+      emit_action_record "$dir" "$rel" "$tag" "$script"
+    done
   done
   return 0
 }
 
-# 一个目录有多个同类脚本时逐个出记录；不止一个就在名字后面缀上脚本名，标签才不撞。
-emit_script_records() {
-  local dir=$1 rel=$2 name=$3 script
-  local -a scripts=()
-  read -r -a scripts <<< "$4"
-  for script in "${scripts[@]}"; do
-    if ((${#scripts[@]} > 1)); then
-      emit_action_record "$dir" "$rel" "$name:$script" "$script"
-    else
-      emit_action_record "$dir" "$rel" "$name" "$script"
-    fi
-  done
-}
+# 启动脚本（dev、start、serve 及其带冒号的变体）。
+collect_dev() { collect_type dev; }
 
-# 有启动脚本（dev、start、serve 及其带冒号的变体）的目录各出一条。
-has_dev() { [[ -n "${SCRIPT_DEV[$1]:-}" ]]; }
-emit_dev_record() { emit_script_records "$1" "$2" "$3" "${SCRIPT_DEV[$2]}"; }
-collect_dev() { each_script_do has_dev emit_dev_record; }
+# 打包脚本（build 及其带冒号的变体）。
+collect_build() { collect_type build; }
 
-# 有 build 脚本（含 build: 开头的变体）的目录各出一条。
-has_build() { [[ -n "${SCRIPT_BUILD[$1]:-}" ]]; }
-emit_build_record() { emit_script_records "$1" "$2" "$3" "${SCRIPT_BUILD[$2]}"; }
-collect_build() { each_script_do has_build emit_build_record; }
+# 未归类的其余脚本，全部列出。
+collect_script() { collect_type script; }
 
 # 安装依赖：命令默认 npm install，用户可以在网页里改成 pnpm 或 yarn 的写法。
 # 根一行装整个工作区；子目录各一行，用 npm 的工作区选择器只装这个目录的依赖。
