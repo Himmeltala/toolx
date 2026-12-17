@@ -2,9 +2,9 @@
 # @Author: Himmeltala
 # @Date: 2026-11-14 20:30:17
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-17 00:00:00
 # @FilePath: \lib\py-shared\tests\test_shared.py
-# @Description: 共享层第一批小件的回归：fileio、pathutil、netutil、kvstore 与 testkit。
+# @Description: 共享层第一批小件的回归：fileio、pathutil、netutil、kvstore、dirwatch 与 testkit。
 
 import http.client
 import io
@@ -612,91 +612,9 @@ class TomlOutTest(unittest.TestCase):
         self.assertEqual(tomlout.dumps({}), "\n")
 
 
-@unittest.skipUnless(sys.platform.startswith("linux"), "inotify 只在 Linux 上")
-class DirWatchTest(unittest.TestCase):
-    """inotify 按需 watcher：开始时只盯根，页面读过的目录再补 watch。"""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="dirwatch-")
-        self.root = Path(self.tmp.name)
-        (self.root / "sub").mkdir()
-        self.watch = dirwatch.DirWatch(str(self.root)).start()
-        self.assertTrue(self.watch.watch_dir(self.root / "sub"))
-
-    def tearDown(self):
-        self.watch.close()
-        self.tmp.cleanup()
-
-    def drain(self, want, timeout=3):
-        """等事件到齐：内核可能分成几批给，攒到看见想要的路径为止。"""
-        seen = []
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            got = self.watch.wait(min(0.2, max(0.05, deadline - time.monotonic())))
-            if got is None:
-                continue
-            seen.extend(got[0])
-            if want in seen:
-                break
-        return seen
-
-    def test_create_modify_delete_and_rename(self):
-        target = self.root / "sub" / "a.txt"
-        target.write_text("one\n", "utf-8")
-        self.assertIn("sub/a.txt", self.drain("sub/a.txt"))
-
-        target.write_text("two\n", "utf-8")
-        self.assertIn("sub/a.txt", self.drain("sub/a.txt"))
-
-        renamed = self.root / "sub" / "b.txt"
-        target.rename(renamed)
-        seen = self.drain("sub/b.txt")
-        self.assertIn("sub/b.txt", seen)
-        self.assertIn("sub/a.txt", seen)
-
-        renamed.unlink()
-        self.assertIn("sub/b.txt", self.drain("sub/b.txt"))
-
-    def test_new_directory_gets_watched(self):
-        folder = self.root / "deep"
-        folder.mkdir()
-        self.assertIn("deep", self.drain("deep"))
-
-        (folder / "x.txt").write_text("x\n", "utf-8")
-        self.assertIn("deep/x.txt", self.drain("deep/x.txt"))
-
-    def test_vcs_internals_wake_but_do_not_reach_the_tree(self):
-        vcs = self.root / ".git"
-        vcs.mkdir()
-        (vcs / "HEAD").write_text("ref: refs/heads/main\n", "utf-8")
-        self.assertEqual(self.drain(".git/HEAD", timeout=0.5), [])
-
-    def test_start_watches_root_only(self):
-        extra = self.root / "extra"
-        extra.mkdir()
-        watch = dirwatch.DirWatch(str(self.root)).start()
-        self.addCleanup(watch.close)
-        self.assertEqual(watch.count, 1)
-
-    def test_directory_cap_stops_new_watches(self):
-        watch = dirwatch.DirWatch(str(self.root), max_dirs=1).start()
-        self.addCleanup(watch.close)
-        self.assertFalse(watch.watch_dir(self.root / "sub"))
-        self.assertTrue(watch.exhausted)
-
-    def test_unwatch_and_moved_directory_keep_mapping_consistent(self):
-        moved = self.root / "moved"
-        (self.root / "sub").rename(moved)
-        self.assertTrue(self.watch.watch_dir(moved))
-        self.assertEqual(self.watch.count, 2)
-        self.assertNotIn(str(self.root / "sub"), self.watch.by_path)
-        self.assertIn(str(moved), self.watch.by_path)
-        self.assertTrue(self.watch.unwatch(moved))
-        self.assertEqual(self.watch.count, 1)
-        self.assertFalse(self.watch.unwatch(moved))
-
-
 class PollDirsTest(unittest.TestCase):
+    """目录快照比对：只扫登记的层，新建、改名、删除都报出相对路径。"""
+
     def test_polls_only_given_directories_and_reports_changed_children(self):
         with tempfile.TemporaryDirectory(prefix="polldirs-") as td:
             root = Path(td)
@@ -722,6 +640,72 @@ class PollDirsTest(unittest.TestCase):
             dirwatch.poll_dirs(str(root), paths, snapshots)
             (root / "other" / "a.txt").write_text("two\n", "utf-8")
             self.assertEqual(dirwatch.poll_dirs(str(root), paths, snapshots), ([], False))
+
+    def test_reports_create_rename_and_delete(self):
+        with tempfile.TemporaryDirectory(prefix="polldirs-") as td:
+            root = Path(td)
+            sub = root / "sub"
+            sub.mkdir()
+            snapshots = {}
+            paths = [str(root), str(sub)]
+            dirwatch.poll_dirs(str(root), paths, snapshots)
+
+            target = sub / "a.txt"
+            target.write_text("one\n", "utf-8")
+            changed, overflow = dirwatch.poll_dirs(str(root), paths, snapshots)
+            self.assertFalse(overflow)
+            # 上级目录记的是子目录元数据，它变了也会一起报出来。
+            self.assertEqual(sorted(changed), ["sub", "sub/a.txt"])
+
+            renamed = sub / "b.txt"
+            target.rename(renamed)
+            changed, overflow = dirwatch.poll_dirs(str(root), paths, snapshots)
+            self.assertFalse(overflow)
+            self.assertEqual(sorted(changed), ["sub", "sub/a.txt", "sub/b.txt"])
+
+            renamed.unlink()
+            changed, overflow = dirwatch.poll_dirs(str(root), paths, snapshots)
+            self.assertFalse(overflow)
+            self.assertEqual(sorted(changed), ["sub", "sub/b.txt"])
+
+    def test_removed_directory_is_reported_once(self):
+        with tempfile.TemporaryDirectory(prefix="polldirs-") as td:
+            root = Path(td)
+            gone = root / "gone"
+            gone.mkdir()
+            snapshots = {}
+            paths = [str(root), str(gone)]
+            dirwatch.poll_dirs(str(root), paths, snapshots)
+            gone.rmdir()
+            self.assertEqual(dirwatch.poll_dirs(str(root), paths, snapshots), (["gone"], False))
+            self.assertNotIn(str(gone), snapshots)
+
+    def test_overflow_when_entry_budget_is_exceeded(self):
+        with tempfile.TemporaryDirectory(prefix="polldirs-") as td:
+            root = Path(td)
+            for name in ("a.txt", "b.txt", "c.txt"):
+                (root / name).write_text("x", "utf-8")
+            self.assertEqual(
+                dirwatch.poll_dirs(str(root), [str(root)], {}, max_entries=2), ([], True)
+            )
+
+    def test_ignored_directory_names_are_skipped_at_any_level(self):
+        with tempfile.TemporaryDirectory(prefix="polldirs-") as td:
+            root = Path(td)
+            build = root / "pkg" / "dist"
+            build.mkdir(parents=True)
+            (build / "a.txt").write_text("one\n", "utf-8")
+            snapshots = {}
+            paths = [str(root), str(root / "pkg"), str(build)]
+            self.assertEqual(
+                dirwatch.poll_dirs(str(root), paths, snapshots, ignore=["dist"]), ([], False)
+            )
+            self.assertEqual(set(snapshots), {str(root), str(root / "pkg")})
+            self.assertNotIn("dist", snapshots[str(root / "pkg")])
+            (build / "b.txt").write_text("two\n", "utf-8")
+            self.assertEqual(
+                dirwatch.poll_dirs(str(root), paths, snapshots, ignore=["dist"]), ([], False)
+            )
 
 
 if __name__ == "__main__":

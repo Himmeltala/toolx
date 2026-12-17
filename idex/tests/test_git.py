@@ -1412,6 +1412,37 @@ class SearchSettings(unittest.TestCase):
         for key, value in gitmod.TERMINAL_DEFAULTS.items():
             self.assertEqual(again[f"terminal.{key}"], value)
 
+    def test_watch_settings_defaults_and_clamp(self):
+        path = self.base / "settings.json"
+        store = gitmod.Settings(str(path))
+        got = store.values()
+        self.assertTrue(got["watch.enabled"])
+        self.assertEqual(got["watch.interval"], 1000)
+        self.assertEqual(got["watch.max_interval"], 5000)
+        self.assertEqual(got["watch.ignore"], list(gitmod.WATCH_DEFAULTS["watch.ignore"]))
+        self.assertEqual(got["watch.max_entries"], 20000)
+        self.assertEqual(got["watch.max_dirs"], 2000)
+
+        # 频率越界钳位，忽略名单按目录名清洗。
+        store.update({"values": {
+            "watch.enabled": False,
+            "watch.interval": 10,
+            "watch.max_interval": 999999,
+            "watch.ignore": [" dist ", "dist", "a/b", ""],
+            "watch.max_entries": 1,
+            "watch.max_dirs": 999999,
+        }})
+        got = gitmod.Settings(str(path)).values()
+        self.assertFalse(got["watch.enabled"])
+        self.assertEqual(got["watch.interval"], 200)
+        self.assertEqual(got["watch.max_interval"], 60000)
+        self.assertEqual(got["watch.ignore"], ["dist"])
+        self.assertEqual(got["watch.max_entries"], 1000)
+        self.assertEqual(got["watch.max_dirs"], 20000)
+
+        # 其余设置不受影响。
+        self.assertEqual(got["search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
+
     def test_animation_settings_defaults_and_clamp(self):
         path = self.base / "settings.json"
         store = gitmod.Settings(str(path))

@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-14 00:00:00
+# @LastEditTime: 2026-12-17 00:00:00
 # @FilePath: \idex\src\idex\web\routes_browse.py
 # @Description: 浏览目录的网页接口：目录树、取文件、下载、搜索与增删改。
 
@@ -255,8 +255,8 @@ class BrowseRoutes:
         ws = self._ws(query)
         rel = (query.get("path") or [""])[0]
         data = {"workspace": ws, **browse_list(ws["root"], rel)}
-        # 页面读了这一层，就把这一层的 inotify watch 补上，后面的改动才推得动。
-        FILE_WATCH.touch(ws["id"], os.path.join(ws["root"], browse_rel(rel)))
+        # 页面读了这一层，就登记这一层参与轮询比对，后面的改动才推得动。
+        FILE_WATCH.touch(ws["id"], os.path.join(ws["root"], browse_rel(rel)), self.settings)
         return data
 
     def _file(self, query):

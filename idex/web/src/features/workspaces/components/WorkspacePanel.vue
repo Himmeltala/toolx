@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-23 23:09:19
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-17 00:00:00
  * @FilePath: \idex\web\src\features\workspaces\components\WorkspacePanel.vue
  * @Description: 工作区右侧的页签容器：按版本库与引擎能力切换变更、日志、同步、浏览与引擎页面。
 -->
@@ -155,7 +155,7 @@ function openWorkspaceEvents() {
 function openFileEvents() {
   closeFileEvents()
   if (!props.ws || !props.ws.id || document.hidden || shownTab.value !== 'browse') return
-  // 文件系统的变动单独一条流：只在资源管理器页签打开时订阅，路径直接来自 inotify。
+  // 文件系统的变动单独一条流：只在资源管理器页签打开时订阅，路径来自服务端的目录快照比对。
   fileEvents = new EventSource(filesEventsUrl(props.ws.id))
   fileEvents.addEventListener('files', (event) => {
     let data = {}

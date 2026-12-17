@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-17 00:00:00
 # @FilePath: \idex\tests\test_web_state.py
 # @Description: 网页 SSE 的回归测试：登记表一变就推一份，外面提交或更新后推一条 head。
 
@@ -21,10 +21,11 @@ SERVER = HERE.parent / "src" / "idex" / "web" / "server.py"
 # 测试按 python3 -I 跑，共享层不在 sys.path 上，显式加进去。
 sys.path.insert(0, str(HERE.parent.parent / "lib" / "py-shared" / "commons"))
 sys.path.insert(0, str(HERE.parent.parent / "lib" / "py-shared" / "services"))
-from testkit import load_module, read_sse_event, serve
+from testkit import json_call, load_module, read_sse_event, serve
 
 web = load_module("idex_web_server", SERVER)
 hub = load_module("idex_vcs_watch", HERE.parent / "src" / "idex" / "web" / "vcs_watch.py")
+file_watch = load_module("idex_file_watch", HERE.parent / "src" / "idex" / "web" / "file_watch.py")
 
 
 def workspace(wid, root):
@@ -124,7 +125,8 @@ class WorkspaceSseTest(unittest.TestCase):
             files_resp = files_conn.getresponse()
             self.assertEqual(files_resp.status, 200)
             read_sse_event(files_resp)
-            time.sleep(0.3)
+            # 给轮询线程一点时间落好第一轮目录快照。
+            time.sleep(1.2)
 
             (self.repo / "a.txt").write_text("one\ntwo\n", "utf-8")
             self.git("commit", "-qam", "second", cwd=self.repo)
@@ -137,7 +139,7 @@ class WorkspaceSseTest(unittest.TestCase):
 
 
 class FilesSseTest(unittest.TestCase):
-    """浏览页的文件流：新建文件由 inotify 直接报路径，不经过版本库。"""
+    """浏览页的文件流：轮询目录快照后直接报变化路径，不经过版本库。"""
 
     def test_pushes_created_path(self):
         with tempfile.TemporaryDirectory(prefix="idex-files-") as td:
@@ -158,8 +160,8 @@ class FilesSseTest(unittest.TestCase):
                 event, data = read_sse_event(resp)
                 self.assertEqual(event, "files")
                 self.assertEqual(json.loads(data)["paths"], [])
-                # 给监听线程一点时间把 watch 挂上。
-                time.sleep(0.3)
+                # 给轮询线程一点时间落好第一轮目录快照。
+                time.sleep(1.2)
                 (root / "new.txt").write_text("x\n", "utf-8")
                 while True:
                     event, data = read_sse_event(resp)
@@ -169,6 +171,98 @@ class FilesSseTest(unittest.TestCase):
 
                 resp.close()
                 conn.close()
+
+    def test_pushes_change_in_touched_directory(self):
+        with tempfile.TemporaryDirectory(prefix="idex-files-") as td:
+            root = Path(td) / "tree"
+            sub = root / "sub"
+            sub.mkdir(parents=True)
+            (sub / "a.txt").write_text("one\n", "utf-8")
+            store = web.Workspaces(str(Path(td) / "state.json"))
+            store.save([{"id": "w1", "root": str(root), "vcs": "none", "url": "", "alias": "", "added": 1}])
+
+            handler = type("TestHandler", (web.Handler,), {"store": store})
+            with serve(handler, api_prefix="/api") as server:
+                conn = http.client.HTTPConnection("127.0.0.1", server.port, timeout=10)
+                conn.request("GET", "/api/files/events?ws=w1")
+                resp = conn.getresponse()
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(read_sse_event(resp)[0], "ready")
+                self.assertEqual(read_sse_event(resp)[0], "files")
+                # 页面展开这一层才会登记它参与比对。
+                response = json_call(server.base, "tree?ws=w1&path=sub")
+                self.assertEqual(response[0], 200)
+                time.sleep(1.2)
+                (sub / "a.txt").write_text("two\n", "utf-8")
+                while True:
+                    event, data = read_sse_event(resp)
+                    self.assertTrue(event, "事件流断了")
+                    if event == "files" and "sub/a.txt" in json.loads(data)["paths"]:
+                        break
+
+                resp.close()
+                conn.close()
+
+
+class FilesWatchConfigTest(unittest.TestCase):
+    """轮询监听读设置：忽略目录、开关与恢复后的重读。"""
+
+    def test_ignore_change_takes_effect(self):
+        with tempfile.TemporaryDirectory(prefix="idex-watch-") as td:
+            root = Path(td) / "tree"
+            sub = root / "sub"
+            sub.mkdir(parents=True)
+            (sub / "a.txt").write_text("one\n", "utf-8")
+            settings = web.Settings(str(Path(td) / "settings.json"))
+            settings.update({
+                "values": {
+                    "watch.interval": 200,
+                    "watch.max_interval": 200,
+                    "watch.ignore": ["sub"],
+                }
+            })
+            watch = file_watch.FileWatch()
+            box = watch.subscribe({"id": "w1", "root": str(root)}, settings)
+            try:
+                watch.touch("w1", sub, settings)
+                time.sleep(0.5)
+                (sub / "a.txt").write_text("two\n", "utf-8")
+                time.sleep(0.5)
+                self.assertTrue(box.empty())
+
+                settings.update({"values": {"watch.ignore": []}})
+                event = box.get(timeout=3)
+                self.assertEqual(event["paths"], ["sub"])
+            finally:
+                watch.unsubscribe("w1", box)
+
+    def test_disabled_watch_pauses_and_resumes_with_reload(self):
+        with tempfile.TemporaryDirectory(prefix="idex-watch-") as td:
+            root = Path(td) / "tree"
+            root.mkdir()
+            settings = web.Settings(str(Path(td) / "settings.json"))
+            settings.update({
+                "values": {
+                    "watch.enabled": False,
+                    "watch.interval": 200,
+                    "watch.max_interval": 200,
+                }
+            })
+            watch = file_watch.FileWatch()
+            box = watch.subscribe({"id": "w1", "root": str(root)}, settings)
+            try:
+                (root / "a.txt").write_text("one\n", "utf-8")
+                time.sleep(0.4)
+                self.assertTrue(box.empty())
+
+                settings.update({"values": {"watch.enabled": True}})
+                self.assertEqual(box.get(timeout=3)["paths"], [])
+                time.sleep(0.4)
+                (root / "b.txt").write_text("two\n", "utf-8")
+                event = box.get(timeout=3)
+                self.assertEqual(event["paths"], ["b.txt"])
+            finally:
+                watch.unsubscribe("w1", box)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 09:40:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-16 00:00:00
+# @LastEditTime: 2026-12-17 00:00:00
 # @FilePath: \idex\src\idex\web\settings_schema.py
 # @Description: 设置登记表：每一项的键、类型、默认值、范围与界面元数据，读写与校验都由它派生。
 
@@ -9,8 +9,19 @@
 
 # 搜索默认跳过的目录：依赖、缓存与构建产物，列出来也翻不动。
 SEARCH_IGNORE_DEFAULTS = [".git", ".svn", ".hg", "node_modules", "__pycache__", "dist", "build", "target"]
-SEARCH_IGNORE_MAX = 50
-SEARCH_IGNORE_LEN = 80
+DIR_LIST_MAX = 50
+DIR_LIST_LEN = 80
+
+# 资源管理器文件变动监听：轮询展开目录的快照，不占内核 watch。
+# 默认跳过依赖、缓存与构建产物；版本库目录要留着，用它的元数据叫醒版本核对。
+WATCH_DEFAULTS = {
+    "watch.enabled": True,
+    "watch.interval": 1000,
+    "watch.max_interval": 5000,
+    "watch.max_entries": 20000,
+    "watch.max_dirs": 2000,
+    "watch.ignore": ["node_modules", "__pycache__", "dist", "build", "target"],
+}
 
 # 快捷键：空串表示停用。
 SHORTCUT_DEFAULTS = {
@@ -191,17 +202,17 @@ class Setting:
         return out
 
 
-def _clean_search_ignore(value):
+def _clean_dir_list(value):
     """只收目录名：去空白、去重，带路径分隔符的条目丢掉，数量与长度都设上限。"""
     names = []
     for item in value if isinstance(value, (list, tuple)) else []:
         name = str(item).strip()
         if not name or name in (".", "..") or "/" in name or "\\" in name:
             continue
-        if len(name) > SEARCH_IGNORE_LEN or name in names:
+        if len(name) > DIR_LIST_LEN or name in names:
             continue
         names.append(name)
-        if len(names) >= SEARCH_IGNORE_MAX:
+        if len(names) >= DIR_LIST_MAX:
             break
     return names
 
@@ -237,7 +248,7 @@ SETTINGS = (
     # 搜索
     _setting("search.ignore", "dir_list", list(SEARCH_IGNORE_DEFAULTS), "跳过的目录",
              description="一行一个目录名，按名字匹配任意层级；留空则不跳过。",
-             group="搜索", order=10, clean=_clean_search_ignore),
+             group="搜索", order=10, clean=_clean_dir_list),
     # 编辑器
     _setting("editor.font_family", "str", EDITOR_FONT_DEFAULTS["font_family"], "字体",
              description="跟 CSS 的 font-family 一样，逗号分隔字体名；只影响编辑器，不影响终端。",
@@ -341,6 +352,29 @@ SETTINGS = (
     _setting("header.theme", "bool", True, "深浅色切换",
              description="顶栏右侧的明暗主题按钮。",
              group="顶栏", section="入口", order=102),
+    # 资源管理器
+    _setting("watch.enabled", "bool", WATCH_DEFAULTS["watch.enabled"], "自动监听文件变动",
+             description="关闭后不再轮询比对目录，目录树只在重新进入或刷新时读取。",
+             group="资源管理器", section="文件变动", order=103),
+    _setting("watch.interval", "int", WATCH_DEFAULTS["watch.interval"], "监听间隔",
+             description="两次目录快照比对的间隔，单位毫秒；越小越及时，也越耗 CPU。",
+             group="资源管理器", section="文件变动", order=104,
+             minimum=200, maximum=10000, step=100),
+    _setting("watch.max_interval", "int", WATCH_DEFAULTS["watch.max_interval"], "最大退避间隔",
+             description="单轮扫描较慢时按耗时拉长间隔，最多到这个值，单位毫秒；比监听间隔小时按监听间隔算。",
+             group="资源管理器", section="文件变动", order=105,
+             minimum=200, maximum=60000, step=100),
+    _setting("watch.ignore", "dir_list", list(WATCH_DEFAULTS["watch.ignore"]), "忽略的目录",
+             description="一行一个目录名，按名字匹配任意层级；这些目录不参与变动比对，目录树仍可展开查看。",
+             group="资源管理器", section="文件变动", order=106, clean=_clean_dir_list),
+    _setting("watch.max_entries", "int", WATCH_DEFAULTS["watch.max_entries"], "单轮扫描条目上限",
+             description="一轮最多比对的子项数；超过就当作不知道具体位置，让页面整棵展开树重读一次。",
+             group="资源管理器", section="文件变动", order=107,
+             minimum=1000, maximum=200000, step=1000),
+    _setting("watch.max_dirs", "int", WATCH_DEFAULTS["watch.max_dirs"], "最多比对目录层数",
+             description="一个工作区最多登记多少层展开过的目录参与比对；最早登记的层超出后不再自动刷新。",
+             group="资源管理器", section="文件变动", order=108,
+             minimum=100, maximum=20000, step=100),
     # 快捷键：整组一个控件，保存时整份校验。
     _setting("shortcuts", "json", dict(SHORTCUT_DEFAULTS), "快捷键",
              description="点一下再按新组合；Esc 取消，Backspace 清除。",
@@ -399,7 +433,7 @@ def clean_value(setting, value):
             text = text[: setting.max_length]
         return text or setting.default
     if setting.type == "dir_list":
-        return _clean_search_ignore(value)
+        return _clean_dir_list(value)
     return setting.default
 
 

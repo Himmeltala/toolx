@@ -1,9 +1,9 @@
 # @Author: Himmeltala
 # @Date: 2026-12-12 00:00:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-14 00:00:00
+# @LastEditTime: 2026-12-17 00:00:00
 # @FilePath: \idex\src\idex\web\file_watch.py
-# @Description: 浏览页的文件系统推送：inotify 直接给变动路径，与版本库无关；盯不住时退回轮询。
+# @Description: 浏览页的文件系统推送：按设置轮询比对展开目录的快照，直接给变动路径，不占内核 watch。
 
 import os
 import queue
@@ -11,23 +11,39 @@ import threading
 import time
 from collections import OrderedDict
 
-from dirwatch import DirWatch, WatchUnavailable, poll_dirs
+from dirwatch import poll_dirs
+from settings_schema import WATCH_DEFAULTS
 from vcs_watch import VCS_WATCH
 
-# 连续变化（构建、批量生成）合并成一窗再推，别一条事件推一次。
-COALESCE_SECONDS = 0.2
+# 间隔至少是单轮耗时的这么多倍，给两轮之间留出余量。
+POLL_DUTY = 4
+# 关掉自动监听时线程低频等设置恢复，不退出连接。
+PAUSED_INTERVAL = 1.0
 # 一轮最多带这么多条路径；再多就让页面整棵展开树重读。
 PATHS_MAX = 500
-# 盯不住目录时（网络盘、超上限）按这个间隔比整棵树的指纹。
-FALLBACK_INTERVAL = 3
-# inotify 没有事件时等待的上限；页面断开后线程最多再撑这么久。
-IDLE_WAIT = 6
-# 一个工作副本登记过多少层要补 watch；页面翻过的目录再多也只记这么多。
-WANTED_MAX = 2000
+
+
+def _options(settings):
+    """读当前监听配置；没有设置存储时用登记表默认值。"""
+    values = settings.values() if settings is not None else {}
+
+    def pick(key):
+        return values.get(key, WATCH_DEFAULTS[key])
+
+    interval = pick("watch.interval") / 1000.0
+    max_interval = pick("watch.max_interval") / 1000.0
+    return {
+        "enabled": bool(pick("watch.enabled")),
+        "interval": interval,
+        "max_interval": max(interval, max_interval),
+        "max_entries": pick("watch.max_entries"),
+        "max_dirs": pick("watch.max_dirs"),
+        "ignore": tuple(pick("watch.ignore")),
+    }
 
 
 class FileWatch:
-    """一个工作副本一条监听线程：页面订阅才起，最后一个页面断开就退出。"""
+    """一个工作副本一条轮询线程：页面订阅才起，最后一个页面断开就退出。"""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -36,35 +52,28 @@ class FileWatch:
         self.stopping = {}
         self.gens = {}
         self.roots = {}
-        # 页面读过哪些目录、当前活着的 watcher；按需盯就靠这两张表。
+        # 页面读过哪些目录；每轮只扫这些层的直属子项。
         self.wanted = {}
-        self.live = {}
 
-    def touch(self, wid, path):
-        """页面读某一层目录时登记它；watcher 在跑就顺手挂上 watch。"""
+    def touch(self, wid, path, settings=None):
+        """页面读某一层目录时登记它；轮询会盯这一层的直属子项。"""
         path = os.path.abspath(path)
-        evicted = []
+        limit = _options(settings)["max_dirs"]
         with self.lock:
             room = self.wanted.setdefault(wid, OrderedDict())
             if path in room:
                 room.move_to_end(path)
             else:
                 room[path] = None
-                while len(room) > WANTED_MAX:
-                    old, _ = room.popitem(last=False)
-                    evicted.append(old)
-            watch = self.live.get(wid)
-        if watch is not None:
-            for old in evicted:
-                watch.unwatch(old)
-            watch.watch_dir(path)
+                while len(room) > limit:
+                    room.popitem(last=False)
 
-    def subscribe(self, ws):
+    def subscribe(self, ws, settings=None):
         box = queue.Queue(maxsize=200)
         wid = ws["id"]
         with self.lock:
             self.subs.setdefault(wid, set()).add(box)
-            # 上一代线程正在退出、或工作区根换了，都不能复用：它盯的可能是旧目录。
+            # 上一代线程正在退出、或工作区根换了，都不能复用：它扫的可能是旧目录。
             start = (
                 wid not in self.watchers
                 or self.stopping.get(wid)
@@ -77,7 +86,7 @@ class FileWatch:
                 self.gens[wid] = object()
             gen = self.gens.get(wid)
         if start:
-            thread = threading.Thread(target=self._watch, args=(ws, gen), daemon=True)
+            thread = threading.Thread(target=self._watch, args=(ws, gen, settings), daemon=True)
             with self.lock:
                 self.watchers[wid] = thread
             thread.start()
@@ -116,92 +125,63 @@ class FileWatch:
                 # 页面没跟上就丢掉这次提醒，下一次变化还会再提醒。
                 pass
 
-    def _collect(self, watch, paths, overflow):
-        """把窗口内继续到达的事件并进来；返回去重后的路径。"""
-        deadline = time.monotonic() + COALESCE_SECONDS
-        while True:
-            remain = deadline - time.monotonic()
-            if remain <= 0:
-                break
-            more = watch.wait(remain)
-            if more is None:
-                break
-            paths.extend(more[0])
-            overflow = overflow or more[1]
-        return list(dict.fromkeys(paths)), overflow
-
-    def _watch(self, ws, gen):
+    def _watch(self, ws, gen, settings):
         wid = ws["id"]
-        watch = None
-        try:
-            watch = DirWatch(ws["root"]).start()
-            with self.lock:
-                self.live[wid] = watch
-                wanted = list(self.wanted.get(wid, ()))
-            # 线程启动前页面已经读过的目录补挂 watch。
-            for path in wanted:
-                watch.watch_dir(path)
-        except WatchUnavailable:
-            watch = None
+        root = os.path.abspath(ws["root"])
         snapshots = {}
         overflowed = False
-        try:
-            while self._alive(wid, gen):
-                if watch is not None and watch.exhausted:
-                    watch.close()
-                    with self.lock:
-                        if self.live.get(wid) is watch:
-                            self.live.pop(wid, None)
-                    watch = None
-                    snapshots = {}
+        paused = False
+        while self._alive(wid, gen):
+            options = _options(settings)
+            if not options["enabled"]:
+                if not paused:
+                    paused = True
+                    snapshots.clear()
                     overflowed = False
+                time.sleep(PAUSED_INTERVAL)
+                continue
+            if paused:
+                # 从关闭状态恢复：重读展开树，补上没监听期间的改动。
+                paused = False
+                snapshots.clear()
+                overflowed = False
+                self._broadcast(wid, [])
+            with self.lock:
+                wanted = list(self.wanted.get(wid, ()))
+            # 根目录始终展开，第一次比对前也要有基线。
+            if root not in wanted:
+                wanted.insert(0, root)
+            started = time.monotonic()
+            changed, overflow = poll_dirs(
+                root,
+                wanted,
+                snapshots,
+                max_entries=options["max_entries"],
+                ignore=options["ignore"],
+            )
+            if overflow:
+                # 要扫的项超过上限：不知道具体哪里变了，让页面整棵展开树重读一次。
+                if not overflowed:
                     self._broadcast(wid, [])
-                if watch is not None:
-                    paths, overflow = [], False
-                    try:
-                        batch = watch.wait(IDLE_WAIT)
-                        if batch is not None:
-                            paths, overflow = self._collect(watch, batch[0], batch[1])
-                    except WatchUnavailable:
-                        watch.close()
-                        with self.lock:
-                            if self.live.get(wid) is watch:
-                                self.live.pop(wid, None)
-                        watch = None
-                        snapshots = {}
-                        overflowed = False
-                        self._broadcast(wid, [])
-                        continue
-                    if batch is None:
-                        continue
+                    VCS_WATCH.check_now(wid)
+                overflowed = True
+            else:
+                overflowed = False
+                if changed:
                     # 版本状态该不该变由 VCS 自己核对；这里只发信号，不传路径。
                     VCS_WATCH.check_now(wid)
-                    if overflow:
-                        # 内核队列溢出：具体路径不知道，页面整棵展开树重读。
-                        self._broadcast(wid, [])
-                    elif paths:
-                        self._broadcast(wid, paths[:PATHS_MAX])
-                    continue
-                # 盯不住目录：只轮询页面实际展开过的目录，比较直属子项。
-                with self.lock:
-                    wanted = list(self.wanted.get(wid, ()))
-                changed, overflow = poll_dirs(ws["root"], wanted, snapshots)
-                if overflow:
-                    if not overflowed:
-                        self._broadcast(wid, [])
-                        VCS_WATCH.check_now(wid)
-                    overflowed = True
-                else:
-                    overflowed = False
-                    if changed:
-                        self._broadcast(wid, changed[:PATHS_MAX])
-                        VCS_WATCH.check_now(wid)
-                time.sleep(FALLBACK_INTERVAL)
-        finally:
-            with self.lock:
-                # 新的一代可能已经接管了 live，别把它的顶掉。
-                if watch is not None and self.live.get(wid) is watch:
-                    self.live.pop(wid, None)
+                    # 版本库内部不显示在目录树里，变动只用来叫醒版本核对。
+                    visible = [
+                        path
+                        for path in changed
+                        if path != ".git" and not path.startswith(".git/")
+                    ]
+                    if visible:
+                        self._broadcast(wid, visible[:PATHS_MAX])
+            # 大目录扫得慢就按耗时拉长间隔，别让轮询一直占着 CPU。
+            spent = time.monotonic() - started
+            delay = min(options["max_interval"], max(options["interval"], spent * POLL_DUTY))
+            time.sleep(delay)
 
 
 FILE_WATCH = FileWatch()

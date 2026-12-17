@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-17 00:00:00
 # @FilePath: \idex\src\idex\web\routes_stream.py
 # @Description: SSE 推送接口：工作区列表、指标、单个工作副本的变化与任务输出。
 
@@ -136,7 +136,7 @@ class StreamRoutes:
     def _sse_files(self, query):
         """浏览页的文件系统事件流：变动路径只来自文件系统，和版本库无关。"""
         ws = self._ws(query)
-        box = FILE_WATCH.subscribe(ws)
+        box = FILE_WATCH.subscribe(ws, self.settings)
         try:
             try:
                 self._sse_headers()

@@ -42,6 +42,21 @@ class SettingsSchemaTest(unittest.TestCase):
         self.assertTrue(callable(row.choices))
         self.assertNotIn("editor.theme", SETTINGS_BY_KEY)
 
+    def test_watch_settings_are_registered(self):
+        expected = {
+            "watch.enabled": ("bool", True),
+            "watch.interval": ("int", 1000),
+            "watch.max_interval": ("int", 5000),
+            "watch.ignore": ("dir_list", ["node_modules", "__pycache__", "dist", "build", "target"]),
+            "watch.max_entries": ("int", 20000),
+            "watch.max_dirs": ("int", 2000),
+        }
+        for key, (kind, default) in expected.items():
+            row = SETTINGS_BY_KEY[key]
+            self.assertEqual(row.type, kind)
+            self.assertEqual(row.default, default)
+            self.assertEqual(row.group, "资源管理器")
+
 
 if __name__ == "__main__":
     unittest.main()
