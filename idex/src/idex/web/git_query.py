@@ -1,11 +1,12 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-18 00:00:00
 # @FilePath: \idex\src\idex\web\git_query.py
 # @Description: Git 的查询：状态、差异、日志、提交详情与同步信息。
 
 from web import ApiError
+import copy
 import hashlib
 import os
 import re
@@ -19,6 +20,7 @@ from vcs_common import (
     MAX_TEXT,
     STATUS_ORDER,
     UNVERSIONED_MAX,
+    RecentCache,
     clean_paths,
     clip,
     is_wide,
@@ -32,6 +34,12 @@ LOG_FMT = "%x1e%H%x1f%h%x1f%an%x1f%aI%x1f%P%x1f%s"
 _INFO_TTL = 60
 _info_cache = {}
 _prefix_cache = {}
+
+# 提交日志按引用状态缓存；同一状态下重复打开、翻页与收缩都不必重跑 git。
+_LOG_PAGES = RecentCache(64)
+_LOG_CONTEXTS = RecentCache(8)
+_DETAIL_TTL = 60
+_DETAILS = RecentCache(128)
 
 
 def _cache_get(cache, key):
@@ -47,6 +55,18 @@ def _cache_get(cache, key):
 
 def _cache_put(cache, key, value):
     cache[key] = (time.time(), value)
+
+
+def _git_ref_state(root):
+    """仓库引用与 HEAD 的快照，返回 (状态, HEAD 提交号)；引用没变时日志与标签都不变。"""
+    rc, out, _ = git(["show-ref", "--head", "--dereference"], cwd=root)
+    head = ""
+    for line in out.decode("utf-8", "replace").splitlines():
+        parts = line.split(" ", 1)
+        if len(parts) == 2 and parts[1] == "HEAD":
+            head = parts[0]
+            break
+    return "%d:%s" % (rc, hashlib.sha1(out).hexdigest()), head
 
 
 def git_prefix(root):
@@ -91,6 +111,15 @@ def git_branch(root):
     rc, out, _ = git(["rev-parse", "--abbrev-ref", "HEAD"], cwd=root)
     name = out.decode("utf-8", "replace").strip()
     return name if rc == 0 else ""
+
+
+def git_branch_upstream(root):
+    """一次取当前分支名与它的上游；没有上游或游离 HEAD 时上游为空。"""
+    rc, out, _ = git(["rev-parse", "--abbrev-ref", "HEAD", "@{upstream}"], cwd=root)
+    parts = out.decode("utf-8", "replace").split()
+    branch = parts[0] if parts else ""
+    upstream = parts[1] if rc == 0 and len(parts) > 1 else ""
+    return branch, upstream
 
 
 def git_branches(root):
@@ -232,6 +261,10 @@ def git_commit_detail(root, sha):
     """一次提交的完整说明、父提交与改动路径；日志列表里只放得下第一行。"""
     if not re.fullmatch(r"[0-9a-fA-F]{4,40}", sha or ""):
         raise ApiError(400, "提交号不对：%s" % sha)
+    key = (str(root), sha)
+    hit = _DETAILS.get(key)
+    if hit is not None and time.time() - hit[0] < _DETAIL_TTL:
+        return copy.deepcopy(hit[1])
     fmt = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D%x1f%B"
     rc, out, err = git(["show", "-s", "--no-color", "--format=" + fmt, sha], cwd=root)
     if rc != 0:
@@ -244,7 +277,7 @@ def git_commit_detail(root, sha):
     names_rc, names, _ = git(
         ["show", "--no-color", "--name-status", "-z", "--format=", sha], cwd=root
     )
-    return {
+    data = {
         "revision": full.strip(),
         "short": short.strip(),
         "author": author.strip(),
@@ -255,6 +288,8 @@ def git_commit_detail(root, sha):
         "message": body.strip("\n"),
         "paths": parse_name_status(names.decode("utf-8", "replace"), git_prefix(root)) if names_rc == 0 else [],
     }
+    _DETAILS.put(key, (time.time(), copy.deepcopy(data)))
+    return data
 
 
 def git_diff_of(root, args):
@@ -326,17 +361,29 @@ def git_item(code):
 
 
 def git_log(root, limit, upstream="", skip=0, all_refs=False):
-    has_head, head = git_head(root)
-    if not has_head:
+    state, head = _git_ref_state(root)
+    if not head:
         return []
-    # 本地分支与远端跟踪分支一起列：还没拉进本地分支的提交也要看得见。
-    # 上游尖端一次取回，同时用来判断上游是否存在，省掉单独一次 rev-parse。
-    tip = ""
-    if upstream:
-        rc, out, _ = git(["rev-parse", "--verify", "--quiet", upstream + "^{commit}"], cwd=root)
-        if rc == 0:
-            tip = out.decode("utf-8", "replace").strip()
-    tracking = bool(tip)
+    cache_root = str(root)
+    page_key = (cache_root, limit, skip, upstream, all_refs)
+    hit = _LOG_PAGES.get(page_key)
+    if hit is not None and hit[0] == state:
+        return copy.deepcopy(hit[1])
+    ctx_key = (cache_root, upstream, all_refs)
+    ctx_hit = _LOG_CONTEXTS.get(ctx_key)
+    ctx = ctx_hit if ctx_hit is not None and ctx_hit["state"] == state else None
+    if ctx is not None:
+        tip = ctx["tip"]
+        tracking = ctx["tracking"]
+    else:
+        # 本地分支与远端跟踪分支一起列：还没拉进本地分支的提交也要看得见。
+        # 上游尖端一次取回，同时用来判断上游是否存在，省掉单独一次 rev-parse。
+        tip = ""
+        if upstream:
+            rc, out, _ = git(["rev-parse", "--verify", "--quiet", upstream + "^{commit}"], cwd=root)
+            if rc == 0:
+                tip = out.decode("utf-8", "replace").strip()
+        tracking = bool(tip)
     if all_refs:
         # --branches/--remotes/--tags 代替 HEAD 一个引用，时间线才看得到分叉与合并。
         revs = ["HEAD", "--branches", "--remotes", "--tags"]
@@ -364,40 +411,55 @@ def git_log(root, limit, upstream="", skip=0, all_refs=False):
     elif all_refs:
         # 有没有配远端要看引用表或 remote 才知道，先按 --remotes 跑着；没有远端时这条几乎不花时间。
         pushed_revs = ["--remotes"]
+    local_future = labels_future = pushed_future = None
     with ThreadPoolExecutor(max_workers=4) as pool:
         log_future = pool.submit(git, log_args, cwd=root)
-        local_future = pool.submit(git, local_args, cwd=root)
-        labels_future = pool.submit(git_ref_labels, root)
-        pushed_future = (
-            pool.submit(git, ["rev-list", "--full-history", "--parents", *pushed_revs, "--", "."], cwd=root)
-            if pushed_revs
-            else None
-        )
+        if ctx is None:
+            local_future = pool.submit(git, local_args, cwd=root)
+            labels_future = pool.submit(git_ref_labels, root)
+            pushed_future = (
+                pool.submit(git, ["rev-list", "--full-history", "--parents", *pushed_revs, "--", "."], cwd=root)
+                if pushed_revs
+                else None
+            )
         rc, out, err = log_future.result()
         if rc != 0:
             raise ApiError(500, err or "git log 失败")
         entries = parse_git_log(out.decode("utf-8", "replace"))
-        rc, out, _ = local_future.result()
-        local = parse_rev_list(out.decode("utf-8", "replace")) if rc == 0 else set()
-        labels, has_remote = labels_future.result()
-        # 引用表里没有远端分支时，还可能只是配了远端但从没抓过；这时才多问一次 remote。
-        if not has_remote:
-            has_remote = bool(git_remotes(root))
-        pushed = set()
-        # 全部引用时按“在任意远端跟踪分支上”算，单查当前上游会把别的远端分支误标成未推送；
-        # 仓库根本没有远端时不标，免得每条都写“未推送”。
-        if pushed_future is not None and (tracking or (all_refs and has_remote)):
-            rc, out, _ = pushed_future.result()
-            pushed = parse_rev_list(out.decode("utf-8", "replace")) if rc == 0 else set()
+        if ctx is None:
+            rc, out, _ = local_future.result()
+            local = parse_rev_list(out.decode("utf-8", "replace")) if rc == 0 else set()
+            labels, has_remote = labels_future.result()
+            # 引用表里没有远端分支时，还可能只是配了远端但从没抓过；这时才多问一次 remote。
+            if not has_remote:
+                has_remote = bool(git_remotes(root))
+            pushed = set()
+            # 全部引用时按“在任意远端跟踪分支上”算，单查当前上游会把别的远端分支误标成未推送；
+            # 仓库根本没有远端时不标，免得每条都写“未推送”。
+            if pushed_future is not None and (tracking or (all_refs and has_remote)):
+                rc, out, _ = pushed_future.result()
+                pushed = parse_rev_list(out.decode("utf-8", "replace")) if rc == 0 else set()
+            ctx = {
+                "state": state,
+                "head": head,
+                "tip": tip,
+                "tracking": tracking,
+                "labels": labels,
+                "has_remote": has_remote,
+                "local": local,
+                "pushed": pushed,
+            }
+            _LOG_CONTEXTS.put(ctx_key, ctx)
     for entry in entries:
         revision = entry["revision"]
-        entry["local"] = revision in local
+        entry["local"] = revision in ctx["local"]
         entry["head"] = revision == head
-        entry["labels"] = labels.get(revision, [])
-        if tracking or (all_refs and has_remote):
-            entry["pushed"] = revision in pushed
+        entry["labels"] = [dict(item) for item in ctx["labels"].get(revision, ())]
+        if tracking or (all_refs and ctx["has_remote"]):
+            entry["pushed"] = revision in ctx["pushed"]
         if tracking:
-            entry["remote_tip"] = revision == tip
+            entry["remote_tip"] = revision == ctx["tip"]
+    _LOG_PAGES.put(page_key, (state, copy.deepcopy(entries)))
     return entries
 
 
@@ -450,15 +512,15 @@ def git_ref_labels(root):
 
 def git_remote_sync(root, fetch=True):
     """取日志前同步远端，只更新远端跟踪分支与对象，不动工作区、暂存区；失败照旧列已有记录并带回原因。"""
+    branch, upstream = git_branch_upstream(root)
     meta = {
         "upstream": "",
         "fetched": False,
         "error": "",
-        "branch": git_branch(root),
+        "branch": branch,
         "ahead": 0,
         "behind": 0,
     }
-    upstream = git_upstream(root)
     if not upstream:
         return meta
     meta["upstream"] = upstream

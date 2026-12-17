@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-svn-blame",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SVN Blame：行尾作者与日期，左侧 gutter 放版本号或作者。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

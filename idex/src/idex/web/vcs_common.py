@@ -1,15 +1,40 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-18 00:00:00
 # @FilePath: \idex\src\idex\web\vcs_common.py
-# @Description: 版本控制共用的常量与小工具：路径校验、文本截断、宽行判断。
+# @Description: 版本控制共用的常量与小工具：路径校验、文本截断、宽行判断与有界缓存。
 
 import os
 import shutil
+import threading
+from collections import OrderedDict
 
 from web import ApiError
 from server_common import inside, safe_rel
+
+
+class RecentCache:
+    """有上限的线程安全缓存：命中移到末尾，超出上限丢最早的一项。"""
+
+    def __init__(self, limit):
+        self.limit = limit
+        self.items = OrderedDict()
+        self.lock = threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            value = self.items.get(key)
+            if value is not None:
+                self.items.move_to_end(key)
+            return value
+
+    def put(self, key, value):
+        with self.lock:
+            self.items.pop(key, None)
+            self.items[key] = value
+            while len(self.items) > self.limit:
+                self.items.popitem(last=False)
 
 
 FETCH_TIMEOUT = 20

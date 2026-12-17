@@ -131,3 +131,29 @@ test('导出取说明按提交缓存，路径回填到列表条目', async () =>
   assert.equal(second, first)
   assert.deepEqual(target.paths.map((item) => item.path), ['b.js'])
 })
+
+test('重复选中同一提交复用说明缓存', async () => {
+  let commits = 0
+  const client = {
+    log: async () => ({
+      entries: [entry('r1'), entry('r2')],
+      remote: null,
+    }),
+    commit: async (ws, rev) => {
+      commits += 1
+      return {
+        revision: rev,
+        paths: [{ path: 'a.js', name: 'a.js', action: 'M' }],
+        message: `说明 ${rev}`,
+      }
+    },
+    revision: async () => ({ text: '', truncated: false }),
+  }
+  const view = setup(client)
+  await view.load()
+  assert.equal(commits, 1)
+  await view.select(view.entries.value[1])
+  assert.equal(commits, 2)
+  await view.select(view.entries.value[0])
+  assert.equal(commits, 2)
+})

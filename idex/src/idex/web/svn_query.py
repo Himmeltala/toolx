@@ -1,12 +1,15 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-14 00:00:00
+# @LastEditTime: 2026-12-18 00:00:00
 # @FilePath: \idex\src\idex\web\svn_query.py
 # @Description: SVN 的查询：状态、差异、日志、提交详情与同步信息。
 
 from web import ApiError
+import copy
 import os
+import re
+import time
 import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlparse
 
@@ -17,6 +20,7 @@ from vcs_common import (
     MAX_TEXT,
     STATUS_ORDER,
     UNVERSIONED_MAX,
+    RecentCache,
     clean_paths,
     clip,
     is_wide,
@@ -24,6 +28,35 @@ from vcs_common import (
 
 # 展开未纳管目录时跳过的目录名：版本库内部与常见的依赖、产物目录。
 SVN_UNVERSIONED_SKIP = {".svn", ".git", ".hg", "node_modules", "__pycache__", "dist", "build"}
+
+# 日志按仓库最新版本缓存原始条目；本地版本表按工作副本数据库变化戳失效。
+_LOG_CACHE = RecentCache(8)
+_REVS_CACHE = RecentCache(16)
+_DETAILS = RecentCache(128)
+_DETAIL_TTL = 60
+
+
+def _wc_db_stamp(root):
+    """工作副本数据库的变化戳：加文件、提交、更新都会改它；取不到就不缓存。"""
+    path = os.path.abspath(str(root))
+    while True:
+        try:
+            info = os.stat(os.path.join(path, ".svn", "wc.db"))
+            return (info.st_mtime_ns, info.st_size)
+        except OSError:
+            parent = os.path.dirname(path)
+            if parent == path:
+                return None
+            path = parent
+
+
+def _head_revision(root):
+    """仓库最新版本号；只取一条空日志，用来判断缓存的日志是否过期。"""
+    rc, out, err = svn(["log", "--xml", "--quiet", "-l", "1", "-r", "HEAD:1"], cwd=root)
+    if rc != 0:
+        raise ApiError(500, err or "svn log 失败")
+    match = re.search(r'revision="(\d+)"', out.decode("utf-8", "replace"))
+    return match.group(1) if match else ""
 
 
 def svn_diff_of(root, args):
@@ -184,6 +217,10 @@ def svn_commit_detail(root, rev):
     """一个版本的完整信息；svn log 本来就给整段提交说明。"""
     if not (rev or "").isdigit():
         raise ApiError(400, "版本号不对：%s" % rev)
+    key = (os.path.abspath(str(root)), rev)
+    hit = _DETAILS.get(key)
+    if hit is not None and time.time() - hit[0] < _DETAIL_TTL:
+        return copy.deepcopy(hit[1])
     rc, out, err = svn(["log", "--xml", "-v", "-r", rev], cwd=root)
     if rc != 0:
         raise ApiError(400, err or "读不了这个版本")
@@ -191,7 +228,7 @@ def svn_commit_detail(root, rev):
     if not entries:
         raise ApiError(404, "没有这个版本：%s" % rev)
     entry = entries[0]
-    return {
+    data = {
         "revision": entry["revision"],
         "short": "r" + entry["revision"],
         "author": entry["author"],
@@ -202,6 +239,8 @@ def svn_commit_detail(root, rev):
         "message": entry["message"],
         "paths": entry["paths"],
     }
+    _DETAILS.put(key, (time.time(), copy.deepcopy(data)))
+    return data
 
 
 def svn_entry_local(entry, prefix, revs, top, base_rev):
@@ -263,10 +302,20 @@ def svn_log_meta(root, limit, skip=0):
     # 工作副本根目录本身的 BASE 往往是 r0，直接 svn log 会一条都没有；从 HEAD 往回想。
     # svn log 没有跳过多少条的参数，多取 skip 条再切掉前面已有的。
     fetch = limit + skip
-    rc, out, err = svn(["log", "--xml", "-v", "-l", str(fetch), "-r", "HEAD:1"], cwd=root)
-    if rc != 0:
-        raise ApiError(500, err or "svn log 失败")
-    entries = parse_log(out)
+    root_key = os.path.abspath(str(root))
+    hit = _LOG_CACHE.get(root_key)
+    entries = None
+    if hit is not None and hit[0] == _head_revision(root):
+        # 之前已经取够，或者历史本来就比上次请求的条数少，直接切片即可。
+        if len(hit[1]) >= fetch or len(hit[1]) < hit[2]:
+            entries = copy.deepcopy(hit[1][:fetch])
+    if entries is None:
+        rc, out, err = svn(["log", "--xml", "-v", "-l", str(fetch), "-r", "HEAD:1"], cwd=root)
+        if rc != 0:
+            raise ApiError(500, err or "svn log 失败")
+        entries = parse_log(out)
+        head_rev = entries[0]["revision"] if entries else ""
+        _LOG_CACHE.put(root_key, (head_rev, copy.deepcopy(entries), fetch))
     revs = svn_working_revisions(root)
     top = max(revs.values(), default=0)
     info = svn_info(root)
@@ -362,6 +411,12 @@ def svn_unadd_paths(state, paths):
 
 def svn_working_revisions(root):
     """工作副本里每个条目各自的版本；根目录版本只记上次更新位置，判断“这一版在本地”要按文件各自的版本看。"""
+    key = os.path.abspath(str(root))
+    stamp = _wc_db_stamp(root)
+    if stamp is not None:
+        hit = _REVS_CACHE.get(key)
+        if hit is not None and hit[0] == stamp:
+            return dict(hit[1])
     rc, out, err = svn(["info", "--xml", "-R"], cwd=root)
     if rc != 0:
         raise ApiError(500, err or "svn info 失败")
@@ -371,6 +426,8 @@ def svn_working_revisions(root):
             revs[entry.get("path", "")] = int(entry.get("revision", ""))
         except ValueError:
             continue
+    if stamp is not None:
+        _REVS_CACHE.put(key, (stamp, revs))
     return revs
 
 

@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 import urllib.request
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -865,6 +866,54 @@ class GitOperations(unittest.TestCase):
         self.assertEqual(len(entries[0]["parents"]), 2)
         # 标 local 的 rev-list 也要用同一套完整历史，否则这条合并会显示成「待拉取」。
         self.assertTrue(entries[0]["local"])
+
+    def test_log_cache_reuses_pages_and_context(self):
+        module = gitmod.git_log.__globals__
+        original = module["git"]
+        calls = []
+
+        def counted(args, *rest, **kwargs):
+            calls.append(list(args))
+            return original(args, *rest, **kwargs)
+
+        with mock.patch.dict(module, {"git": counted}):
+            first = gitmod.git_log(str(self.work), 10)
+            calls.clear()
+            second = gitmod.git_log(str(self.work), 10)
+            self.assertEqual(second, first)
+            self.assertEqual([args[0] for args in calls], ["show-ref"])
+
+            calls.clear()
+            smaller = gitmod.git_log(str(self.work), 5)
+            self.assertEqual(smaller, first[:5])
+            # 上下文还在，换页只重跑一次 log。
+            self.assertEqual([args[0] for args in calls], ["show-ref", "log"])
+
+    def test_log_cache_refreshes_after_commit(self):
+        before = gitmod.git_log(str(self.work), 5)
+        (self.work / "cache.txt").write_text("c\n", "utf-8")
+        run(["git", "add", "cache.txt"], cwd=self.work)
+        run(["git", "commit", "-qm", "缓存后提交"], cwd=self.work)
+        after = gitmod.git_log(str(self.work), 5)
+        self.assertEqual(len(after), min(5, len(before) + 1))
+        self.assertEqual(after[0]["message"], "缓存后提交")
+        self.assertNotEqual(after[0]["revision"], before[0]["revision"])
+
+    def test_commit_detail_cache_skips_git(self):
+        sha = git_out("rev-parse", "HEAD", cwd=self.work)
+        first = gitmod.git_commit_detail(str(self.work), sha)
+        module = gitmod.git_commit_detail.__globals__
+        original = module["git"]
+        calls = []
+
+        def counted(args, *rest, **kwargs):
+            calls.append(list(args))
+            return original(args, *rest, **kwargs)
+
+        with mock.patch.dict(module, {"git": counted}):
+            second = gitmod.git_commit_detail(str(self.work), sha)
+        self.assertEqual(second, first)
+        self.assertEqual(calls, [])
 
     def test_log_all_refs_covers_branches_and_tags(self):
         run(["git", "switch", "-q", "-c", "dev"], cwd=self.work)

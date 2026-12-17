@@ -2,13 +2,18 @@
  * @Author: Himmeltala
  * @Date: 2026-11-20 00:47:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-24 22:46:00
+ * @LastEditTime: 2026-12-18 00:00:00
  * @FilePath: \idex\web\src\features\log\composables\useCommitLog.js
  * @Description: 提交日志的取数：首屏、远端同步、加载更多、选中提交与差异。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '../../../utils/api.js'
 import { isDeferred } from '../../../utils/deferred.js'
+
+// 半分钟内同步过就不再连远端；记在模块级，切走页签重建组件也沿用。
+const FETCH_MIN_INTERVAL = 30_000
+const FETCHED_MAX = 64
+const fetchedAt = new Map()
 
 export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page = 50, client = api, autoStart = true }) {
   const entries = ref([])
@@ -40,9 +45,6 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page
   let diffSeq = 0
   // 连续切工作副本或连点刷新时，晚到的旧结果不能盖住新的一次加载。
   let loadSeq = 0
-  // 连远端 fetch 一次要好几秒；半分钟内已经同步过就不再连，重载只读本地记录。
-  const FETCH_MIN_INTERVAL = 30_000
-  let lastFetchAt = 0
 
   const deferredKey = (path) => `${current.value ? current.value.revision : ''}\n${path}`
   const marked = (path) => isDeferred(path) || widePaths.value.has(deferredKey(path))
@@ -70,8 +72,11 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page
 
   async function syncRemote(mine) {
     // 事件触发的重载很密：半分钟内已经 fetch 过就只读本地已有的远端跟踪分支。
-    if (Date.now() - lastFetchAt < FETCH_MIN_INTERVAL) return
-    lastFetchAt = Date.now()
+    const ws = wsId()
+    if (Date.now() - (fetchedAt.get(ws) || 0) < FETCH_MIN_INTERVAL) return
+    fetchedAt.delete(ws)
+    fetchedAt.set(ws, Date.now())
+    while (fetchedAt.size > FETCHED_MAX) fetchedAt.delete(fetchedAt.keys().next().value)
     syncing.value = true
     try {
       const data = await client.log(wsId(), page, 0, true, allBranches.value)
@@ -144,11 +149,18 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page
 
   function rememberDetail(revision, data) {
     if (!data) return
+    detailCache.delete(revision)
     detailCache.set(revision, data)
     while (detailCache.size > DETAIL_CACHE_MAX) detailCache.delete(detailCache.keys().next().value)
   }
 
   async function loadDetail(entry) {
+    if (detailCache.has(entry.revision)) {
+      const data = detailCache.get(entry.revision)
+      rememberDetail(entry.revision, data)
+      if (current.value && current.value.revision === entry.revision) detail.value = data
+      return data
+    }
     try {
       const data = await client.commit(wsId(), entry.revision)
       rememberDetail(entry.revision, data)

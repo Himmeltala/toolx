@@ -17,6 +17,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -486,6 +487,46 @@ class SvnOperations(unittest.TestCase):
         second, _ = svnmod.svn_log_meta(str(self.wc), 1, 1)
         self.assertEqual([entry["message"] for entry in first], ["第二条"])
         self.assertEqual([entry["message"] for entry in second], ["base"])
+
+    def test_log_cache_reuses_entries_and_working_revisions(self):
+        module = svnmod.svn_log_meta.__globals__
+        original = module["svn"]
+        calls = []
+
+        def counted(args, *rest, **kwargs):
+            calls.append(list(args))
+            return original(args, *rest, **kwargs)
+
+        with mock.patch.dict(module, {"svn": counted}):
+            first, meta = svnmod.svn_log_meta(str(self.wc), 5, 0)
+            calls.clear()
+            second, again = svnmod.svn_log_meta(str(self.wc), 5, 0)
+            self.assertEqual(second, first)
+            self.assertEqual(again, meta)
+            self.assertFalse(any("-v" in args for args in calls))
+            self.assertFalse(any("-R" in args for args in calls))
+
+            (self.wc / "b.txt").write_text("b\n", "utf-8")
+            run(["svn", "add", "-q", "b.txt"], cwd=self.wc)
+            result = svnmod.svn_commit(str(self.wc), "缓存后提交", ["b.txt"])
+            self.assertTrue(result["ok"], result)
+            after, _ = svnmod.svn_log_meta(str(self.wc), 5, 0)
+            self.assertEqual(after[0]["message"], "缓存后提交")
+
+    def test_commit_detail_cache_skips_svn(self):
+        detail = svnmod.svn_commit_detail(str(self.wc), "1")
+        module = svnmod.svn_commit_detail.__globals__
+        original = module["svn"]
+        calls = []
+
+        def counted(args, *rest, **kwargs):
+            calls.append(list(args))
+            return original(args, *rest, **kwargs)
+
+        with mock.patch.dict(module, {"svn": counted}):
+            again = svnmod.svn_commit_detail(str(self.wc), "1")
+        self.assertEqual(again, detail)
+        self.assertEqual(calls, [])
 
     def test_commit_rejects_empty_message_and_unversioned(self):
         with self.assertRaises(svnmod.ApiError):
