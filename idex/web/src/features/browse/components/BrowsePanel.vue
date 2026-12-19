@@ -305,7 +305,7 @@ import { dirName } from '../../../utils/format'
 import { usePreferencesStore } from '../../../stores/preferences'
 import { useSettingsStore } from '../../../stores/settings'
 import { useExtensionsStore } from '../../../stores/extensions'
-import { useEditorSettings, useShortcutBindings } from '../../settings/composables/useSettings'
+import { useEditorSettings, useShortcutBindings, useViewSettings } from '../../settings/composables/useSettings'
 import { useSplitPane } from '@toolx/web-shared/split'
 
 const props = defineProps({
@@ -563,6 +563,7 @@ const preferences = usePreferencesStore()
 const settings = useSettingsStore()
 const extensions = useExtensionsStore()
 const editorSettings = useEditorSettings()
+const viewSettings = useViewSettings()
 const shortcuts = useShortcutBindings()
 
 // 可编辑文件类型由插件贡献：Markdown 的源码/视图/双栏不在核心，插件没装就只剩源码。
@@ -596,6 +597,7 @@ const { viewerFor, viewerLabel, viewerActionsOf, paneMode, viewerPane, heldPane 
   extensions,
   settings,
   sourceView,
+  previewMax: () => viewSettings.value.previewMax,
 })
 
 // 编辑区右键菜单：符号动作、编辑命令与插件贡献项合成一张表。
@@ -725,7 +727,9 @@ const saveFile = async (path, text) => {
 const beforeSaveFile = (path, text) =>
   editorHost.beforeSave({ wsId: props.ws.id, path, text, readFile: loadFile }, extensions.installed)
 
-const held = computed(() => (isHeldNode(activeTab.value) ? activeTab.value : null))
+const held = computed(() =>
+  isHeldNode(activeTab.value, viewSettings.value.previewMax) ? activeTab.value : null,
+)
 // 「过大文件」占位上的下载按钮取原文件地址。
 const downloadOf = (node) => api.downloadUrl(props.ws.id, node.path)
 

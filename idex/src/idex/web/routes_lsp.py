@@ -9,7 +9,7 @@ import os
 
 from web import ApiError
 from lsp import LspError, LspUnavailable, apply_workspace_edit
-from server_common import MAX_FILE, inside, safe_rel, workspace_lock
+from server_common import inside, safe_rel, view_options, workspace_lock
 
 
 def _lsp_call(fn, *args):
@@ -49,8 +49,9 @@ class LspRoutes:
         text = body.get("text")
         if not isinstance(text, str):
             raise ApiError(400, "要把文件内容一起带上")
-        if len(text.encode("utf-8")) > MAX_FILE:
-            raise ApiError(400, "文件太大，超过 %d KB 不做索引" % (MAX_FILE // 1024))
+        max_bytes = view_options(self.settings)["preview_bytes"]
+        if len(text.encode("utf-8")) > max_bytes:
+            raise ApiError(400, "文件太大，超过 %d KB 不做索引" % (max_bytes // 1024))
         return ws, rel, text
 
     def _lsp_args(self, body):
@@ -144,7 +145,8 @@ class LspRoutes:
         if not lock.acquire(blocking=False):
             raise ApiError(409, "这个工作副本上还有别的操作在跑，等它结束再重命名")
         try:
-            applied = apply_workspace_edit(ws["root"], plan)
+            max_bytes = view_options(self.settings)["preview_bytes"]
+            applied = apply_workspace_edit(ws["root"], plan, max_bytes)
         except LspError as exc:
             raise ApiError(400, str(exc))
         finally:

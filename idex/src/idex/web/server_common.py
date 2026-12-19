@@ -11,9 +11,24 @@ import time
 
 from web import ApiError
 from pathutil import PathError, safe_relative, within
+from settings_schema import VIEW_DEFAULTS
 
-# 单个文件的读取上限：超过它的文件不给看，只给下载。
-MAX_FILE = 512 * 1024
+# 单个文件的读取上限默认值：超过它的文件不给看，只给下载；实际读取设置 view.preview_max_kb。
+MAX_FILE = VIEW_DEFAULTS["view.preview_max_kb"] * 1024
+
+
+def view_options(settings=None):
+    """读当前查看限制；没有设置存储时用登记表默认值。"""
+    values = settings.values() if settings is not None else {}
+
+    def pick(key):
+        return values.get(key, VIEW_DEFAULTS[key])
+
+    return {
+        "preview_bytes": int(pick("view.preview_max_kb")) * 1024,
+        "diff_chars": int(pick("view.diff_max_kb")) * 1024,
+        "wide_line": int(pick("view.wide_line")),
+    }
 
 # 同一个工作副本同时只跑一个写操作，避免两次提交或一次更新与一次提交撞在一起。
 _WS_LOCKS = {}

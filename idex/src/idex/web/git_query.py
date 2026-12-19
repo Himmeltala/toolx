@@ -161,7 +161,7 @@ def git_branches(root):
     return branches
 
 
-def git_change_diff(root, rel, full=False, scope="head"):
+def git_change_diff(root, rel, full=False, scope="head", max_text=MAX_TEXT, wide_line=None):
     """未提交的改动，scope 取 staged / worktree / head；head 口径与 SVN 对 BASE 一致，也是缺省值。"""
     # rel 相对工作区根；命令的 cwd 就是工作区，别用仓库根相对的 :/。
     if scope == "staged":
@@ -178,17 +178,17 @@ def git_change_diff(root, rel, full=False, scope="head"):
     if full:
         # 整文件模式：上下文给得足够大，diff 里就是整份文件加改动标记。
         args.insert(1, "--unified=1000000")
-    return git_diff_of(root, args)
+    return git_diff_of(root, args, max_text, wide_line)
 
 
-def clip_original(text):
+def clip_original(text, max_chars=MAX_TEXT):
     """原始版本按文件内容的提示截断，不沿用差异文案。"""
-    if len(text) <= MAX_TEXT:
+    if len(text) <= max_chars:
         return text, False
-    return text[:MAX_TEXT] + "\n…（文件太长，后面的没有显示）\n", True
+    return text[:max_chars] + "\n…（文件太长，后面的没有显示）\n", True
 
 
-def git_original(root, rel, scope="worktree", rev=None):
+def git_original(root, rel, scope="worktree", rev=None, max_text=MAX_TEXT):
     """差异编辑器左栏的原始版本；未跟踪返回空文本，已跟踪却取不到时明确报错，不能把空文本当成整份新增。"""
     if rev:
         if rev.startswith("-") or not re.fullmatch(r"[0-9A-Za-z._/@^~-]+", rev):
@@ -211,7 +211,7 @@ def git_original(root, rel, scope="worktree", rev=None):
                 return {"text": "", "truncated": False}
         raise ApiError(400, err or "取原始版本失败")
     text = out.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
-    text, truncated = clip_original(text)
+    text, truncated = clip_original(text, max_text)
     return {"text": text, "truncated": truncated}
 
 
@@ -292,13 +292,14 @@ def git_commit_detail(root, sha):
     return data
 
 
-def git_diff_of(root, args):
+def git_diff_of(root, args, max_text=MAX_TEXT, wide_line=None):
     rc, out, err = git(args, cwd=root)
     text = out.decode("utf-8", "replace")
     if rc != 0 and not text:
         raise ApiError(400, err or "git diff 失败")
-    text, truncated = clip(text)
-    return {"text": text, "truncated": truncated, "wide": is_wide(text), "error": err if rc != 0 else ""}
+    text, truncated = clip(text, max_text)
+    wide = is_wide(text) if wide_line is None else is_wide(text, wide_line)
+    return {"text": text, "truncated": truncated, "wide": wide, "error": err if rc != 0 else ""}
 
 
 def git_head(root):
@@ -550,7 +551,7 @@ def git_remotes(root):
     return out.decode("utf-8", "replace").split() if rc == 0 else []
 
 
-def git_revision_diff(root, sha, repo_path="", full=False):
+def git_revision_diff(root, sha, repo_path="", full=False, max_text=MAX_TEXT, wide_line=None):
     if not re.fullmatch(r"[0-9a-fA-F]{4,40}", sha or ""):
         raise ApiError(400, "提交号不对：%s" % sha)
     # 日志里的路径相对仓库根，:/ 让 git 也按仓库根解释，工作区是子目录时也对得上。
@@ -560,7 +561,7 @@ def git_revision_diff(root, sha, repo_path="", full=False):
     if repo_path:
         # 提交详情里的路径已按工作区前缀裁过，直接按当前目录解释。
         args += ["--", ":(literal)" + repo_path.lstrip("/")]
-    return git_diff_of(root, args)
+    return git_diff_of(root, args, max_text, wide_line)
 
 
 def git_stage_args(root, paths):

@@ -190,6 +190,14 @@ class GitWorkspace(unittest.TestCase):
             path.write_text("y" * 2001 + "\n", "utf-8")
             run(["git", "add", "-A"], cwd=tmp)
             self.assertTrue(gitmod.git_change_diff(tmp, "wide.txt")["wide"])
+            # 上限可按调用方传入：2001 字符在更大上限下不算长。
+            self.assertFalse(gitmod.git_change_diff(tmp, "wide.txt", wide_line=3000)["wide"])
+            self.assertTrue(gitmod.git_change_diff(tmp, "wide.txt", wide_line=10)["wide"])
+
+    def test_diff_text_limit_can_be_configured(self):
+        result = gitmod.git_change_diff(str(self.repo), "sub/a.txt", max_text=5)
+        self.assertTrue(result["truncated"])
+        self.assertTrue(result["text"].endswith("后面的没有显示）\n"))
 
     def test_unversioned_file_reads_as_content(self):
         top = gitmod.workspace_paths({"root": str(self.repo), "vcs": "git"})
@@ -1629,6 +1637,25 @@ class SearchSettingsApi(unittest.TestCase):
         self.assertTrue(data["values"]["editor.minimap"])
         code, data = self.call("/settings")
         self.assertEqual(data["values"]["editor.minimap_width"], 90)
+
+    def test_view_preview_limit_follows_settings(self):
+        (self.repo / "big.txt").write_text("x" * 2000, "utf-8")
+        code, data = self.call("/file?ws=%s&path=big.txt" % self.ws)
+        self.assertEqual(code, 200, data)
+        code, data = self.call("/settings", {"values": {"view.preview_max_kb": 1}})
+        self.assertEqual(code, 200, data)
+        self.assertEqual(data["values"]["view.preview_max_kb"], 1)
+        code, data = self.call("/file?ws=%s&path=big.txt" % self.ws)
+        self.assertEqual(code, 413, data)
+        code, data = self.call("/settings", {"values": {"view.preview_max_kb": 4}})
+        self.assertEqual(code, 200, data)
+        code, data = self.call("/file?ws=%s&path=big.txt" % self.ws)
+        self.assertEqual(code, 200, data)
+        self.assertEqual(data["text"], "x" * 2000)
+        # 越界值按范围收。
+        code, data = self.call("/settings", {"values": {"view.wide_line": 0}})
+        self.assertEqual(code, 200, data)
+        self.assertEqual(data["values"]["view.wide_line"], 1)
 
     def test_settings_values_patch(self):
         code, data = self.call("/settings")

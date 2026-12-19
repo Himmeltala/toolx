@@ -8,7 +8,7 @@
 from web import ApiError
 from netutil import is_loopback_address as is_loopback
 from browse_fs import read_unversioned
-from server_common import safe_rel, workspace_lock
+from server_common import safe_rel, view_options, workspace_lock
 
 from vcs_query import (
     LOG_DEFAULT,
@@ -39,6 +39,9 @@ from svn_ops import svn_add, svn_discard, svn_unadd
 class VcsRoutes:
     """路由表里变更、日志、同步与暂存那几条的实现，靠 MRO 混进 Handler。"""
 
+    def _view_limits(self):
+        return view_options(self.settings)
+
     def _diff(self, query):
         ws = self._ws(query)
         rel = safe_rel((query.get("path") or [""])[0])
@@ -48,16 +51,24 @@ class VcsRoutes:
         full = (query.get("full") or ["0"])[0] == "1"
         # 未纳入版本控制的文件没有差异，读整份内容按新增显示；暂存区那段没有它。
         # rel 相对工作区根，读文件也从工作区根拼；Git 工作区可能是仓库的子目录。
+        limits = self._view_limits()
         if not rev and item == "unversioned" and scope != "staged":
-            text, truncated = clip(read_unversioned(ws["root"], rel))
+            text, truncated = clip(
+                read_unversioned(ws["root"], rel, limits["preview_bytes"]),
+                limits["diff_chars"],
+            )
             return {"kind": "file", "path": rel, "text": text, "truncated": truncated}
         if ws.get("vcs") == "git":
             # 冲突文件只有对 HEAD 的差异能看，合并在工作区里的 --cc 格式不好读。
             if item == "conflicted":
                 scope = "head"
-            result = git_change_diff(ws["root"], rel, full, scope)
+            result = git_change_diff(
+                ws["root"], rel, full, scope, limits["diff_chars"], limits["wide_line"]
+            )
         else:
-            result = svn_change_diff(ws["root"], rel, rev, full)
+            result = svn_change_diff(
+                ws["root"], rel, rev, full, limits["diff_chars"], limits["wide_line"]
+            )
         result.update({"kind": "diff", "path": rel})
         return result
 
@@ -68,15 +79,16 @@ class VcsRoutes:
         rev = (query.get("rev") or [""])[0] or None
         # SVN 日志里的远端版本要用仓库根相对路径；只读，且不允许 .. 跳出仓库。
         repo_path = (query.get("repo") or [""])[0]
+        diff_chars = self._view_limits()["diff_chars"]
         if ws.get("vcs") == "svn" and repo_path:
             parts = repo_path.split("/")
             if not repo_path.startswith("/") or ".." in parts:
                 raise ApiError(400, "仓库路径不对：%s" % repo_path)
-            result = svn_original(ws["root"], repo_path, rev)
+            result = svn_original(ws["root"], repo_path, rev, diff_chars)
         elif ws.get("vcs") == "git":
-            result = git_original(ws["root"], rel, scope, rev)
+            result = git_original(ws["root"], rel, scope, rev, diff_chars)
         elif ws.get("vcs") == "svn":
-            result = svn_original(ws["root"], rel, rev)
+            result = svn_original(ws["root"], rel, rev, diff_chars)
         else:
             result = {"text": "", "truncated": False}
         return {"path": rel, **result}
@@ -213,7 +225,10 @@ class VcsRoutes:
         lock = self._index_lock(ws)
         try:
             # 用工作区对暂存区的差异核对：暂存过的块不能在这里还原。
-            text = git_change_diff(root, rel, scope="worktree")["text"]
+            limits = self._view_limits()
+            text = git_change_diff(
+                root, rel, scope="worktree", max_text=limits["diff_chars"]
+            )["text"]
             hunk = find_hunk(text, raw)
             if hunk is None:
                 raise ApiError(409, "这块改动已经变了、已经暂存，或者文件不在仓库里，刷新后再试")
@@ -228,10 +243,15 @@ class VcsRoutes:
         rev = (query.get("rev") or [""])[0]
         repo_path = (query.get("path") or [""])[0]
         full = (query.get("full") or ["0"])[0] == "1"
+        limits = self._view_limits()
         if ws.get("vcs") == "git":
-            result = git_revision_diff(ws["root"], rev, repo_path, full)
+            result = git_revision_diff(
+                ws["root"], rev, repo_path, full, limits["diff_chars"], limits["wide_line"]
+            )
         else:
-            result = svn_revision_diff(ws["root"], rev, repo_path, full)
+            result = svn_revision_diff(
+                ws["root"], rev, repo_path, full, limits["diff_chars"], limits["wide_line"]
+            )
         result.update({"kind": "diff", "rev": rev, "path": repo_path})
         return result
 

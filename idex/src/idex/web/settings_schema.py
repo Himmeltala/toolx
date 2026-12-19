@@ -23,6 +23,13 @@ WATCH_DEFAULTS = {
     "watch.ignore": ["node_modules", "__pycache__", "dist", "build", "target"],
 }
 
+# 查看限制：超过上限的文件或文本默认不直接打开，页面只给下载或截断提示。
+VIEW_DEFAULTS = {
+    "view.preview_max_kb": 512,
+    "view.diff_max_kb": 2048,
+    "view.wide_line": 2000,
+}
+
 # 快捷键：空串表示停用。
 SHORTCUT_DEFAULTS = {
     "save": "Ctrl+S",
@@ -375,10 +382,23 @@ SETTINGS = (
              description="一个工作区最多登记多少层展开过的目录参与比对；最早登记的层超出后不再自动刷新。",
              group="资源管理器", section="文件变动", order=108,
              minimum=100, maximum=20000, step=100),
+    # 查看限制：浏览、搜索、代码索引与差异查看共用的几个阈值。
+    _setting("view.preview_max_kb", "int", VIEW_DEFAULTS["view.preview_max_kb"], "预览文件大小上限",
+             description="超过这个大小的文件不打开预览，内容搜索与代码索引也跳过，单位 KB。",
+             group="查看限制", order=109,
+             minimum=1, maximum=1024 * 1024, step=16),
+    _setting("view.diff_max_kb", "int", VIEW_DEFAULTS["view.diff_max_kb"], "差异文本上限",
+             description="差异与原始版本超过这个长度只显示前面部分，单位 KB。",
+             group="查看限制", order=110,
+             minimum=1, maximum=1024 * 1024, step=64),
+    _setting("view.wide_line", "int", VIEW_DEFAULTS["view.wide_line"], "差异单行长度上限",
+             description="单行超过这个字符数的文件默认不加载差异，点“加载差异”仍可查看。",
+             group="查看限制", order=111,
+             minimum=1, maximum=1024 * 1024, step=100),
     # 快捷键：整组一个控件，保存时整份校验。
     _setting("shortcuts", "json", dict(SHORTCUT_DEFAULTS), "快捷键",
              description="点一下再按新组合；Esc 取消，Backspace 清除。",
-             group="快捷键", order=110, renderer="shortcuts", clean=_clean_shortcuts),
+             group="快捷键", order=120, renderer="shortcuts", clean=_clean_shortcuts),
 )
 
 SETTINGS_BY_KEY = {item.key: item for item in SETTINGS}

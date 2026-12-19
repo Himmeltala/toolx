@@ -11,6 +11,8 @@ import json
 import os
 from urllib.parse import quote, unquote, urlparse
 
+from settings_schema import VIEW_DEFAULTS
+
 # 结果最多回这么多条，够页面列候选了。
 MAX_LOCATIONS = 20
 
@@ -256,8 +258,6 @@ def normalize_symbols(raw):
 
 
 
-MAX_EDIT_FILE = 512 * 1024
-
 
 def position_to_index(text, line, character):
     """LSP 的行列换成文本下标：行从 0 起，character 按 UTF-16 单元数算。"""
@@ -342,10 +342,12 @@ def normalize_workspace_edit(edit, root):
     ]
 
 
-def apply_workspace_edit(root, plan):
+def apply_workspace_edit(root, plan, max_file=None):
     """把重命名的改动落到磁盘：先把所有文件算好，再逐个替换，改一半好收场。"""
     from fileio import copy_file_metadata
 
+    if max_file is None:
+        max_file = VIEW_DEFAULTS["view.preview_max_kb"] * 1024
     prepared = []
     summary = []
     for item in plan:
@@ -357,7 +359,7 @@ def apply_workspace_edit(root, plan):
                 raw = handle.read()
         except OSError as exc:
             raise LspError("读不了 %s：%s" % (item["path"], exc))
-        if len(raw) > MAX_EDIT_FILE:
+        if len(raw) > max_file:
             raise LspError("文件太大，重命名不处理：%s" % item["path"])
         if b"\x00" in raw:
             raise LspError("二进制文件重命名不处理：%s" % item["path"])

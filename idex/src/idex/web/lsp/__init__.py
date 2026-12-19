@@ -9,7 +9,6 @@
 
 
 from .protocol import (
-    MAX_EDIT_FILE,
     MAX_LOCATIONS,
     LspError,
     LspUnavailable,
@@ -36,7 +35,6 @@ from .vue import TsslsBridge, merge_diagnostics, vue_block
 from .manager import LspManager
 
 __all__ = [
-    "MAX_EDIT_FILE",
     "MAX_LOCATIONS",
     "LspError",
     "LspUnavailable",

@@ -12,6 +12,7 @@ from collections import OrderedDict
 
 from web import ApiError
 from server_common import inside, safe_rel
+from settings_schema import VIEW_DEFAULTS
 
 
 class RecentCache:
@@ -49,7 +50,7 @@ LOG_MAX = 200
 LOG_SKIP_MAX = 1000
 
 
-MAX_TEXT = 2 * 1024 * 1024
+MAX_TEXT = VIEW_DEFAULTS["view.diff_max_kb"] * 1024
 
 
 STATUS_ORDER = {
@@ -71,7 +72,7 @@ STATUS_ORDER = {
 UNVERSIONED_MAX = 200
 
 
-WIDE_LINE = 2000
+WIDE_LINE = VIEW_DEFAULTS["view.wide_line"]
 
 
 COMMIT_MESSAGE_MAX = 8000
@@ -95,17 +96,17 @@ def clean_paths(root, paths):
     return clean
 
 
-def clip(text):
-    if len(text) <= MAX_TEXT:
+def clip(text, max_chars=MAX_TEXT):
+    if len(text) <= max_chars:
         return text, False
-    return text[:MAX_TEXT] + "\n…（差异太长，后面的没有显示）\n", True
+    return text[:max_chars] + "\n…（差异太长，后面的没有显示）\n", True
 
 
-def is_wide(text):
-    """有没有一行超过 WIDE_LINE：压缩产物就是这样，按大文件对待。差异行前的 +/- 标记不算宽度。"""
+def is_wide(text, wide_line=WIDE_LINE):
+    """有没有一行超过 wide_line：压缩产物就是这样，按大文件对待。差异行前的 +/- 标记不算宽度。"""
     for line in text.splitlines():
         width = len(line) - 1 if line[:1] in "+- " else len(line)
-        if width > WIDE_LINE:
+        if width > wide_line:
             return True
     return False
 

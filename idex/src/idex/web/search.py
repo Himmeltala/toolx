@@ -47,10 +47,10 @@ def _contains_bytes(data, needle, chunk=64 * 1024):
     return False
 
 
-def search_lines(path, needle, should_stop=None, needle_bytes=None):
+def search_lines(path, needle, should_stop=None, needle_bytes=None, max_bytes=MAX_FILE):
     """逐行找内容，跳过二进制、超大与非 UTF-8 文件；纯 ASCII 查询先用字节预筛，整份未命中就不解码。"""
     try:
-        if os.path.getsize(path) > MAX_FILE:
+        if os.path.getsize(path) > max_bytes:
             return
         data = Path(path).read_bytes()
     except OSError:
@@ -89,7 +89,7 @@ def _rg_glob(name):
     return "".join(out)
 
 
-def _search_content_rg(root, base, needle, skip, should_stop=None):
+def _search_content_rg(root, base, needle, skip, should_stop=None, max_bytes=MAX_FILE):
     """用 ripgrep 搜内容；命令不可用或出错时返回 None，交给 Python 回退。"""
     if not RG:
         return None
@@ -100,7 +100,7 @@ def _search_content_rg(root, base, needle, skip, should_stop=None):
         "--hidden",
         "--no-messages",
         "--max-filesize",
-        str(MAX_FILE),
+        str(max_bytes),
         "--fixed-strings",
         "--ignore-case",
     ]
@@ -230,7 +230,7 @@ def _search_content_rg(root, base, needle, skip, should_stop=None):
     return {"matches": matches, "truncated": False, "cancelled": False, "scanned": scanned}
 
 
-def browse_search(root, rel, query, mode, ignore=(), should_stop=None):
+def browse_search(root, rel, query, mode, ignore=(), should_stop=None, max_bytes=MAX_FILE):
     """按文件名或内容搜索，跳过 ignore 目录与二进制；命中或扫过的文件到上限就停，should_stop 由调用方控制。"""
     base = safe_rel(rel.strip()).rstrip("/") if (rel or "").strip() else ""
     target = os.path.join(root, base) if base else root
@@ -247,7 +247,7 @@ def browse_search(root, rel, query, mode, ignore=(), should_stop=None):
     needle_bytes = low.encode("utf-8") if low.isascii() else None
     skip = {str(name) for name in ignore if name}
     if mode == "content":
-        found = _search_content_rg(root, base, needle, skip, should_stop)
+        found = _search_content_rg(root, base, needle, skip, should_stop, max_bytes)
         if found is not None:
             return {"query": needle, "mode": mode, **found}
     real_root = os.path.realpath(root)
@@ -277,7 +277,7 @@ def browse_search(root, rel, query, mode, ignore=(), should_stop=None):
                         {"path": relpath, "name": name, "size": _file_size(path)}
                     )
             else:
-                for number, line in search_lines(path, low, should_stop, needle_bytes):
+                for number, line in search_lines(path, low, should_stop, needle_bytes, max_bytes):
                     matches.append(
                         {
                             "path": relpath,

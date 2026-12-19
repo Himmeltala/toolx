@@ -64,6 +64,14 @@ export function useEditorSettings() {
   }))
 }
 
+export function useViewSettings() {
+  const settings = useSettingsStore()
+  return computed(() => ({
+    previewMax: Number(valueOf(settings, 'view.preview_max_kb', 512)) * 1024,
+    wideLine: Number(valueOf(settings, 'view.wide_line', 2000)),
+  }))
+}
+
 export function useLogSettings() {
   const settings = useSettingsStore()
   return computed(() => ({

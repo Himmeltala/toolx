@@ -42,6 +42,18 @@ class SettingsSchemaTest(unittest.TestCase):
         self.assertTrue(callable(row.choices))
         self.assertNotIn("editor.theme", SETTINGS_BY_KEY)
 
+    def test_view_settings_are_registered(self):
+        expected = {
+            "view.preview_max_kb": 512,
+            "view.diff_max_kb": 2048,
+            "view.wide_line": 2000,
+        }
+        for key, default in expected.items():
+            row = SETTINGS_BY_KEY[key]
+            self.assertEqual(row.type, "int")
+            self.assertEqual(row.default, default)
+            self.assertEqual(row.group, "查看限制")
+
     def test_watch_settings_are_registered(self):
         expected = {
             "watch.enabled": ("bool", True),

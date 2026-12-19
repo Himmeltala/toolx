@@ -15,6 +15,7 @@ const GROUP_ICONS = {
   动画: 'mdi-transition',
   顶栏: 'mdi-view-compact-outline',
   资源管理器: 'mdi-folder-open-outline',
+  查看限制: 'mdi-file-eye-outline',
   快捷键: 'mdi-keyboard-outline',
 }
 

@@ -18,6 +18,8 @@ sys.path.insert(0, str(HERE.parent.parent / "lib" / "py-shared" / "services"))
 sys.path.insert(0, str(WEB))
 
 from browse_fs import browse_file_info
+from server_common import view_options
+from web import ApiError
 
 
 class BrowseFileInfoTest(unittest.TestCase):
@@ -27,6 +29,32 @@ class BrowseFileInfoTest(unittest.TestCase):
             info = browse_file_info(root, "a.txt")
             self.assertEqual(info["newline"], "LF")
             self.assertEqual(info["text"], "one\ntwo\n")
+
+    def test_preview_limit_can_be_configured(self):
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, "a.txt").write_text("one\ntwo\n", "utf-8")
+            with self.assertRaises(ApiError) as caught:
+                browse_file_info(root, "a.txt", 4)
+            self.assertEqual(caught.exception.status, 413)
+            self.assertEqual(browse_file_info(root, "a.txt", 64)["text"], "one\ntwo\n")
+
+    def test_view_options_follow_settings(self):
+        class FakeSettings:
+            def values(self):
+                return {
+                    "view.preview_max_kb": 16,
+                    "view.diff_max_kb": 32,
+                    "view.wide_line": 400,
+                }
+
+        self.assertEqual(
+            view_options(FakeSettings()),
+            {"preview_bytes": 16 * 1024, "diff_chars": 32 * 1024, "wide_line": 400},
+        )
+        self.assertEqual(
+            view_options(None),
+            {"preview_bytes": 512 * 1024, "diff_chars": 2048 * 1024, "wide_line": 2000},
+        )
 
     def test_crlf_file(self):
         with tempfile.TemporaryDirectory() as root:

@@ -28,7 +28,7 @@ from browse_fs import (
 from extension_host import EXTENSION_HOST
 from file_watch import FILE_WATCH
 from search import browse_search
-from server_common import inside
+from server_common import inside, view_options
 
 SEARCH_IGNORE_DEFAULTS = (".git", ".svn", ".hg", "node_modules", "__pycache__", "dist", "build", "target")
 # 每个工作区最近一次搜索的代次；新请求换了代，旧的那个扫到一半就停。
@@ -262,7 +262,12 @@ class BrowseRoutes:
     def _file(self, query):
         ws = self._ws(query)
         rel = (query.get("path") or [""])[0]
-        return {"workspace": ws, "path": rel, **browse_file_info(ws["root"], rel)}
+        limits = view_options(self.settings)
+        return {
+            "workspace": ws,
+            "path": rel,
+            **browse_file_info(ws["root"], rel, limits["preview_bytes"]),
+        }
 
     def _preview(self, query, head=False):
         """Office 文件转成 PDF 内联下发；转换由插件的 preview.converters 提供。"""
@@ -382,9 +387,12 @@ class BrowseRoutes:
         if token:
             SEARCH_TOKENS[ws["id"]] = token
             should_stop = lambda: SEARCH_TOKENS.get(ws["id"]) != token
+        limits = view_options(self.settings)
         return {
             "workspace": ws,
-            **browse_search(ws["root"], rel, text, mode, ignore, should_stop),
+            **browse_search(
+                ws["root"], rel, text, mode, ignore, should_stop, limits["preview_bytes"]
+            ),
         }
 
     def _files(self, query):

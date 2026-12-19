@@ -9,11 +9,11 @@
 
 import { defineAsyncComponent } from 'vue'
 import { api } from '../../../utils/api'
-import { PREVIEW_MAX, extensionOf, isHeldNode } from '../lib/browseOps'
+import { DEFAULT_PREVIEW_MAX, extensionOf, isHeldNode } from '../lib/browseOps'
 import { extensionHost } from '../../extensions/index.js'
 import { extensionServices, extensionServicesFor } from '../../extensions/lib/services.js'
 
-export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
+export function useBrowseViewers({ wsId, extensions, settings, sourceView, previewMax }) {
   // 预览器来自插件；同一插件的同一个组件只创建一次。
   const viewerCache = new Map()
   // 多个插件抢同一个后缀时只提示一次，别每次打开文件都刷一条。
@@ -94,10 +94,14 @@ export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
     return tab.size ? `${base}&v=${tab.size}` : base
   }
 
+  function previewLimit() {
+    return previewMax ? previewMax() : DEFAULT_PREVIEW_MAX
+  }
+
   // 内容区分三种形态：插件预览、过大文件占位、编辑器。各自要的数据在这里打包。
   function paneMode(tab) {
     if (viewerFor(tab) && !sourceView.has(tab.path)) return 'viewer'
-    if (isHeldNode(tab)) return 'held'
+    if (isHeldNode(tab, previewLimit())) return 'held'
     return 'editor'
   }
 
@@ -113,7 +117,8 @@ export function useBrowseViewers({ wsId, extensions, settings, sourceView }) {
   }
 
   function heldPane(tab) {
-    return isHeldNode(tab) ? { size: tab.size, max: PREVIEW_MAX } : null
+    const max = previewLimit()
+    return isHeldNode(tab, max) ? { size: tab.size, max } : null
   }
 
   return { viewerFor, viewerLabel, viewerActionsOf, paneMode, viewerPane, heldPane }

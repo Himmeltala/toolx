@@ -39,7 +39,7 @@
           icon="mdi-file-hidden"
           :icon-size="28"
           :path="selected.path"
-          hint="这是锁文件、构建产物，或单行超过 2000 字符的文件，默认不加载差异。"
+          :hint="`这是锁文件、构建产物，或单行超过 ${viewSettings.wideLine} 字符的文件，默认不加载差异。`"
           action="加载差异"
           action-icon="mdi-eye-outline"
           @action="showDeferred"
@@ -203,7 +203,7 @@ import { useLeaveGuard } from '../composables/useLeaveGuard'
 import { isDeferred } from '../../../utils/deferred'
 import { toast } from '../../../utils/notice'
 import { usePreferencesStore } from '../../../stores/preferences'
-import { useEditorSettings, useShortcutBindings } from '../../settings/composables/useSettings'
+import { useEditorSettings, useShortcutBindings, useViewSettings } from '../../settings/composables/useSettings'
 import { matchesBinding } from '../../settings/lib/shortcuts'
 import { useFileTree } from '@toolx/web-shared'
 import { useSplitPane } from '@toolx/web-shared/split'
@@ -252,6 +252,7 @@ watch(saveError, (text) => {
 // 查看方式来自全局偏好，所有工作区共用；树形默认全部展开。
 const preferences = usePreferencesStore()
 const editorSettings = useEditorSettings()
+const viewSettings = useViewSettings()
 const shortcuts = useShortcutBindings()
 const { changesMode: mode, diffScope, changesDiffInline: mergeInline } = storeToRefs(preferences)
 // 左侧列表的宽度随分隔条拖动改变，双击分隔条还原。

@@ -59,17 +59,18 @@ def _head_revision(root):
     return match.group(1) if match else ""
 
 
-def svn_diff_of(root, args):
+def svn_diff_of(root, args, max_text=MAX_TEXT, wide_line=None):
     """跑 svn diff 并把输出按页面要的形状收好。"""
     rc, out, err = svn(args, cwd=root)
     text = out.decode("utf-8", "replace")
     if rc != 0 and not text:
         raise ApiError(400, err or "svn diff 失败")
-    text, truncated = clip(text)
-    return {"text": text, "truncated": truncated, "wide": is_wide(text), "error": err if rc != 0 else ""}
+    text, truncated = clip(text, max_text)
+    wide = is_wide(text) if wide_line is None else is_wide(text, wide_line)
+    return {"text": text, "truncated": truncated, "wide": wide, "error": err if rc != 0 else ""}
 
 
-def svn_change_diff(root, rel, rev=None, full=False):
+def svn_change_diff(root, rel, rev=None, full=False, max_text=MAX_TEXT, wide_line=None):
     """工作副本里的改动：rev 为空看工作区，给了就看那一版。"""
     rel = safe_rel(rel)
     target = os.path.join(root, rel)
@@ -83,10 +84,10 @@ def svn_change_diff(root, rel, rev=None, full=False):
     if rev:
         args += ["-c", str(rev)]
     args += ["--", rel]
-    return svn_diff_of(root, args)
+    return svn_diff_of(root, args, max_text, wide_line)
 
 
-def svn_revision_diff(root, rev, repo_path="", full=False):
+def svn_revision_diff(root, rev, repo_path="", full=False, max_text=MAX_TEXT, wide_line=None):
     """某一版与上一版之间的差异；repo_path 是日志里的仓库内绝对路径。"""
     if not (rev or "").isdigit():
         raise ApiError(400, "版本号不对：%s" % rev)
@@ -97,7 +98,7 @@ def svn_revision_diff(root, rev, repo_path="", full=False):
     if repo_path:
         # ^/ 是 svn 在工作副本里认出仓库根的写法。
         args += ["--", "^" + repo_path]
-    return svn_diff_of(root, args)
+    return svn_diff_of(root, args, max_text, wide_line)
 
 
 def svn_unversioned_files(root, rel):
@@ -374,7 +375,7 @@ def svn_sync_info(root):
     }
 
 
-def svn_original(root, rel, rev=None):
+def svn_original(root, rel, rev=None, max_text=MAX_TEXT):
     """差异编辑器左栏要的原始版本：默认 BASE，也可指定版本；未纳管返回空。"""
     # 日志里的仓库根相对路径以 / 开头，用 ^/ 让 svn 按仓库根取，不当作本地绝对路径。
     target = "^" + rel if rel.startswith("/") else rel
@@ -385,8 +386,8 @@ def svn_original(root, rel, rev=None):
             return {"text": "", "truncated": False}
         raise ApiError(400, err or "取原始版本失败")
     text = out.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
-    if len(text) > MAX_TEXT:
-        return {"text": text[:MAX_TEXT] + "\n…（文件太长，后面的没有显示）\n", "truncated": True}
+    if len(text) > max_text:
+        return {"text": text[:max_text] + "\n…（文件太长，后面的没有显示）\n", "truncated": True}
     return {"text": text, "truncated": False}
 
 

@@ -119,18 +119,18 @@ def browse_files(root, ignore=(), vcs="none"):
     return result
 
 
-def browse_file(root, rel):
+def browse_file(root, rel, max_bytes=MAX_FILE):
     """读工作副本里的一个文件，大小、编码与二进制的限制跟未纳管文件预览一致。"""
     rel = browse_rel(rel)
     if not rel:
         raise ApiError(400, "没给文件路径")
-    return read_unversioned(root, rel)
+    return read_unversioned(root, rel, max_bytes)
 
 
-def browse_file_info(root, rel):
+def browse_file_info(root, rel, max_bytes=MAX_FILE):
     """读文件内容并带上修改时间、大小与换行风格，页面据此判断磁盘上那份换没换。"""
     rel = browse_rel(rel)
-    text = browse_file(root, rel)
+    text = browse_file(root, rel, max_bytes)
     info = os.stat(os.path.join(root, rel))
     return {
         "text": text,
@@ -141,7 +141,7 @@ def browse_file_info(root, rel):
     }
 
 
-def read_unversioned(root, rel):
+def read_unversioned(root, rel, max_bytes=MAX_FILE):
     """未纳入版本控制的文件没有差异，读内容当整份新增显示。"""
     target = os.path.join(root, rel)
     if not inside(root, target):
@@ -151,7 +151,7 @@ def read_unversioned(root, rel):
     if not os.path.isfile(target):
         raise ApiError(404, "文件不存在：%s" % rel)
     try:
-        return read_text_preview(target, MAX_FILE)
+        return read_text_preview(target, max_bytes)
     except PreviewError as exc:
         if exc.kind == "too_large":
             raise ApiError(413, "文件有 %d 字节，超过预览上限 %d" % (exc.size, exc.max_bytes))

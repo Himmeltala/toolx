@@ -215,7 +215,7 @@
                 icon="mdi-file-hidden"
                 :icon-size="28"
                 :path="activePath"
-                hint="这是锁文件、构建产物，或单行超过 2000 字符的文件，默认不加载差异。"
+                :hint="`这是锁文件、构建产物，或单行超过 ${viewSettings.wideLine} 字符的文件，默认不加载差异。`"
                 action="加载差异"
                 action-icon="mdi-eye-outline"
                 @action="showDeferred"
@@ -316,7 +316,7 @@ import { downloadCanvas, renderCommitSheet } from '../lib/commitImage'
 import MergeDiffEditor from '../../editor/components/MergeDiffEditor.vue'
 import CommitList from './CommitList.vue'
 import { toast } from '../../../utils/notice'
-import { useEditorSettings, useLogSettings } from '../../settings/composables/useSettings'
+import { useEditorSettings, useLogSettings, useViewSettings } from '../../settings/composables/useSettings'
 import { usePreferencesStore } from '../../../stores/preferences'
 import { treeRows as flattenTree, useFileTree } from '@toolx/web-shared'
 import { useSplitPane } from '@toolx/web-shared/split'
@@ -330,6 +330,7 @@ const props = defineProps({
 const preferences = usePreferencesStore()
 const editorSettings = useEditorSettings()
 const logSettings = useLogSettings()
+const viewSettings = useViewSettings()
 const { logDiffScope, logFilesMode, logDiffInline: mergeInline } = storeToRefs(preferences)
 
 const theme = useTheme()

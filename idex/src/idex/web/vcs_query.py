@@ -10,13 +10,10 @@ from vcs_common import (
     LOG_DEFAULT,
     LOG_MAX,
     LOG_SKIP_MAX,
-    MAX_TEXT,
     STATUS_ORDER,
     UNVERSIONED_MAX,
-    WIDE_LINE,
     clean_paths,
     clip,
-    is_wide,
 )
 from git_query import (
     column_item,
