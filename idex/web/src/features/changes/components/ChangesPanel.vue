@@ -15,6 +15,8 @@
           :files="files"
           :staged="stagedFiles"
           :refresh="refresh"
+          :mode="mode"
+          @update:mode="mode = $event"
           @done="load"
         />
         <ChangesFileList
@@ -22,7 +24,6 @@
           :mode="mode"
           :loading="loading"
           :empty="!files.length"
-          @update:mode="mode = $event"
           @pick="pick"
           @menu="openChangeMenu"
           @group-action="actGroup"

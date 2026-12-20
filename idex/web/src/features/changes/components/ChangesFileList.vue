@@ -4,25 +4,11 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-12 00:00:00
  * @FilePath: \idex\web\src\features\changes\components\ChangesFileList.vue
- * @Description: 变更文件列表：分组、目录树与平铺切换、行内暂存或纳入动作，只渲染传进来的行。
+ * @Description: 变更文件列表：分组、目录树展示、行内暂存或纳入动作，只渲染传进来的行。
 -->
 
 <template>
   <aside class="files">
-    <div class="list-head">
-      <v-spacer />
-      <v-btn-toggle
-        :model-value="mode"
-        variant="text"
-        divided
-        mandatory
-        class="modes"
-        @update:model-value="$emit('update:mode', $event)"
-      >
-        <v-btn value="flat" size="x-small" icon="mdi-view-list-outline" title="平铺列表" />
-        <v-btn value="tree" size="x-small" icon="mdi-file-tree-outline" title="目录树" />
-      </v-btn-toggle>
-    </div>
     <EmptyState
       v-if="!loading && empty"
       icon="mdi-source-branch"
@@ -122,7 +108,7 @@ defineProps({
   empty: { type: Boolean, default: false },
 })
 
-defineEmits(['update:mode', 'pick', 'menu', 'group-action', 'row-action', 'toggle-dir'])
+defineEmits(['pick', 'menu', 'group-action', 'row-action', 'toggle-dir'])
 </script>
 
 <style scoped>
@@ -144,16 +130,6 @@ defineEmits(['update:mode', 'pick', 'menu', 'group-action', 'row-action', 'toggl
 }
 .group + .group {
   border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-}
-.list-head {
-  display: flex;
-  align-items: center;
-  padding: 0;
-}
-.list-head :deep(.v-btn),
-.list-head :deep(.v-btn-toggle) {
-  height: 24px !important;
-  min-height: 24px;
 }
 .group-head {
   display: flex;

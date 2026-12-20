@@ -40,39 +40,72 @@
         </button>
       </template>
       <v-spacer />
-      <div v-if="caps.branches" class="sync-actions">
-        <v-btn
-          size="x-small"
-          variant="text"
-          title="拉取"
-          :loading="running === 'pull'"
-          :disabled="busy || !writable || !info.upstream"
-          @click="ask('pull')"
-        >
-          <v-icon>mdi-cloud-download-outline</v-icon>
-        </v-btn>
-        <v-btn
-          size="x-small"
-          variant="text"
-          title="推送"
-          :loading="running === 'push'"
-          :disabled="busy || !writable || info.detached || (!info.upstream && !(info.remotes && info.remotes.length))"
-          @click="ask('push')"
-        >
-          <v-icon>mdi-cloud-upload-outline</v-icon>
-        </v-btn>
-      </div>
-      <v-btn
-        v-else
-        size="small"
-        variant="text"
-        prepend-icon="mdi-cloud-download-outline"
-        :loading="running === 'update'"
-        :disabled="busy || !writable"
-        @click="ask('update')"
-      >
-        更新
-      </v-btn>
+      <v-menu location="bottom end">
+        <template #activator="{ props: menuProps }">
+          <v-btn
+            v-bind="menuProps"
+            icon
+            size="small"
+            variant="text"
+            title="更多"
+            aria-label="更多"
+            :loading="busy"
+          >
+            <v-icon>mdi-dots-horizontal</v-icon>
+          </v-btn>
+        </template>
+        <v-list density="compact" class="more-menu">
+          <template v-if="caps.branches">
+            <v-list-item
+              :disabled="busy || !writable || !info.upstream"
+              @click="ask('pull')"
+            >
+              <template #prepend>
+                <v-icon size="18">mdi-cloud-download-outline</v-icon>
+              </template>
+              <v-list-item-title>拉取</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              :disabled="busy || !writable || info.detached || (!info.upstream && !(info.remotes && info.remotes.length))"
+              @click="ask('push')"
+            >
+              <template #prepend>
+                <v-icon size="18">mdi-cloud-upload-outline</v-icon>
+              </template>
+              <v-list-item-title>推送</v-list-item-title>
+            </v-list-item>
+          </template>
+          <v-list-item
+            v-else
+            :disabled="busy || !writable"
+            @click="ask('update')"
+          >
+            <template #prepend>
+              <v-icon size="18">mdi-cloud-download-outline</v-icon>
+            </template>
+            <v-list-item-title>更新</v-list-item-title>
+          </v-list-item>
+          <v-divider />
+          <v-list-item @click="emit('update:mode', 'flat')">
+            <template #prepend>
+              <v-icon size="18">mdi-view-list-outline</v-icon>
+            </template>
+            <v-list-item-title>平铺列表</v-list-item-title>
+            <template #append>
+              <v-icon v-if="mode === 'flat'" size="16" color="primary">mdi-check</v-icon>
+            </template>
+          </v-list-item>
+          <v-list-item @click="emit('update:mode', 'tree')">
+            <template #prepend>
+              <v-icon size="18">mdi-file-tree-outline</v-icon>
+            </template>
+            <v-list-item-title>目录树</v-list-item-title>
+            <template #append>
+              <v-icon v-if="mode === 'tree'" size="16" color="primary">mdi-check</v-icon>
+            </template>
+          </v-list-item>
+        </v-list>
+      </v-menu>
     </div>
 
     <p v-if="!writable" class="hint warn">
@@ -206,8 +239,9 @@ const props = defineProps({
   files: { type: Array, default: () => [] },
   staged: { type: Array, default: () => [] },
   refresh: { type: Number, default: 0 },
+  mode: { type: String, default: 'flat' },
 })
-const emit = defineEmits(['done'])
+const emit = defineEmits(['update:mode', 'done'])
 
 const caps = computed(() => capabilitiesOf(props.ws.vcs))
 
@@ -389,11 +423,6 @@ onBeforeUnmount(dispose)
   gap: 8px;
   min-width: 0;
 }
-.sync-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-}
 .msg :deep(.v-field) {
   --v-input-control-height: 36px;
   min-height: 36px;
@@ -474,5 +503,8 @@ onBeforeUnmount(dispose)
 .svninfo dd {
   margin: 0;
   word-break: break-all;
+}
+.more-menu {
+  min-width: 156px;
 }
 </style>
