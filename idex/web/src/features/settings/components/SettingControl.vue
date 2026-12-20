@@ -9,6 +9,7 @@
 <template>
   <ShortcutsControl v-if="item.renderer === 'shortcuts'" :item="item" />
   <AnimationPreviewControl v-else-if="item.renderer === 'animation-preview'" :item="item" />
+  <CronControl v-else-if="item.renderer === 'cron'" :item="item" />
   <v-textarea
     v-else-if="item.type === 'dir_list'"
     :model-value="lines"
@@ -79,6 +80,7 @@ import { computed, ref, watch } from 'vue'
 import { useSettingsStore } from '../../../stores/settings'
 import ShortcutsControl from './controls/ShortcutsControl.vue'
 import AnimationPreviewControl from './controls/AnimationPreviewControl.vue'
+import CronControl from './controls/CronControl.vue'
 
 const props = defineProps({
   item: { type: Object, required: true },

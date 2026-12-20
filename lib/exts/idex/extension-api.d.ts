@@ -73,10 +73,12 @@ export interface ExtensionServices {
   notify?: (text: string, color?: string) => void
   // 在资源管理器里按行打开文件。
   openFile?: (path: string, line?: number) => void
-  // 工作区快照。
+  // 工作区快照与切换。
   workspace?: {
     current: () => WorkspaceInfo | null
     list: () => WorkspaceInfo[]
+    // 切到登记过的工作区并激活版本管理页；id 不存在时返回 false。
+    select: (id: string) => boolean
   }
   // 编辑器入口：当前活动文件、打开文件、选区与文本替换。
   editor?: {
@@ -146,8 +148,8 @@ export interface SettingRow {
   maximum?: number
   // 'workspace' 时每个工作区各存一份。
   scope?: 'workspace'
-  // 'textarea' 时用多行输入。
-  renderer?: 'textarea'
+  // 'textarea' 用多行输入；'cron' 用周期构建控件，值为 5 段 Cron 表达式。
+  renderer?: 'textarea' | 'cron'
 }
 
 export interface MenuItem {
@@ -337,6 +339,14 @@ export interface IconSet {
   resolve?: (name: string, state: IconResolveState) => IconRule | null | undefined
 }
 
+export interface HeaderItem {
+  id: string
+  // 数值小的排前面，缺省 0。
+  order?: number
+  // 组件拿 services（插件能力）与 settings（本插件设置入口）两个 prop。
+  load: () => Promise<unknown>
+}
+
 export interface StatusbarItem {
   id: string
   // 文案；给函数时按当前文件上下文实时取值，返回空串就不显示。
@@ -486,6 +496,7 @@ export interface Extension {
     'ui.fileIcons'?: IconSet[]
     'dock.views'?: DockView[]
     'statusbar.items'?: StatusbarItem[]
+    'header.items'?: HeaderItem[]
     commands?: Command[]
     keybindings?: Keybinding[]
   }

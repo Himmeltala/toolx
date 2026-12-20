@@ -53,6 +53,13 @@ export function useExtensionHost({
       current: () => current.value,
       list: () =>
         state.workspaces.map(({ id, root, alias, vcs }) => ({ id, root, alias: alias || '', vcs })),
+      select: (id) => {
+        const target = String(id || '')
+        if (!target || !state.workspaces.some((item) => item.id === target)) return false
+        preferences.activeTab = 'changes'
+        currentId.value = target
+        return true
+      },
     },
     editor: {
       active: () => activeFile.value,

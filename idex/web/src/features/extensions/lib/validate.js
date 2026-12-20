@@ -45,6 +45,12 @@ function validKeybinding(item) {
     && typeof item.key === 'string' && !!item.key.trim()
 }
 
+function validHeaderItem(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.load === 'function'
+    && (item.order === undefined || Number.isFinite(Number(item.order)))
+}
+
 function validProvider(item) {
   return typeof item === 'function'
     || (!!item && typeof item.provide === 'function')
@@ -154,6 +160,7 @@ const CHECKS = {
   'ui.fileIcons': validIconSet,
   'dock.views': validDockView,
   'statusbar.items': validStatusItem,
+  'header.items': validHeaderItem,
   commands: validCommand,
   keybindings: validKeybinding,
 }

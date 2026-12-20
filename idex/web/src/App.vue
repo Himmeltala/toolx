@@ -27,6 +27,13 @@
         @drop="dropRecent"
         @clear="clearRecent"
       />
+      <component
+        :is="item.component"
+        v-for="item in headerItems"
+        :key="item.key"
+        :services="item.services"
+        :settings="item.settings"
+      />
       <StartingServices
         v-if="header.services"
         :workspaces="state.workspaces"
@@ -157,6 +164,8 @@ import { useTerminalsStore } from './stores/terminals'
 import { useDockStore } from './stores/dock'
 import { useExtensionsStore } from './stores/extensions'
 import { extensionHost } from './features/extensions/index.js'
+import { extensionServicesFor } from './features/extensions/lib/services.js'
+import { lazyComponentOf } from './features/extensions/lib/lazyComponent.js'
 import { setExtensionWorkspace } from './features/extensions/lib/scope.js'
 import { emitEvent } from './features/extensions/lib/events.js'
 import CommandPalette from './features/extensions/components/CommandPalette.vue'
@@ -216,6 +225,21 @@ const terminals = useTerminalsStore()
 const dock = useDockStore()
 const extensions = useExtensionsStore()
 useAppTheme()
+// 顶栏插件图标：按 order 排在最近工作区旁边，组件拿插件自己的 services 与设置入口。
+const headerItems = computed(() =>
+  extensionHost
+    .contributions('header.items', extensions.installed)
+    .filter(({ value }) => value && typeof value.id === 'string' && typeof value.load === 'function')
+    .map(({ extension, value }) => ({
+      key: `${extension.id}.${value.id}`,
+      order: Number.isFinite(Number(value.order)) ? Number(value.order) : 0,
+      component: lazyComponentOf(value.load),
+      services: extensionServicesFor(extension.id),
+      settings: settings.settingsFor(extension.id),
+    }))
+    .filter((item) => item.component)
+    .sort((left, right) => left.order - right.order || left.key.localeCompare(right.key)),
+)
 const commandOpen = ref(false)
 // 快速打开是全局的：任何页签下按 Ctrl+P 都能打开，选完文件再切到资源管理器。
 const quickOpen = ref(false)

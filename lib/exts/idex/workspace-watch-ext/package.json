@@ -1,0 +1,14 @@
+{
+  "name": "@toolx/idex-ext-workspace-watch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "工作副本巡检：定时检查所有 Git 与 SVN 工作副本的待提交改动，在顶栏提示。",
+  "main": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

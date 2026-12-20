@@ -168,6 +168,22 @@ test('状态栏条目也校验', () => {
   assert.equal(warnings.length, 1)
 })
 
+test('顶栏条目校验 id、加载器与排序', () => {
+  const { extension, warnings } = sanitizeExtension({
+    id: 'demo',
+    contributes: {
+      'header.items': [
+        { id: 'ok', order: 2, load: async () => ({}) },
+        { id: 'no-order', load: async () => ({}) },
+        { id: 'no-load' },
+        { id: 'bad-order', order: 'x', load: async () => ({}) },
+      ],
+    },
+  })
+  assert.equal(extension.contributes['header.items'].length, 2)
+  assert.equal(warnings.length, 2)
+})
+
 test('界面主题要求白昼与黑夜两套合法变体', () => {
   const { extension, warnings } = sanitizeExtension({
     id: 'theme-demo',

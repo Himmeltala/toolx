@@ -56,6 +56,7 @@ const stacked = computed(
   () =>
     props.item.renderer === 'shortcuts'
     || props.item.renderer === 'animation-preview'
+    || props.item.renderer === 'cron'
     || props.item.renderer === 'textarea'
     || props.item.type === 'dir_list',
 )
