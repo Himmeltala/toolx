@@ -25,21 +25,47 @@ export function useDiagnostics({
   let diagSeq = 0
   let diagTimer = 0
   let editTimer = 0
+  let diagController = null
 
   const problemStats = computed(() => statsOf(problems.value))
   const markers = computed(() => markersOf(problems.value))
 
-  // 先取一次，服务器是异步推的，1.6 秒后再取一次补上。
+  function stopRequest() {
+    if (!diagController) return
+    diagController.abort()
+    diagController = null
+  }
+
+  // 先取一次，服务器是异步推的；只有还没收到诊断时，1.6 秒后再取一次补上。
   function refreshDiagnostics(path = activePath.value) {
     const seq = ++diagSeq
     clearTimeout(diagTimer)
+    diagTimer = 0
+    stopRequest()
     // 换文件时先把转圈收掉，旧请求回来时序号已经对不上，不会再把它打开。
     problemsLoading.value = false
     if (!path) {
       problems.value = []
       return
     }
-    const run = async () => {
+    let text = ''
+    let extra = null
+    let extraDone = false
+    async function loadExtra() {
+      if (extraDone) return extra
+      extraDone = true
+      if (!extraDiagnostics) {
+        extra = []
+        return extra
+      }
+      try {
+        extra = (await extraDiagnostics({ path, text })) || []
+      } catch (err) {
+        extra = []
+      }
+      return extra
+    }
+    const run = async (retry) => {
       if (seq !== diagSeq || path !== activePath.value) return
       const editor = editorOf(path)
       if (!editor || !editor.path) return
@@ -49,28 +75,37 @@ export function useDiagnostics({
         problemsLoading.value = false
         return
       }
+      if (!retry) text = editor.text
+      else if (editor.text !== text) return
       problemsLoading.value = true
+      const controller = typeof AbortController === 'function' ? new AbortController() : null
+      diagController = controller
       try {
-        let extra = []
-        if (extraDiagnostics) {
-          try {
-            extra = (await extraDiagnostics({ path, text: editor.text })) || []
-          } catch (err) {
-            extra = []
-          }
-        }
-        const data = await api.diagnostics(wsId(), path, editor.text)
-        if (seq === diagSeq && path === activePath.value) {
-          problems.value = [...(data.diagnostics || []), ...extra]
+        const extraPromise = loadExtra()
+        const options = controller ? { signal: controller.signal } : {}
+        const data = retry
+          ? await api.diagnosticsSnapshot(wsId(), path, options)
+          : await api.diagnostics(wsId(), path, text, options)
+        const extraList = await extraPromise
+        if (seq !== diagSeq || path !== activePath.value) return
+        const serverList = (data && data.diagnostics) || []
+        problems.value = [...serverList, ...extraList]
+        // 服务器异步推诊断：首轮为空时再取一次，已有结果就不重复问。
+        if (!retry && !serverList.length) {
+          diagTimer = setTimeout(() => {
+            diagTimer = 0
+            run(true)
+          }, 1600)
         }
       } catch (err) {
+        if (err && err.name === 'AbortError') return
         if (seq === diagSeq && path === activePath.value) problems.value = []
       } finally {
+        if (diagController === controller) diagController = null
         if (seq === diagSeq && path === activePath.value) problemsLoading.value = false
       }
     }
-    run()
-    diagTimer = setTimeout(run, 1600)
+    run(false)
   }
 
   // 编辑停下 900 毫秒再问一次，边打字边问会把服务器问烦。
@@ -89,6 +124,7 @@ export function useDiagnostics({
     clearTimeout(diagTimer)
     clearTimeout(editTimer)
     diagSeq += 1
+    stopRequest()
   })
 
   return {

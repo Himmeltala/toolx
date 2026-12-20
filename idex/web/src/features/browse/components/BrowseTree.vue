@@ -15,7 +15,7 @@
     @click.capture="onTreeClick"
     @mouseleave="cancelHover"
   >
-    <div class="tree-head">
+    <div ref="headRef" class="tree-head">
       <div v-if="!searchOpen" class="tree-tools-row">
         <v-btn
           icon="mdi-magnify"
@@ -209,6 +209,7 @@ const props = defineProps({
 const emit = defineEmits(['pick', 'action', 'select', 'clear-selection', 'open', 'update:searching'])
 
 const treeRef = ref(null)
+const headRef = ref(null)
 const searchRef = ref(null)
 const preferences = usePreferencesStore()
 const { searchMode: mode } = storeToRefs(preferences)
@@ -382,7 +383,7 @@ defineExpose({
   reloadDirs: (...args) => treeRef.value?.reloadDirs(...args),
   reloadExpanded: () => treeRef.value?.reloadExpanded(),
   reveal: (...args) => treeRef.value?.reveal(...args),
-  scrollTo: (...args) => treeRef.value?.scrollTo(...args),
+  scrollTo: (path) => treeRef.value?.scrollTo(path, (headRef.value?.offsetHeight || 0) + 4),
   collapseAll,
   expandedKeys: () => treeRef.value?.expandedKeys(),
   restoreExpanded: (...args) => treeRef.value?.restoreExpanded(...args),
@@ -394,7 +395,13 @@ defineExpose({
   width: var(--tree-width, 300px);
   flex: 0 0 var(--tree-width, 300px);
   overflow: auto;
-  padding: 4px 4px;
+  padding: 0 4px 4px;
+}
+.tree :deep(.row.selected) {
+  background: rgba(var(--v-theme-primary), 0.16);
+}
+.tree :deep(.row.selected:hover) {
+  background: rgba(var(--v-theme-primary), 0.22);
 }
 .tree-head {
   position: sticky;
@@ -403,8 +410,8 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: -2px -4px 4px;
-  padding: 4px 8px;
+  margin: 0 -4px 4px;
+  padding: 8px 8px 4px;
   background: rgb(var(--v-theme-surface));
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }

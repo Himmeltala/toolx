@@ -129,8 +129,13 @@ defineEmits(['update:mode', 'pick', 'menu', 'group-action', 'row-action', 'toggl
 .files {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: auto;
   scrollbar-gutter: stable;
+}
+.files > .group {
+  flex: 0 0 auto;
 }
 .files ul {
   list-style: none;

@@ -24,14 +24,13 @@ import { autocompletion, startCompletion } from '@codemirror/autocomplete'
 import { lintGutter } from '@codemirror/lint'
 import { search } from '@codemirror/search'
 import { MergeView, unifiedMergeView } from '@codemirror/merge'
-import { symbolAt } from '@toolx/web-shared'
 import { handlerOf } from '../core/handlers/registry.js'
 import { useShortcutBindings } from '../../settings/composables/useSettings'
 import { toCmKey } from '../../settings/lib/shortcuts'
 import { useEditorFind } from '../composables/useEditorFind.js'
 import EditorFindBar from './EditorFindBar.vue'
 import { languageExtension } from '../core/languageExtension.js'
-import { jumpHintExtension } from '../core/jumpHint.js'
+import { hintSymbolAt, jumpHintExtension } from '../core/jumpHint.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import { useUiThemeStore } from '../../../stores/uiTheme'
 import { mergeViewOptions, unifiedOptions } from '../core/mergeDiff.js'
@@ -40,7 +39,6 @@ import {
   completionAnchor,
   completionOptions,
   latestRequests,
-  snapshotMatches,
 } from '../core/completion.js'
 import {
   SEARCH_PHRASES,
@@ -88,6 +86,7 @@ const host = ref(null)
 const merge = shallowRef(null)
 const single = shallowRef(null)
 const requests = latestRequests()
+let completeAbort = null
 let debounceTimer = 0
 let pendingResolve = null
 let hoverTimer = 0
@@ -97,6 +96,11 @@ const uiTheme = useUiThemeStore()
 const appearance = new Compartment()
 const minimapConf = new Compartment()
 const keymapConf = new Compartment()
+const language = new Compartment()
+let languageSeq = 0
+let buildQueued = false
+let builtPath = ''
+let builtOriginal = ''
 
 function activeView() {
   return merge.value ? merge.value.b : single.value
@@ -110,11 +114,6 @@ function capabilitiesOf() {
   return caps || {}
 }
 
-function currentText() {
-  const view = activeView()
-  return view ? view.state.doc.toString() : String(props.modelValue ?? '')
-}
-
 function endHover() {
   clearTimeout(hoverTimer)
   if (hoverKey) {
@@ -123,8 +122,10 @@ function endHover() {
   }
 }
 
-function symbolAtOffset(offset) {
-  return symbolAt(currentText(), offset)
+// 只取光标所在行，不复制整份文档。
+function symbolAtOffset(doc, offset) {
+  const found = hintSymbolAt(doc, offset)
+  return found ? { word: found.word, line: found.line, character: found.character } : null
 }
 
 function hoverAt(event, editor) {
@@ -133,7 +134,7 @@ function hoverAt(event, editor) {
     return
   }
   const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY })
-  const symbol = pos == null ? null : symbolAtOffset(pos)
+  const symbol = pos == null ? null : symbolAtOffset(editor.state.doc, pos)
   if (!symbol) {
     endHover()
     return
@@ -157,7 +158,7 @@ const domEvents = EditorView.domEventHandlers({
   mousedown(event, editor) {
     if (!(event.ctrlKey || event.metaKey) || event.button !== 0) return false
     const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY })
-    const symbol = pos == null ? null : symbolAtOffset(pos)
+    const symbol = pos == null ? null : symbolAtOffset(editor.state.doc, pos)
     if (!symbol) return false
     event.preventDefault()
     emit('definition', symbol)
@@ -169,9 +170,16 @@ const domEvents = EditorView.domEventHandlers({
   },
 })
 
+function abortCompletion() {
+  if (!completeAbort) return
+  completeAbort.abort()
+  completeAbort = null
+}
+
 function completeAt(args) {
   if (!props.complete) return Promise.resolve(null)
   requests.cancel()
+  abortCompletion()
   if (pendingResolve) {
     pendingResolve(null)
     pendingResolve = null
@@ -181,21 +189,31 @@ function completeAt(args) {
     pendingResolve = resolve
     debounceTimer = setTimeout(async () => {
       pendingResolve = null
+      const controller = typeof AbortController === 'function' ? new AbortController() : null
+      completeAbort = controller
       try {
-        resolve(await requests.run(() => props.complete(args)))
+        const payload = controller ? { ...args, signal: controller.signal } : args
+        resolve(await requests.run(() => props.complete(payload)))
       } catch (err) {
         resolve(null)
+      } finally {
+        if (completeAbort === controller) completeAbort = null
       }
-    }, 150)
+    }, 220)
   })
 }
 
 async function completionSource(context) {
   if (!capabilitiesOf().completion || !handlerOf(props.path).cmLanguage(props.path)) return null
-  const text = currentText()
-  const anchor = completionAnchor(text, context.pos)
+  const view = activeView()
+  if (!view) return null
+  const doc = view.state.doc
+  const line = doc.lineAt(context.pos)
+  const local = completionAnchor(line.text, context.pos - line.from)
+  const anchor = { ...local, from: line.from + local.from }
   if (!context.explicit && (!anchor || (anchor.empty && !anchor.trigger))) return null
-  const at = positionOfDoc(activeView().state.doc, context.pos)
+  const text = doc.toString()
+  const at = positionOfDoc(doc, context.pos)
   const data = await completeAt({
     path: props.path,
     text,
@@ -206,7 +224,7 @@ async function completionSource(context) {
   if (!data || !Array.isArray(data.items) || !data.items.length) return null
   return {
     from: anchor.from,
-    options: completionOptions(data.items, text),
+    options: completionOptions(data.items, { text, doc }),
     validFor: /[\p{L}\p{N}_$@.-]*/u,
   }
 }
@@ -223,7 +241,8 @@ async function formatDocument() {
     return
   }
   if (!props.format) return
-  const text = currentText()
+  const doc = view.state.doc
+  const text = doc.toString()
   let data = null
   try {
     data = await props.format({ path: props.path, text })
@@ -231,7 +250,7 @@ async function formatDocument() {
     notify(`格式化失败：${err && err.message ? err.message : '服务端没有响应'}`)
     return
   }
-  if (!snapshotMatches(view.state.doc.toString(), text)) return
+  if (view.state.doc !== doc && !view.state.doc.eq(doc)) return
   if (!data || !Array.isArray(data.edits) || !data.edits.length) return
   const changes = formatChanges(text, data.edits)
   try {
@@ -286,8 +305,6 @@ function editorKeys() {
 
 const updateListener = EditorView.updateListener.of((update) => {
   if (update.docChanged) {
-    const text = update.state.doc.toString()
-    if (text !== props.modelValue) emit('update:modelValue', text)
     emit('edit')
   }
 })
@@ -298,10 +315,28 @@ function minimapOn() {
   return props.minimap && props.inline
 }
 
+let minimapMarksDoc = null
+let minimapMarksOriginal = null
+let minimapMarksValue = {}
+
+// 行级差异按文档缓存，改尺寸缩放时不重新比整份文件。
+function minimapMarks() {
+  const view = activeView()
+  if (!view) return {}
+  const doc = view.state.doc
+  if (minimapMarksDoc === doc && minimapMarksOriginal === props.original) {
+    return minimapMarksValue
+  }
+  minimapMarksValue = textDiffMarks(props.original, doc.toString())
+  minimapMarksDoc = doc
+  minimapMarksOriginal = props.original
+  return minimapMarksValue
+}
+
 function minimapOptions() {
   return {
     // 右侧工作副本与左侧原版本的行级差异，代码地图左侧画成色条。
-    marks: () => textDiffMarks(props.original, currentText()),
+    marks: minimapMarks,
     highlight: minimapHighlight(uiTheme.editor),
     width: props.minimapWidth,
     textOpacity: props.minimapTextOpacity,
@@ -327,7 +362,7 @@ function editorExtensions(readonly) {
     indentUnit.of('    '),
     keymapConf.of([Prec.high(keymap.of(findKeys())), keymap.of(editorKeys())]),
     lintGutter(),
-    languageExtension(handlerOf(props.path), props.path),
+    language.of([]),
     ...(props.lsp ? [autocompletion({ override: [completionSource], activateOnTyping: true })] : []),
     SEARCH_PHRASES,
   ]
@@ -343,6 +378,9 @@ function destroy() {
   endHover()
   clearTimeout(debounceTimer)
   requests.cancel()
+  abortCompletion()
+  languageSeq += 1
+  findCtl.dispose()
   if (pendingResolve) pendingResolve(null)
   merge.value?.destroy()
   single.value?.destroy()
@@ -388,12 +426,35 @@ function chunkControls(type, action) {
   return button
 }
 
+async function applyLanguage() {
+  const seq = ++languageSeq
+  const extension = await languageExtension(handlerOf(props.path), props.path)
+  if (seq !== languageSeq) return
+  reconfigure(language, extension)
+}
+
+function queueBuild() {
+  if (buildQueued) return
+  buildQueued = true
+  nextTick(() => {
+    buildQueued = false
+    build()
+  })
+}
+
 function build() {
   const state = captureState()
+  const previous = activeView()
+  // 切换并排、内联或只读时保留正在编辑的文档，别用父组件还没收到的那份正文重建。
+  const liveText = previous
+    && props.path === builtPath
+    && props.original === builtOriginal
+    ? previous.state.doc.toString()
+    : null
   destroy()
   if (!host.value) return
   const original = String(props.original ?? '')
-  const modified = String(props.modelValue ?? '')
+  const modified = liveText !== null ? liveText : String(props.modelValue ?? '')
   if (props.inline) {
     single.value = new EditorView({
       parent: host.value,
@@ -424,6 +485,9 @@ function build() {
           ...options,
     })
   }
+  builtPath = props.path
+  builtOriginal = props.original
+  applyLanguage()
   pushDiagnostics()
   if (state) requestAnimationFrame(() => restoreState(state))
 }
@@ -432,12 +496,22 @@ onMounted(() => build())
 onBeforeUnmount(destroy)
 
 watch(
-  () => [props.inline, props.collapse, props.writable, props.path],
-  () => nextTick(build),
+  () => [props.inline, props.writable, props.path],
+  () => queueBuild(),
+)
+watch(
+  () => props.collapse,
+  () => {
+    if (merge.value) {
+      merge.value.reconfigure({ collapseUnchanged: props.collapse ? { margin: 3 } : undefined })
+    } else {
+      queueBuild()
+    }
+  },
 )
 watch(
   () => props.original,
-  () => nextTick(build),
+  () => queueBuild(),
 )
 watch(
   () => props.modelValue,
@@ -507,7 +581,27 @@ function resetScroll() {
   resetViewScroll(activeView())
 }
 
-defineExpose({ locate, resetScroll })
+function getText() {
+  const view = activeView()
+  return view ? view.state.doc.toString() : String(props.modelValue ?? '')
+}
+
+function getDoc() {
+  const view = activeView()
+  return view ? view.state.doc : null
+}
+
+function setText(value) {
+  const view = activeView()
+  if (!view) return false
+  const text = String(value ?? '')
+  if (view.state.doc.toString() === text) return true
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
+  pushDiagnostics()
+  return true
+}
+
+defineExpose({ locate, resetScroll, getText, getDoc, setText })
 </script>
 
 <style scoped>

@@ -34,6 +34,7 @@
       :minimap-syntax="minimapSyntax"
       :collapsed-ranges="collapsedRanges"
       :diff="diff"
+      :active="active"
       :can-define="canDefine"
       :decorate="decorate"
       @update:model-value="$emit('update:modelValue', $event)"
@@ -61,7 +62,8 @@ const props = defineProps({
   minimapRow: { type: Number, default: 3 },
   minimapSyntax: { type: Boolean, default: true },
   collapsedRanges: { type: Array, default: () => [] },
-  diff: { type: Object, default: () => ({}) },
+  diff: { type: Object, default: null },
+  active: { type: Boolean, default: true },
   canDefine: { type: Function, default: null },
   decorate: { type: Function, default: null },
   // FilePane 给的注册回调：内部编辑器就绪后交 locate/resetScroll，卸载时交 null。
@@ -131,6 +133,18 @@ function applyEdit(range, text) {
   return innerRef.value ? innerRef.value.applyEdit(range, text) : false
 }
 
+function getText() {
+  return innerRef.value?.getText?.() ?? null
+}
+
+function getDoc() {
+  return innerRef.value?.getDoc?.() ?? null
+}
+
+function setText(text) {
+  return innerRef.value?.setText?.(text) ?? false
+}
+
 function setCollapsedRanges(ranges) {
   innerRef.value?.setCollapsedRanges(ranges)
 }
@@ -149,7 +163,17 @@ onMounted(async () => {
   }
   flushPending()
   if (props.register) {
-    props.register({ locate, resetScroll, getViewState, restoreViewState, selection, applyEdit })
+    props.register({
+      locate,
+      resetScroll,
+      getViewState,
+      restoreViewState,
+      selection,
+      applyEdit,
+      getText,
+      getDoc,
+      setText,
+    })
   }
 })
 
@@ -161,6 +185,9 @@ defineExpose({
   setCollapsedRanges,
   selection,
   applyEdit,
+  getText,
+  getDoc,
+  setText,
 })
 
 onBeforeUnmount(() => {

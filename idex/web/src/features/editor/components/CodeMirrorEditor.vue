@@ -37,17 +37,18 @@ import { indentUnit } from '@codemirror/language'
 import { autocompletion, startCompletion } from '@codemirror/autocomplete'
 import { lintGutter } from '@codemirror/lint'
 import { search } from '@codemirror/search'
-import { copyText, symbolAt } from '@toolx/web-shared'
+import { copyText } from '@toolx/web-shared'
 import { handlerOf } from '../core/handlers/registry.js'
 import { registerEditorCommands } from '../core/commandBridge.js'
 import { languageExtension } from '../core/languageExtension.js'
-import { jumpHintExtension } from '../core/jumpHint.js'
+import { hintSymbolAt, jumpHintExtension } from '../core/jumpHint.js'
 import {
   extDecorationExtension,
   extGutterExtension,
   extHoverState,
   holdExtHover,
-  pushExtDecorations,
+  pushExtGutterDecorations,
+  pushExtLineDecorations,
   releaseExtHover,
 } from '../core/extDecorations.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
@@ -56,7 +57,6 @@ import {
   completionAnchor,
   completionOptions,
   latestRequests,
-  snapshotMatches,
 } from '../core/completion.js'
 import {
   SEARCH_PHRASES,
@@ -90,8 +90,10 @@ const props = defineProps({
   minimapSyntax: { type: Boolean, default: true },
   // 需要折叠的行区间（1 起、含两端），用来只显示差异附近。
   collapsedRanges: { type: Array, default: () => [] },
-  // 各文件的 Git 行级标记：{ 路径: { marks: { 行号: { kind, hunk } }, hunks: [] } }。
-  diff: { type: Object, default: () => ({}) },
+  // 当前文件的 Git 行级标记：{ marks: { 行号: { kind, hunk } }, hunks: [] }。
+  diff: { type: Object, default: null },
+  // 不在当前页签时不挂缩略图，省掉隐藏编辑器的画布与缓存。
+  active: { type: Boolean, default: true },
   // 按住 Ctrl 悬浮符号时问有没有定义，有才画下划线。
   canDefine: { type: Function, default: null },
   // 插件装饰：收 (path, text) 回 { lines, marks, gutter }，输入停下再问。
@@ -123,9 +125,14 @@ const extGutterConf = new Compartment()
 let extGutterOn = false
 let decorTimer = 0
 let decorSeq = 0
+let lastGutter = null
+let lastGutterDoc = null
+let lastGutterCount = 0
+let languageSeq = 0
 // 上一次求装饰时光标所在行；只给行内提示类提供者参考。
 let decorLine = 0
 const requests = latestRequests()
+let completeAbort = null
 let view = null
 let foldedRanges = []
 let debounceTimer = 0
@@ -133,10 +140,6 @@ let pendingResolve = null
 let hoverTimer = 0
 let hoverKey = ''
 
-
-function currentText() {
-  return view ? view.state.doc.toString() : String(props.modelValue ?? '')
-}
 
 function positionOf(offset) {
   return view
@@ -152,8 +155,10 @@ function endHover() {
   }
 }
 
-function symbolAtOffset(offset) {
-  return symbolAt(currentText(), offset)
+// 只取光标所在行，不复制整份文档。
+function symbolAtOffset(doc, offset) {
+  const found = hintSymbolAt(doc, offset)
+  return found ? { word: found.word, line: found.line, character: found.character } : null
 }
 
 function hoverAt(event, editor) {
@@ -166,7 +171,7 @@ function hoverAt(event, editor) {
     endHover()
     return
   }
-  const symbol = symbolAtOffset(pos)
+  const symbol = symbolAtOffset(editor.state.doc, pos)
   if (!symbol) {
     endHover()
     return
@@ -190,7 +195,7 @@ const domEvents = EditorView.domEventHandlers({
   mousedown(event, editor) {
     if (!(event.ctrlKey || event.metaKey) || event.button !== 0) return false
     const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY })
-    const symbol = pos == null ? null : symbolAtOffset(pos)
+    const symbol = pos == null ? null : symbolAtOffset(editor.state.doc, pos)
     if (!symbol) return false
     event.preventDefault()
     emit('symbol', symbol)
@@ -200,7 +205,7 @@ const domEvents = EditorView.domEventHandlers({
     // 任意位置都出菜单，命中的符号一并带上。
     event.preventDefault()
     const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY })
-    const symbol = pos == null ? null : symbolAtOffset(pos)
+    const symbol = pos == null ? null : symbolAtOffset(editor.state.doc, pos)
     emit('menu', {
       path: props.path,
       word: symbol ? symbol.word : '',
@@ -217,10 +222,17 @@ const domEvents = EditorView.domEventHandlers({
   },
 })
 
+function abortCompletion() {
+  if (!completeAbort) return
+  completeAbort.abort()
+  completeAbort = null
+}
+
 function completeAt(args) {
   if (!props.complete) return Promise.resolve(null)
   // 一有新的输入就让在途请求作废，哪怕防抖还没到点。
   requests.cancel()
+  abortCompletion()
   if (pendingResolve) {
     pendingResolve(null)
     pendingResolve = null
@@ -230,21 +242,29 @@ function completeAt(args) {
     pendingResolve = resolve
     debounceTimer = setTimeout(async () => {
       pendingResolve = null
+      const controller = typeof AbortController === 'function' ? new AbortController() : null
+      completeAbort = controller
       try {
-        resolve(await requests.run(() => props.complete(args)))
+        const payload = controller ? { ...args, signal: controller.signal } : args
+        resolve(await requests.run(() => props.complete(payload)))
       } catch (err) {
         resolve(null)
+      } finally {
+        if (completeAbort === controller) completeAbort = null
       }
-    }, 150)
+    }, 220)
   })
 }
 
 async function completionSource(context) {
   // 插件补全不依赖语言服务器，只要有语言处理就算候选。
-  if (!handlerOf(props.path).cmLanguage(props.path)) return null
-  const text = currentText()
-  const anchor = completionAnchor(text, context.pos)
+  if (!view || !handlerOf(props.path).cmLanguage(props.path)) return null
+  const doc = view.state.doc
+  const line = doc.lineAt(context.pos)
+  const local = completionAnchor(line.text, context.pos - line.from)
+  const anchor = { ...local, from: line.from + local.from }
   if (!context.explicit && (!anchor || (anchor.empty && !anchor.trigger))) return null
+  const text = doc.toString()
   const at = positionOf(context.pos)
   const data = await completeAt({
     path: props.path,
@@ -256,7 +276,7 @@ async function completionSource(context) {
   if (!data || !Array.isArray(data.items) || !data.items.length) return null
   return {
     from: anchor.from,
-    options: completionOptions(data.items, text),
+    options: completionOptions(data.items, { text, doc }),
     validFor: /[\p{L}\p{N}_$@.-]*/u,
   }
 }
@@ -271,7 +291,8 @@ async function formatDocument() {
     notify('当前文件没有可用的格式化工具')
     return
   }
-  const text = currentText()
+  const doc = view.state.doc
+  const text = doc.toString()
   let data = null
   try {
     data = await props.format({ path: props.path, text })
@@ -279,11 +300,11 @@ async function formatDocument() {
     notify(`格式化失败：${err && err.message ? err.message : '服务端没有响应'}`)
     return
   }
-  if (!snapshotMatches(view.state.doc.toString(), text)) return
+  if (view.state.doc !== doc && !view.state.doc.eq(doc)) return
   if (!data) return
   // 插件（Prettier）直接给整篇文本；语言服务器给区间改动。
   if (typeof data.text === 'string') {
-    if (data.text !== view.state.doc.toString()) {
+    if (data.text !== text) {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: data.text } })
     }
     return
@@ -387,7 +408,7 @@ function editorKeys() {
     bindings.push({
       key: rename,
       run(editor) {
-        const symbol = symbolAtOffset(editor.state.selection.main.head)
+        const symbol = symbolAtOffset(editor.state.doc, editor.state.selection.main.head)
         if (!symbol) return false
         emit('rename', symbol)
         return true
@@ -399,8 +420,6 @@ function editorKeys() {
 
 const updateListener = EditorView.updateListener.of((update) => {
   if (update.docChanged) {
-    const text = update.state.doc.toString()
-    if (text !== props.modelValue) emit('update:modelValue', text)
     emit('edit')
     scheduleDecorations(500)
   }
@@ -432,7 +451,7 @@ const DIFF_MARKERS = {
 }
 
 function diffEntry() {
-  return (props.diff && props.diff[props.path]) || null
+  return props.diff || null
 }
 
 function minimapMarks() {
@@ -498,12 +517,17 @@ async function runDecorations() {
   if (!view || typeof props.decorate !== 'function') return
   const seq = ++decorSeq
   const path = props.path
-  const text = view.state.doc.toString()
-  const line = view.state.doc.lineAt(view.state.selection.main.head).number
+  const doc = view.state.doc
+  const line = doc.lineAt(view.state.selection.main.head).number
   decorLine = line
   let spec = null
   try {
-    spec = await props.decorate(path, text, line)
+    spec = await props.decorate({
+      path,
+      textLength: doc.length,
+      line,
+      getText: () => doc.toString(),
+    })
   } catch (err) {
     console.warn('[idex] 插件装饰出错', err)
     return
@@ -514,14 +538,38 @@ async function runDecorations() {
 
 function applyDecorations(spec) {
   if (!view) return
-  const needGutter = !!(spec && spec.gutter && spec.gutter.length)
+  const next = spec || { lines: [], marks: [], gutter: [] }
+  const gutter = Array.isArray(next.gutter) ? next.gutter : []
+  const needGutter = gutter.length > 0
+  let reconfigured = false
   if (needGutter !== extGutterOn) {
     extGutterOn = needGutter
+    reconfigured = true
     view.dispatch({
       effects: extGutterConf.reconfigure(needGutter ? extGutterExtension : []),
     })
   }
-  pushExtDecorations(view, spec || { lines: [], marks: [], gutter: [] })
+  pushExtLineDecorations(view, next)
+  const countChanged = gutter.length !== lastGutterCount
+  const docChanged = lastGutterDoc !== view.state.doc
+  const listChanged = gutter !== lastGutter && (gutter.length > 0 || lastGutterCount > 0)
+  if (reconfigured || countChanged || docChanged || listChanged) {
+    pushExtGutterDecorations(view, gutter)
+    lastGutter = gutter
+    lastGutterDoc = view.state.doc
+    lastGutterCount = gutter.length
+  }
+}
+
+function minimapEnabled() {
+  return props.minimap && props.active
+}
+
+async function applyLanguage(path = props.path) {
+  const seq = ++languageSeq
+  const extension = await languageExtension(handlerOf(path), path)
+  if (seq !== languageSeq || !view || props.path !== path) return
+  view.dispatch({ effects: language.reconfigure(extension) })
 }
 
 function buildExtensions() {
@@ -529,14 +577,14 @@ function buildExtensions() {
     editorSetup,
     search(),
     appearance.of(editorThemeExtensions(uiTheme.editor)),
-    minimapConf.of(minimapExtension(props.minimap, minimapOptions())),
+    minimapConf.of(minimapExtension(minimapEnabled(), minimapOptions())),
     indentUnit.of('    '),
     keymapConf.of([Prec.high(keymap.of(findKeys())), keymap.of(editorKeys())]),
     lintGutter(),
     diffGutter(),
     extDecorationExtension,
     extGutterConf.of([]),
-    language.of(languageExtension(handlerOf(props.path), props.path)),
+    language.of([]),
     autocompletion({ override: [completionSource], activateOnTyping: true }),
     domEvents,
     updateListener,
@@ -552,6 +600,7 @@ onMounted(() => {
     parent: host.value,
     state: EditorState.create({ doc: String(props.modelValue ?? ''), extensions: buildExtensions() }),
   })
+  applyLanguage()
   pushMarkers(view, props.markers)
   setCollapsedRanges(props.collapsedRanges)
   scheduleDecorations()
@@ -566,6 +615,9 @@ onBeforeUnmount(() => {
   clearTimeout(decorTimer)
   decorSeq += 1
   requests.cancel()
+  abortCompletion()
+  languageSeq += 1
+  findCtl.dispose()
   if (pendingResolve) pendingResolve(null)
   view?.destroy()
   view = null
@@ -588,7 +640,7 @@ watch(
     view.dispatch({
       effects: [
         appearance.reconfigure(editorThemeExtensions(uiTheme.editor)),
-        minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
+        minimapConf.reconfigure(minimapExtension(minimapEnabled(), minimapOptions())),
       ],
     })
   }
@@ -651,11 +703,11 @@ watch(
 )
 
 watch(
-  () => [props.minimap, props.minimapWidth, props.minimapTextOpacity, props.minimapRow, props.minimapSyntax],
+  () => [props.minimap, props.minimapWidth, props.minimapTextOpacity, props.minimapRow, props.minimapSyntax, props.active],
   () => {
     if (!view) return
     view.dispatch({
-      effects: minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
+      effects: minimapConf.reconfigure(minimapExtension(minimapEnabled(), minimapOptions())),
     })
   }
 )
@@ -664,11 +716,9 @@ watch(
   () => props.path,
   () => {
     if (!view) return
+    applyLanguage()
     view.dispatch({
-      effects: [
-        language.reconfigure(languageExtension(handlerOf(props.path), props.path)),
-        minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
-      ],
+      effects: minimapConf.reconfigure(minimapExtension(minimapEnabled(), minimapOptions())),
     })
   }
 )
@@ -684,7 +734,7 @@ watch(
     view.dispatch({
       effects: [
         refreshDiff.of(null),
-        minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
+        minimapConf.reconfigure(minimapExtension(minimapEnabled(), minimapOptions())),
       ],
     })
   }
@@ -790,6 +840,22 @@ function setCollapsedRanges(ranges) {
   view.dispatch({ effects })
 }
 
+function getText() {
+  return view ? view.state.doc.toString() : String(props.modelValue ?? '')
+}
+
+function getDoc() {
+  return view ? view.state.doc : null
+}
+
+function setText(value) {
+  if (!view) return false
+  const text = String(value ?? '')
+  if (view.state.doc.toString() === text) return true
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
+  return true
+}
+
 defineExpose({
   locate,
   resetScroll,
@@ -798,6 +864,9 @@ defineExpose({
   setCollapsedRanges,
   selection,
   applyEdit,
+  getText,
+  getDoc,
+  setText,
 })
 </script>
 

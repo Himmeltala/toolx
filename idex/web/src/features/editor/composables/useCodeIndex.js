@@ -53,6 +53,7 @@ export function useCodeIndex({
   const hoverTip = reactive({ on: false, x: 0, y: 0, text: '' })
   const hoverCache = new Map()
   let hoverSeq = 0
+  let hoverController = null
 
   const languageLabel = computed(() => {
     const path = activePath.value
@@ -110,24 +111,36 @@ export function useCodeIndex({
     return { path, line: line + 1, column: character + 1 }
   }
 
-  // 按住 Ctrl 悬浮的位置有没有定义：按文件与行列缓存，问过的不再问。
+  function defineKey(path, editor, line, character) {
+    return `${path}\u0000${editor.session ?? 0}\u0000${editor.revision ?? 0}\u0000${line}\u0000${character}`
+  }
+
+  // 按住 Ctrl 悬浮问过的结果按位置缓存，随后的点击直接复用，不再问第二遍。
   const defineCache = new Map()
   async function canDefine({ path, line, character }) {
     if (!path || !handlerOf(path).server || lspClosed(path)) return false
     const editor = editorOf(path)
     if (!editor) return false
-    const key = `${path}\u0000${editor.session ?? 0}\u0000${editor.revision ?? 0}\u0000${line}\u0000${character}`
+    const key = defineKey(path, editor, line, character)
     let pending = defineCache.get(key)
     if (!pending) {
-      pending = client
-        .definition(wsId(), path, editor.text, line, character)
-        .then((data) => !!((data && data.locations) || []).length)
-        .catch(() => false)
+      pending = client.definition(wsId(), path, editor.text, line, character)
       defineCache.set(key, pending)
       // 记多了先丢最早的一条，够平时浏览用。
       if (defineCache.size > 300) defineCache.delete(defineCache.keys().next().value)
     }
-    return pending
+    try {
+      const data = await pending
+      return !!((data && data.locations) || []).length
+    } catch (err) {
+      return false
+    }
+  }
+
+  function definitionOf(path, editor, line, character) {
+    const hit = defineCache.get(defineKey(path, editor, line, character))
+    if (hit) return hit
+    return client.definition(wsId(), path, editor.text, line, character)
   }
 
   // Ctrl+点击取到的词去问语言服务器：一条直接跳，多条列出来选，零条或出错在顶栏说明。
@@ -141,7 +154,7 @@ export function useCodeIndex({
     }
     defining.value = true
     try {
-      const data = await client.definition(wsId(), path, editor.text, line, character)
+      const data = await definitionOf(path, editor, line, character)
       const list = (data && data.locations) || []
       if (!list.length) {
         flash(`没找到「${word}」的定义`)
@@ -331,7 +344,13 @@ export function useCodeIndex({
     )
   }
 
-  // 悬停先问插件，再问语言服务器。
+  function abortHover() {
+    if (!hoverController) return
+    hoverController.abort()
+    hoverController = null
+  }
+
+  // 悬停先问插件，再问语言服务器；换位置或移出时中止上一份请求。
   function onHover({ path, line, character, x, y }) {
     if (path !== activePath.value) return
     if (!serverReady.value && !hoverProvider) return
@@ -342,25 +361,44 @@ export function useCodeIndex({
     const top = Math.max(8, Math.min(y + 14, window.innerHeight - 228))
     const cached = hoverCache.get(key)
     if (cached !== undefined) {
-      if (!cached) return
+      abortHover()
+      if (!cached) {
+        hoverTip.on = false
+        return
+      }
       Object.assign(hoverTip, { on: true, x: left, y: top, text: cached })
       return
     }
+    abortHover()
     const seq = ++hoverSeq
+    const snapshot = editor.text
     Object.assign(hoverTip, { on: true, x: left, y: top, text: '读取悬停…' })
     const run = async () => {
       let text = ''
       if (hoverProvider) {
         try {
-          text = await hoverProvider({ path, text: editor.text, line, character })
+          text = await hoverProvider({ path, text: snapshot, line, character })
         } catch (err) {
           text = ''
         }
       }
       if (seq !== hoverSeq) return
       if (!text && serverReady.value) {
-        const data = await client.hover(wsId(), path, editor.text, line, character)
-        text = (data && data.hover && data.hover.text) || ''
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        hoverController = controller
+        try {
+          const data = await client.hover(
+            wsId(),
+            path,
+            snapshot,
+            line,
+            character,
+            controller ? { signal: controller.signal } : {},
+          )
+          text = (data && data.hover && data.hover.text) || ''
+        } finally {
+          if (hoverController === controller) hoverController = null
+        }
       }
       if (seq !== hoverSeq) return
       hoverCache.set(key, text)
@@ -372,6 +410,7 @@ export function useCodeIndex({
       hoverTip.text = text
     }
     run().catch((err) => {
+      if (err && err.name === 'AbortError') return
       if (seq === hoverSeq) {
         hoverTip.on = false
         flash(err.message)
@@ -381,6 +420,7 @@ export function useCodeIndex({
 
   function onHoverEnd({ path } = {}) {
     if (path && path !== activePath.value) return
+    abortHover()
     hoverSeq += 1
     hoverTip.on = false
   }
@@ -393,7 +433,8 @@ export function useCodeIndex({
       flash('先打开一个文件')
       return
     }
-    const symbol = symbolAt(editor.text, offsetOf(editor.text, caret.line, caret.column))
+    const text = editor.text
+    const symbol = symbolAt(text, offsetOf(text, caret.line, caret.column))
     if (!symbol) {
       flash('光标不在标识符上')
       return
@@ -425,6 +466,7 @@ export function useCodeIndex({
   }
 
   function dispose() {
+    abortHover()
     hoverSeq += 1
     hoverCache.clear()
   }

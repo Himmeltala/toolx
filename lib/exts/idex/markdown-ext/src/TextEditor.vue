@@ -18,7 +18,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { highlightCode } from '@toolx/web-shared/highlight'
 import EditorPane from './EditorPane.vue'
 
@@ -37,8 +37,43 @@ const paneRef = ref(null)
 const text = computed(() =>
   props.modelValue.endsWith('\n') ? props.modelValue.slice(0, -1) : props.modelValue,
 )
-const highlighted = computed(() => highlightCode(text.value, props.language))
-const lineCount = computed(() => props.modelValue.split('\n').length)
+
+// 小文档实时着色；大文档在停顿后着色，打字期间先显示纯文本，避免每个按键重排整篇。
+const SYNC_HIGHLIGHT_LIMIT = 20 * 1024
+const MAX_HIGHLIGHT_LIMIT = 200 * 1024
+const HIGHLIGHT_DELAY = 180
+const highlighted = shallowRef('')
+let highlightTimer = 0
+
+function scheduleHighlight() {
+  clearTimeout(highlightTimer)
+  highlightTimer = 0
+  const value = text.value
+  if (value.length <= SYNC_HIGHLIGHT_LIMIT) {
+    highlighted.value = value ? highlightCode(value, props.language) : ''
+    return
+  }
+  highlighted.value = ''
+  if (value.length > MAX_HIGHLIGHT_LIMIT) return
+  highlightTimer = setTimeout(() => {
+    highlightTimer = 0
+    highlighted.value = text.value ? highlightCode(text.value, props.language) : ''
+  }, HIGHLIGHT_DELAY)
+}
+
+watch([text, () => props.language], scheduleHighlight, { immediate: true })
+onBeforeUnmount(() => clearTimeout(highlightTimer))
+
+function countLines(value) {
+  const source = String(value || '')
+  let count = 1
+  for (let i = 0; i < source.length; i += 1) {
+    if (source.charCodeAt(i) === 10) count += 1
+  }
+  return count
+}
+
+const lineCount = computed(() => countLines(props.modelValue))
 
 defineExpose({
   resetScroll: () => paneRef.value?.resetScroll(),

@@ -12,7 +12,8 @@ import { RangeSet, StateEffect, StateField } from '@codemirror/state'
 import { lazyComponentOf } from '../../extensions/lib/lazyComponent.js'
 import { Decoration, EditorView, GutterMarker, WidgetType, gutter } from '@codemirror/view'
 
-const setExtDecorations = StateEffect.define()
+const setExtLineDecorations = StateEffect.define()
+const setExtGutterDecorations = StateEffect.define()
 
 function lineAt(doc, number) {
   const value = Math.min(Math.max(Number(number) || 1, 1), doc.lines)
@@ -158,7 +159,7 @@ const extDecorationField = StateField.define({
   update(value, tr) {
     let next = value.map(tr.changes)
     for (const effect of tr.effects) {
-      if (effect.is(setExtDecorations)) next = effect.value.decor
+      if (effect.is(setExtLineDecorations)) next = effect.value
     }
     return next
   },
@@ -171,11 +172,24 @@ const extGutterField = StateField.define({
     // 行列随文档变动后原来的行号不再准，等下一次推送重建。
     if (tr.docChanged) return new Map()
     for (const effect of tr.effects) {
-      if (effect.is(setExtDecorations)) return effect.value.gutter
+      if (effect.is(setExtGutterDecorations)) return effect.value
     }
     return value
   },
 })
+
+// gutter 标记按插件给的规格对象缓存，重绘可见行时不必每次新建。
+const gutterMarkCache = new WeakMap()
+
+function gutterMarkOf(spec) {
+  if (!spec || typeof spec !== 'object') return new ExtGutterMark(spec)
+  let mark = gutterMarkCache.get(spec)
+  if (!mark) {
+    mark = new ExtGutterMark(spec)
+    gutterMarkCache.set(spec, mark)
+  }
+  return mark
+}
 
 // 装饰与 gutter 都挂在两个状态字段上；gutter 由编辑器按需重配置。
 export const extDecorationExtension = [extDecorationField]
@@ -187,15 +201,14 @@ export const extGutterExtension = [
     lineMarker(editor, block) {
       const number = editor.state.doc.lineAt(block.from).number
       const spec = editor.state.field(extGutterField).get(number)
-      return spec ? new ExtGutterMark(spec) : null
+      return spec ? gutterMarkOf(spec) : null
     },
   }),
 ]
 
-// 把插件给的 { lines, marks, gutter } 换算成 CodeMirror 的装饰集；行号越界时夹回文档范围。
-export function buildDecorationSet(doc, spec) {
+// 把插件给的行样式、行尾文字与区间标记换算成 CodeMirror 的行内装饰集；行号越界时夹回文档范围。
+export function buildLineDecorations(doc, spec) {
   const ranges = []
-  const gutterMap = new Map()
 
   for (const item of (spec && spec.lines) || []) {
     if (!item) continue
@@ -232,19 +245,49 @@ export function buildDecorationSet(doc, spec) {
     ranges.push(Decoration.mark(attrs).range(line.from + from, line.from + to))
   }
 
+  return ranges.length ? Decoration.set(ranges, true) : RangeSet.empty
+}
+
+// gutter 标记按行号收；越界行夹回文档范围。
+export function buildGutterMap(doc, spec) {
+  const gutterMap = new Map()
   for (const item of (spec && spec.gutter) || []) {
     if (!item) continue
     const number = lineAt(doc, item.line).number
     gutterMap.set(number, item)
   }
+  return gutterMap
+}
 
-  const decor = ranges.length ? Decoration.set(ranges, true) : RangeSet.empty
-  return { decor, gutter: gutterMap }
+// 把插件给的 { lines, marks, gutter } 换算成 CodeMirror 的装饰集；行号越界时夹回文档范围。
+export function buildDecorationSet(doc, spec) {
+  return {
+    decor: buildLineDecorations(doc, spec),
+    gutter: buildGutterMap(doc, spec),
+  }
+}
+
+// 推给编辑器：行内装饰走一个事务，gutter 数据单独走一个事务，光标换行时不用重建整列。
+export function pushExtLineDecorations(view, spec) {
+  if (!view) return
+  const decor = buildLineDecorations(view.state.doc, spec)
+  view.dispatch({ effects: setExtLineDecorations.of(decor) })
+}
+
+export function pushExtGutterDecorations(view, gutter) {
+  if (!view) return
+  const map = buildGutterMap(view.state.doc, { gutter: gutter || [] })
+  view.dispatch({ effects: setExtGutterDecorations.of(map) })
 }
 
 // 推给编辑器：一次事务里换掉整套装饰与 gutter 数据。
 export function pushExtDecorations(view, spec) {
   if (!view) return
   const built = buildDecorationSet(view.state.doc, spec)
-  view.dispatch({ effects: setExtDecorations.of(built) })
+  view.dispatch({
+    effects: [
+      setExtLineDecorations.of(built.decor),
+      setExtGutterDecorations.of(built.gutter),
+    ],
+  })
 }

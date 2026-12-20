@@ -227,29 +227,65 @@ export function createEditorApi(host) {
     }
   }
 
+  // 单插件结果不超过上限时原样返回，保留数组引用给编辑器判断 gutter 有没有变。
+  const DECORATION_LIMIT = 2000
+  const cappedCache = new WeakMap()
+  function capList(list) {
+    if (list.length <= DECORATION_LIMIT) return list
+    let capped = cappedCache.get(list)
+    if (!capped) {
+      capped = list.slice(0, DECORATION_LIMIT)
+      cappedCache.set(list, capped)
+    }
+    return capped
+  }
+
+  function combineChunks(chunks) {
+    if (!chunks.length) return []
+    if (chunks.length === 1) return capList(chunks[0])
+    const out = []
+    for (const chunk of chunks) {
+      for (let i = 0; i < chunk.length && out.length < DECORATION_LIMIT; i += 1) {
+        out.push(chunk[i])
+      }
+      if (out.length >= DECORATION_LIMIT) break
+    }
+    return out
+  }
+
   // 编辑器装饰：行、区间与 gutter 三类，按顺序取各插件的结果再合并。
   async function decorations(ctx, enabled) {
-    const out = { lines: [], marks: [], gutter: [] }
+    const { getText, ...base } = ctx || {}
+    const chunks = { lines: [], marks: [], gutter: [] }
     for (const { extension, value: provide } of host.contributions('editor.decorations', enabled)) {
       if (typeof provide !== 'function') continue
       try {
-        const data = await provide({
-          ...ctx,
+        const viewCtx = {
+          ...base,
           settings: host.settingsOf(extension),
           services: extensionServicesFor(extension.id),
-        })
-        for (const key of Object.keys(out)) {
-          if (data && Array.isArray(data[key])) out[key].push(...data[key])
+        }
+        if (typeof getText === 'function') {
+          Object.defineProperty(viewCtx, 'text', {
+            enumerable: true,
+            configurable: true,
+            get: getText,
+          })
+        }
+        const data = await provide(viewCtx)
+        for (const key of Object.keys(chunks)) {
+          if (data && Array.isArray(data[key]) && data[key].length) chunks[key].push(data[key])
         }
       } catch (err) {
         console.warn(`[idex] 插件 ${extension.id} 的装饰提供者出错`, err)
       }
     }
     // 一次画太多会把编辑器拖住，三类各封顶。
-    out.lines = out.lines.slice(0, 2000)
-    out.marks = out.marks.slice(0, 2000)
-    out.gutter = out.gutter.slice(0, 2000)
-    return out
+    return {
+      lines: combineChunks(chunks.lines),
+      marks: combineChunks(chunks.marks),
+      gutter: combineChunks(chunks.gutter),
+    }
   }
 
   return {

@@ -58,7 +58,7 @@
           {{ editor.headAction }}
         </v-btn>
       </template>
-      <template #editor="{ value, update, register }">
+      <template #editor="{ value, update, register, touch }">
         <CodeEditorShell
           :model-value="value"
           @update:model-value="update"
@@ -70,13 +70,15 @@
           :minimap-syntax="editor.settings.minimapSyntax"
           :register="register"
           :markers="editor.markers"
+          :diff="editor.diff"
+          :active="editor.active"
           :can-define="editor.canDefine"
           v-bind="editor.viewProps"
           @definition="emit('definition', $event)"
           @menu="emit('menu', $event)"
           @rename="emit('rename', $event)"
           @caret="emit('caret', $event)"
-          @edit="emit('edit', $event)"
+          @edit="touch(); emit('edit', $event)"
           @hover="emit('hover', $event)"
           @hover-end="emit('hover-end')"
           @diffhunk="emit('diffhunk', $event)"

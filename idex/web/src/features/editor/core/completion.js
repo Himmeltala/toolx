@@ -50,11 +50,21 @@ export function textEditChanges(snapshot, current, edit, fallback) {
   return { from, to, insert: String(edit.newText ?? fallback ?? '') }
 }
 
-function applyTextEdit(item, snapshot) {
+function applyTextEdit(item, snapshot, snapshotDoc) {
   const edit = item.textEdit
   return (view, _completion, from, to) => {
-    const text = view.state.doc.toString()
-    const change = textEditChanges(snapshot, text, edit, insertTextOf(item))
+    const doc = view.state.doc
+    let current
+    if (snapshotDoc) {
+      if (doc === snapshotDoc) current = snapshot
+      else if (doc.length !== snapshot.length) current = null
+      else current = doc.toString()
+    } else {
+      current = doc.toString()
+    }
+    const change = current === null
+      ? null
+      : textEditChanges(snapshot, current, edit, insertTextOf(item))
     try {
       if (!change) {
         view.dispatch({ changes: { from, to, insert: insertTextOf(item) } })
@@ -109,6 +119,10 @@ function applyInsertText(item) {
 }
 
 export function completionOptions(items, snapshot = '') {
+  const snapshotText = typeof snapshot === 'string'
+    ? snapshot
+    : String((snapshot && snapshot.text) ?? '')
+  const snapshotDoc = snapshot && typeof snapshot === 'object' ? snapshot.doc || null : null
   return (items || [])
     .filter((item) => item && item.label && !item.additionalTextEdits)
     .map((item) => {
@@ -119,7 +133,7 @@ export function completionOptions(items, snapshot = '') {
       if (item.detail) option.detail = String(item.detail)
       const info = documentationText(item.documentation)
       if (info) option.info = info
-      if (item.textEdit) option.apply = applyTextEdit(item, snapshot)
+      if (item.textEdit) option.apply = applyTextEdit(item, snapshotText, snapshotDoc)
       else if (item.insertText && item.insertText !== item.label) {
         option.apply = applyInsertText(item)
       }

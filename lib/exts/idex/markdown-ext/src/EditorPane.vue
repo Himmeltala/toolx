@@ -9,7 +9,9 @@
 <template>
   <div class="edit-body">
     <div ref="gutterRef" class="gutter" aria-hidden="true">
-      <div v-for="n in lineCount" :key="n" class="ln" :class="markerClass(n)">{{ n }}</div>
+      <div v-if="visibleRange.start > 1" :style="{ height: topPad }" />
+      <div v-for="n in visibleLines" :key="n" class="ln" :class="markerClass(n)">{{ n }}</div>
+      <div v-if="visibleRange.end < lineCount" :style="{ height: bottomPad }" />
     </div>
     <div class="edit-stage">
       <div
@@ -23,6 +25,7 @@
         ref="editorRef"
         :value="modelValue"
         class="editor"
+        :class="{ plain: !highlighted }"
         wrap="off"
         spellcheck="false"
         @input="onInput"
@@ -38,7 +41,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -61,10 +64,29 @@ const caretLine = ref(0)
 const scrollTop = ref(0)
 const lineHeight = ref(20)
 const padTop = ref(10)
+const viewportHeight = ref(600)
 const lineStyle = computed(() => ({
   top: `${padTop.value + caretLine.value * lineHeight.value - scrollTop.value}px`,
   height: `${lineHeight.value}px`,
 }))
+
+// 行号列只渲染视口附近的行，长文档不用为每一行建 DOM 节点。
+const OVERSCAN = 8
+const visibleRange = computed(() => {
+  const lh = lineHeight.value || 20
+  const first = Math.floor(Math.max(0, scrollTop.value - padTop.value) / lh) + 1
+  const last = Math.ceil((scrollTop.value + viewportHeight.value - padTop.value) / lh)
+  const start = Math.max(1, first - OVERSCAN)
+  const end = Math.min(props.lineCount, Math.max(start, last + OVERSCAN))
+  return { start, end }
+})
+const visibleLines = computed(() => {
+  const list = []
+  for (let n = visibleRange.value.start; n <= visibleRange.value.end; n += 1) list.push(n)
+  return list
+})
+const topPad = computed(() => `${(visibleRange.value.start - 1) * lineHeight.value}px`)
+const bottomPad = computed(() => `${Math.max(0, props.lineCount - visibleRange.value.end) * lineHeight.value}px`)
 
 function measure() {
   const el = editorRef.value
@@ -72,7 +94,12 @@ function measure() {
   const style = getComputedStyle(el)
   lineHeight.value = parseFloat(style.lineHeight) || 20
   padTop.value = parseFloat(style.paddingTop) || 10
+  viewportHeight.value = el.clientHeight || viewportHeight.value
 }
+
+onMounted(() => {
+  nextTick(measure)
+})
 
 // 数光标前的回车个数；有选区时算光标所在的那一头。
 function syncCaret() {
@@ -118,6 +145,7 @@ function syncScroll(el) {
 function onScroll(event) {
   syncScroll(event.target)
   scrollTop.value = event.target.scrollTop
+  viewportHeight.value = event.target.clientHeight || viewportHeight.value
 }
 
 // 编辑框里 Tab 插入四个空格，而不是把焦点移走。

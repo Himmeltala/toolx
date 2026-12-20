@@ -63,7 +63,7 @@
             @mode-change="rememberViewMode"
             @saved="onSaved"
             @dirty="setDirty"
-            @edit="onEdit"
+            @edit="onEditorEdit"
             @definition="onDefinition"
             @menu="openSymbolMenu"
             @rename="openRename"
@@ -162,6 +162,14 @@
     />
 
 
+    <input
+      ref="uploadInput"
+      type="file"
+      multiple
+      class="upload-input"
+      @change="onUploadPicked"
+    />
+
     <Transition name="upload-pop">
       <div v-if="uploads.length" class="upload-panel">
         <div class="upload-head">
@@ -198,7 +206,7 @@
       :rows="propsRows"
     />
 
-    <GotoLineDialog v-model="gotoOpen" :initial="caret.line || 1" @submit="submitGotoLine" />
+    <GotoLineDialog v-model="gotoOpen" :initial="gotoInitial" @submit="submitGotoLine" />
 
     <HoverDialog v-model="hoverAsk.on" :word="hoverAsk.word" :text="hoverAsk.text" />
 
@@ -305,7 +313,7 @@ import { dirName } from '../../../utils/format'
 import { usePreferencesStore } from '../../../stores/preferences'
 import { useSettingsStore } from '../../../stores/settings'
 import { useExtensionsStore } from '../../../stores/extensions'
-import { useEditorSettings, useShortcutBindings, useViewSettings } from '../../settings/composables/useSettings'
+import { useEditorSettings, useExplorerSettings, useShortcutBindings, useViewSettings } from '../../settings/composables/useSettings'
 import { useSplitPane } from '@toolx/web-shared/split'
 
 const props = defineProps({
@@ -353,28 +361,59 @@ const {
   kept,
   refreshDiagnostics: (path) => refreshDiagnostics(path),
   // 读完文件记下这一代已核对；组合式函数在后面创建，回调到时才用到。
-  onLoaded: (path) => diskSync.markSynced(path),
+  onLoaded: (path) => {
+    diskSync.markSynced(path)
+    refreshStatusbarNow()
+  },
   // 每次跳走前记下当前位置，鼠标侧键与 Ctrl+G 跳行都靠这份历史回去。
   onNavigate: recordNav,
   position: currentPos,
 })
-function editorPane(tab) {
+// 空标记与按路径隔离的差异、活动状态：一个页签的更新不牵动其余页签的编辑器。
+const EMPTY_MARKERS = {}
+const paneCache = new Map()
+
+function buildEditorPane(path) {
+  const tab = tabOf(tabs.value, path)
+  const active = path === activePath.value
   return {
     rootName: rootName.value,
     loader: loadFile,
     saver: saveFile,
     beforeSave: beforeSaveFile,
     // 视图偏好按处理器 id 记，核心不认识具体插件提供了哪些模式。
-    initialMode: preferences.viewModeOf(fileHandlerOf(tab.path, fileHandlers.value).id),
+    initialMode: preferences.viewModeOf(fileHandlerOf(path, fileHandlers.value).id),
     handlers: fileHandlers.value,
     settings: editorSettings.value,
-    markers: markers.value,
+    markers: active ? markers.value : EMPTY_MARKERS,
+    diff: diffCache.value[path] || null,
+    active,
     canDefine,
     viewProps: editorViewProps.value,
-    headAction: viewerFor(tab) ? viewerLabel(tab) : '',
+    headAction: tab && viewerFor(tab) ? viewerLabel(tab) : '',
     setEditor,
   }
 }
+
+function editorPane(tab) {
+  const path = tab.path
+  let holder = paneCache.get(path)
+  if (!holder) {
+    holder = computed(() => buildEditorPane(path))
+    paneCache.set(path, holder)
+  }
+  return holder.value
+}
+
+watch(
+  () => tabs.value.map((tab) => tab.path).join('\u0000'),
+  () => {
+    const alive = new Set(tabs.value.map((tab) => tab.path))
+    for (const key of [...paneCache.keys()]) {
+      if (!alive.has(key)) paneCache.delete(key)
+    }
+  },
+)
 // 预览切回源码的页签；不改源码的类型一直走预览。
 const sourceView = reactive(new Set())
 // 状态栏的光标位置留在这一侧，代码索引那边只读它。
@@ -451,20 +490,30 @@ function capabilitiesOf(path) {
 
 const editorViewProps = computed(() => ({
   // 插件补全与语言服务器结果合并，同名的先留插件那条。
-  complete: async ({ path, text, line, character, trigger }) => {
+  complete: async ({ path, text, line, character, trigger, signal }) => {
+    // 超过预览上限的文件服务端本来就不做索引，不再发必然失败的全量请求。
+    if (text.length > viewSettings.value.previewMax) return { items: [] }
     const items = await editorHost.completions(
-      { path, text, line, character, trigger },
+      { path, text, line, character, trigger, signal },
       extensions.installed,
     )
     // 没装语言服务器时只给插件补全，不再发必然失败的请求。
     if (!capabilitiesOf(path).completion) return { items }
     try {
-      const data = await api.completion(props.ws.id, path, text, line, character, trigger)
+      const data = await api.completion(
+        props.ws.id,
+        path,
+        text,
+        line,
+        character,
+        trigger,
+        signal ? { signal } : {},
+      )
       const more = data && Array.isArray(data.items) ? data.items : []
       const seen = new Set(items.map((item) => item && item.label))
       return { items: [...items, ...more.filter((item) => item && !seen.has(item.label))] }
     } catch (err) {
-      // 语言服务器临时不可用不该拖累插件补全。
+      // 语言服务器临时不可用不该拖累插件补全；请求被取消时也不报错。
       return { items }
     }
   },
@@ -492,16 +541,17 @@ const editorViewProps = computed(() => ({
   },
   capabilities: capabilitiesOf,
   notice: (text) => flash(text),
-  diff: diffCache.value,
   // 插件装饰：行样式、行尾文字与 gutter，输入停下再由编辑器来问。
-  decorate: (path, text, line) =>
+  // 插件不读 text 时就不拼整份字符串，文本由 getText 懒取。
+  decorate: (payload) =>
     editorHost.decorations(
-      { wsId: props.ws.id, path, text, line },
+      { wsId: props.ws.id, ...payload },
       extensions.installed,
     ),
 }))
 
 const gotoOpen = ref(false)
+const gotoInitial = ref(1)
 // 诊断：当前文件的错误与警告，行号前的圆点与问题列表都用这份。
 const {
   problems,
@@ -563,6 +613,7 @@ const preferences = usePreferencesStore()
 const settings = useSettingsStore()
 const extensions = useExtensionsStore()
 const editorSettings = useEditorSettings()
+const explorerSettings = useExplorerSettings()
 const viewSettings = useViewSettings()
 const shortcuts = useShortcutBindings()
 
@@ -707,11 +758,15 @@ async function locate(path) {
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     break
   }
+  if (!explorerSettings.value.autoReveal) return
   if (searching.value) return
   await treeRef.value?.reveal(dirName(path))
   if (activePath.value !== path) return
   await nextTick()
-  treeRef.value?.scrollTo(path)
+  if (!treeRef.value?.scrollTo(path)) {
+    await nextTick()
+    treeRef.value?.scrollTo(path)
+  }
 }
 
 // 一键收起左树：只合上当前展开的目录，根那层留着，读过的目录还在缓存里。
@@ -840,6 +895,7 @@ function onPanelKey(event) {
 
 function openGotoLine() {
   if (!activePath.value) return
+  gotoInitial.value = caret.line || 1
   gotoOpen.value = true
 }
 
@@ -890,9 +946,17 @@ watch(activePath, (path) => {
   problems.value = []
   refreshDiagnostics(path)
   locate(path)
+  scheduleStatusbar(0)
   // 换到一个在外部被改过的页签：只打标记，点它才换内容。
   diskSync.markActiveStale()
 })
+
+watch(
+  () => explorerSettings.value.autoReveal,
+  (on) => {
+    if (on) locate(activePath.value)
+  },
+)
 
 // 其他页签要打开某个文件的某一行：消费一次，打开后清掉。
 let pendingSeq = 0
@@ -1157,22 +1221,42 @@ const statusbarEntries = computed(() =>
     .filter(({ value }) => value && value.id && (value.text || value.title || value.component)),
 )
 
-const activeEditorText = computed(() => {
-  // 实例挂上来之后才算得到内容；序号让它跟着登记变化重算。
-  editorVersion.value
+// 状态栏读的正文按停顿刷新，不让每个按键都触发整块面板与插件状态项重算。
+const statusbarText = ref('')
+const statusbarTick = ref(0)
+let statusbarTimer = 0
+
+function currentEditorText() {
   const path = activePath.value
   if (!path) return ''
   const editor = editorOf(path)
   return editor && editor.path ? editor.text : ''
-})
+}
 
-function statusbarContext(extensionId) {
+function refreshStatusbarNow() {
+  clearTimeout(statusbarTimer)
+  statusbarTimer = 0
+  statusbarText.value = currentEditorText()
+  statusbarTick.value += 1
+}
+
+function scheduleStatusbar(delay = 250) {
+  clearTimeout(statusbarTimer)
+  statusbarTimer = setTimeout(refreshStatusbarNow, delay)
+}
+
+function onEditorEdit(payload) {
+  onEdit(payload)
+  scheduleStatusbar(250)
+}
+
+function statusbarContext(extensionId, text = currentEditorText()) {
   const entry = statusbarEntries.value.find(({ extension }) => extension.id === extensionId)
   const editor = activePath.value ? editorOf(activePath.value) : null
   return {
     wsId: props.ws.id,
     path: activePath.value,
-    text: activeEditorText.value,
+    text,
     // 磁盘上的换行风格：编辑器草稿里已经统一成 \n。
     newline: editor && editor.newline ? editor.newline : '',
     settings: entry ? extensionHost.settingsOf(entry.extension) : { get: () => undefined },
@@ -1180,10 +1264,11 @@ function statusbarContext(extensionId) {
   }
 }
 
-const statusbarItems = computed(() =>
-  statusbarEntries.value
+const statusbarItems = computed(() => {
+  statusbarTick.value
+  return statusbarEntries.value
     .map(({ extension, value }) => {
-      const ctx = statusbarContext(extension.id)
+      const ctx = statusbarContext(extension.id, statusbarText.value)
       try {
         const text = typeof value.text === 'function' ? value.text(ctx) : value.text
         const title = typeof value.title === 'function' ? value.title(ctx) : value.title
@@ -1203,7 +1288,19 @@ const statusbarItems = computed(() =>
         return null
       }
     })
-    .filter(Boolean),
+    .filter(Boolean)
+})
+
+watch(editorVersion, () => scheduleStatusbar(0))
+// 插件编辑器（如 Markdown）的改动不经过 CodeMirror 的 edit 事件，按文档版本刷新状态栏。
+watch(
+  () => {
+    editorVersion.value
+    const path = activePath.value
+    const editor = path ? editorOf(path) : null
+    return editor && editor.path ? editor.revision : 0
+  },
+  () => scheduleStatusbar(250),
 )
 
 function runStatusbarItem(item) {
@@ -1256,6 +1353,7 @@ function rememberSession() {
 }
 
 onBeforeUnmount(() => {
+  clearTimeout(statusbarTimer)
   rememberSession()
   setActiveEditorApi(null)
   window.removeEventListener('keydown', onPanelKey)
@@ -1280,6 +1378,9 @@ onBeforeUnmount(() => {
   outline-offset: -2px;
   border-radius: 4px;
   background: rgba(var(--v-theme-primary), 0.08);
+}
+.upload-input {
+  display: none;
 }
 .upload-pop-enter-active,
 .upload-pop-leave-active {

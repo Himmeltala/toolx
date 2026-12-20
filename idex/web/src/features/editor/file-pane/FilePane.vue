@@ -8,12 +8,7 @@
 -->
 <template>
   <section class="file-pane">
-    <FileHead
-      v-if="path"
-      :root-name="rootName"
-      :path="path"
-      :size="size"
-    >
+    <FileHead v-if="path">
       <template #actions>
         <!-- 调用方在文件头里补自己的动作，比如切回预览视图。 -->
         <slot name="head-actions" />
@@ -75,6 +70,7 @@
         :value="state.draft"
         :update="updateDraft"
         :register="registerView"
+        :touch="touchDraft"
         :path="path"
         :root-name="rootName"
         :size="size"
@@ -148,6 +144,9 @@ const emit = defineEmits([
   'diffhunk',
 ])
 const slots = useSlots()
+// 文档版本：缓存可定义、悬停这类按行列问过的结果时，编辑过就不能再命中旧答案。
+const session = nextFileSession()
+const revision = ref(0)
 
 const {
   path,
@@ -163,6 +162,9 @@ const {
   beforeSave: (path, text) => (
     typeof props.beforeSave === 'function' ? props.beforeSave(path, text) : text
   ),
+  version: revision,
+  liveDoc: () => liveViewDoc(),
+  liveText: () => liveViewText(),
 })
 const paneRef = ref(null)
 // 插槽里的编辑器自己注册实例方法；内置处理器则用 paneRef。
@@ -185,13 +187,12 @@ const MODE_EVENTS = ['definition', 'symbol', 'menu', 'rename', 'caret', 'edit', 
 const modeListeners = Object.fromEntries(
   MODE_EVENTS.map((name) => [
     name,
-    (payload) => emit(name, { path: path.value, ...(payload || {}) }),
+    (payload) => {
+      if (name === 'edit') revision.value += 1
+      emit(name, { path: path.value, ...(payload || {}) })
+    },
   ]),
 )
-
-// 文档版本：缓存可定义、悬停这类按行列问过的结果时，编辑过就不能再命中旧答案。
-const session = nextFileSession()
-const revision = ref(0)
 watch(() => state.draft, () => {
   revision.value += 1
 })
@@ -245,8 +246,24 @@ function registerView(view) {
   if (view) applyPendingView()
 }
 
+function liveViewDoc() {
+  const view = viewWith('getDoc')
+  return view ? view.getDoc() : null
+}
+
+function liveViewText() {
+  const view = viewWith('getText')
+  return view ? view.getText() : null
+}
+
+// 插槽里的 CodeMirror 不再每次按键回传全文；编辑事件只递增版本，让未保存状态与缓存重算。
+function touchDraft() {
+  revision.value += 1
+}
+
 function updateDraft(value) {
   state.draft = value == null ? '' : String(value)
+  revision.value += 1
 }
 
 function clearPendingView() {
@@ -367,13 +384,27 @@ watch(
 // 保存成功后把结果交给调用方：目录树里的文件大小、差异都要跟着刷新。
 async function save() {
   const target = path.value
+  const before = liveViewText()
+  if (before !== null && before !== state.draft) state.draft = before
   const data = await saveDraft()
-  if (data) emit('saved', { path: target, data })
+  if (data) {
+    const current = liveViewText()
+    // 保存前钩子改写了文本时，编辑器里还是旧内容，显式换上新文本。
+    if (before !== null && current === before && state.draft !== before) {
+      const view = viewWith('setText')
+      if (view) view.setText(state.draft)
+    }
+    emit('saved', { path: target, data })
+  }
   return data
 }
 
 function discard() {
+  if (state.saving) return
   discardDraft()
+  const view = viewWith('setText')
+  if (view) view.setText(state.base)
+  revision.value += 1
 }
 
 const leaveAsk = ref(false)
@@ -445,13 +476,21 @@ function cancelLeave() {
 }
 
 // 草稿原文的取出与放回：调用方换走时拿走，回来读完同一个文件再放回去。
-const text = computed(() => state.draft)
+const text = computed(() => {
+  revision.value
+  const live = liveViewText()
+  return live === null ? state.draft : live
+})
 // 打开或上次保存时的磁盘内容：调用方拿它判断文件有没有在外面被改过。
 const base = computed(() => state.base)
 // 磁盘上的换行风格；草稿内部统一按 \n。
 const newline = computed(() => state.newline)
 function restore(value) {
-  state.draft = value == null ? '' : String(value)
+  const next = value == null ? '' : String(value)
+  state.draft = next
+  const view = viewWith('setText')
+  if (view) view.setText(next)
+  revision.value += 1
 }
 
 onBeforeUnmount(() => answerLeave(false))

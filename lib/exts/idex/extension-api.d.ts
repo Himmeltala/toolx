@@ -108,7 +108,10 @@ export interface ExtensionServices {
 export interface ExtensionContext {
   wsId?: string
   path?: string
+  // 部分宿主按需取值，只有实际读到 ctx.text 时才拼整份文本。
   text?: string
+  // 当前文档长度；装饰提供者据此判断大小上限时不用读 ctx.text。
+  textLength?: number
   // 行号从 1 起；装饰提供者拿到的是光标所在行。
   line?: number
   character?: number

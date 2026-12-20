@@ -145,14 +145,14 @@ export const api = {
   // 新设置模型：只提交改过的点路径键，服务端整份校验后一次落盘。
   saveSettingValues: (values) => call('POST', '/settings', { values }),
   // 代码索引：把编辑框里这份文本和词的位置交给服务端的语言服务器。
-  definition: (ws, path, text, line, character) =>
-    call('POST', '/lsp/definition', { ws, path, text, line, character }),
+  definition: (ws, path, text, line, character, options = {}) =>
+    call('POST', '/lsp/definition', { ws, path, text, line, character }, options),
   // 右键菜单里的通用查询：definition / typeDefinition / implementation / references。
-  query: (ws, path, text, line, character, action) =>
-    call('POST', '/lsp/query', { ws, path, text, line, character, action }),
+  query: (ws, path, text, line, character, action, options = {}) =>
+    call('POST', '/lsp/query', { ws, path, text, line, character, action }, options),
   // 重命名：先预览要改哪些文件，确认后再落盘。
-  renamePreview: (ws, path, text, line, character, newName) =>
-    call('POST', '/lsp/rename', { ws, path, text, line, character, newName }),
+  renamePreview: (ws, path, text, line, character, newName, options = {}) =>
+    call('POST', '/lsp/rename', { ws, path, text, line, character, newName }, options),
   renameApply: (ws, path, text, line, character, newName) =>
     call('POST', '/lsp/rename-apply', { ws, path, text, line, character, newName }),
   lspStatus: () => call('GET', '/lsp/status'),
@@ -169,19 +169,22 @@ export const api = {
   addLog: (payload) => call('POST', '/logs', payload),
   clearLogs: () => call('POST', '/logs/clear', {}),
   // 整份文件的符号大纲。
-  symbols: (ws, path, text) => call('POST', '/lsp/symbols', { ws, path, text }),
+  symbols: (ws, path, text, options = {}) => call('POST', '/lsp/symbols', { ws, path, text }, options),
   workspaceSymbols: (ws, query) => call('POST', '/lsp/workspace-symbols', { ws, query }),
   // 悬停信息：类型、函数签名、文档摘要。
-  hover: (ws, path, text, line, character) =>
-    call('POST', '/lsp/hover', { ws, path, text, line, character }),
+  hover: (ws, path, text, line, character, options = {}) =>
+    call('POST', '/lsp/hover', { ws, path, text, line, character }, options),
   // 补全：带当前草稿全文与光标位置。
-  completion: (ws, path, text, line, character, trigger = '') =>
-    call('POST', '/lsp/completion', { ws, path, text, line, character, trigger }),
+  completion: (ws, path, text, line, character, trigger = '', options = {}) =>
+    call('POST', '/lsp/completion', { ws, path, text, line, character, trigger }, options),
   // 整份格式化：返回要替换的文本区间，由编辑器落进草稿。
-  format: (ws, path, text, tabSize = 4, insertSpaces = true) =>
-    call('POST', '/lsp/format', { ws, path, text, tabSize, insertSpaces }),
+  format: (ws, path, text, tabSize = 4, insertSpaces = true, options = {}) =>
+    call('POST', '/lsp/format', { ws, path, text, tabSize, insertSpaces }, options),
   // 诊断：把当前文本交给服务器，取它推回来的错误与警告。
-  diagnostics: (ws, path, text) => call('POST', '/lsp/diagnostics', { ws, path, text }),
+  diagnostics: (ws, path, text, options = {}) =>
+    call('POST', '/lsp/diagnostics', { ws, path, text }, options),
+  diagnosticsSnapshot: (ws, path, options = {}) =>
+    call('POST', '/lsp/diagnostics', { ws, path, reuse: true }, options),
   // 还原一块未暂存的改动：只认与当前工作区差异一字不差的块。
   restoreHunk: (ws, path, hunk) => call('POST', '/restore-hunk', { ws, path, hunk }),
   // 快速打开用的整份文件清单。

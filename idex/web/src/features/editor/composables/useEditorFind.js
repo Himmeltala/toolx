@@ -18,6 +18,7 @@ import {
 
 export function useEditorFind(getView) {
   const find = reactive({ open: false, text: '', replace: '', showReplace: false, count: '' })
+  let countTimer = 0
 
   function query() {
     return new SearchQuery({ search: find.text, replace: find.replace, caseSensitive: false })
@@ -38,11 +39,25 @@ export function useEditorFind(getView) {
     find.count = total ? `${total} 处` : '没找到'
   }
 
+  // 输入时先更新匹配高亮，计数等停顿后再数，不在每个按键上扫整篇文档。
+  function scheduleCount() {
+    clearTimeout(countTimer)
+    countTimer = setTimeout(() => {
+      countTimer = 0
+      updateCount()
+    }, 140)
+  }
+
   function refresh() {
     const view = getView()
     if (!view) return
     view.dispatch({ effects: setSearchQuery.of(query()) })
-    updateCount()
+    scheduleCount()
+  }
+
+  function dispose() {
+    clearTimeout(countTimer)
+    countTimer = 0
   }
 
   function open() {
@@ -57,6 +72,8 @@ export function useEditorFind(getView) {
   }
 
   function close() {
+    clearTimeout(countTimer)
+    countTimer = 0
     find.open = false
     find.showReplace = false
     const view = getView()
@@ -95,5 +112,5 @@ export function useEditorFind(getView) {
     refresh()
   }
 
-  return { find, open, close, step, replaceOne, replaceEvery, refresh }
+  return { find, open, close, step, replaceOne, replaceEvery, refresh, dispose }
 }

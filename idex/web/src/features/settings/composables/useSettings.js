@@ -64,6 +64,13 @@ export function useEditorSettings() {
   }))
 }
 
+export function useExplorerSettings() {
+  const settings = useSettingsStore()
+  return computed(() => ({
+    autoReveal: boolOf(settings, 'explorer.auto_reveal', true),
+  }))
+}
+
 export function useViewSettings() {
   const settings = useSettingsStore()
   return computed(() => ({

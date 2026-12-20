@@ -21,7 +21,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { ContextMenu, useToast } from '@toolx/web-shared/feedbacks'
 import { downloadBlob } from '@toolx/web-shared/files'
 import { formatTime } from '@toolx/web-shared/format'
@@ -41,7 +41,21 @@ const props = defineProps({
 
 const rootEl = ref(null)
 const bodyEl = ref(null)
-const html = computed(() => renderMarkdown(props.modelValue))
+const html = shallowRef(renderMarkdown(props.modelValue))
+let renderTimer = 0
+
+// 双栏编辑时每敲一个字都会改正文，等停顿后整篇重渲染预览。
+watch(
+  () => props.modelValue,
+  (value) => {
+    clearTimeout(renderTimer)
+    renderTimer = setTimeout(() => {
+      renderTimer = 0
+      html.value = renderMarkdown(value)
+    }, 150)
+  },
+)
+onBeforeUnmount(() => clearTimeout(renderTimer))
 useMermaid(bodyEl, html)
 
 function resetScroll() {

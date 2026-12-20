@@ -268,13 +268,30 @@ async function reloadDirs(keys) {
 }
 
 // 把某一行滚进视口：切换页签时左侧树跟着定位，行按路径找，不用拼选择器。
-function scrollTo(key) {
+// topInset 留给宿主的吸顶栏，避免目标行滚到吸顶栏下面看不见。
+function scrollTo(key, topInset = 0) {
   const rows = rootRef.value ? rootRef.value.querySelectorAll('[data-path]') : []
   for (const row of rows) {
     if (row.dataset.path !== key) continue
-    row.scrollIntoView({ block: 'nearest' })
-    return
+    let scroller = row.parentElement
+    while (scroller) {
+      const style = getComputedStyle(scroller)
+      if (/(auto|scroll)/.test(style.overflowY)) break
+      scroller = scroller.parentElement
+    }
+    if (!scroller) {
+      row.scrollIntoView({ block: 'nearest' })
+      return true
+    }
+    const box = scroller.getBoundingClientRect()
+    const rect = row.getBoundingClientRect()
+    const top = box.top + topInset
+    const bottom = box.bottom
+    if (rect.top < top) scroller.scrollTop -= top - rect.top
+    else if (rect.bottom > bottom) scroller.scrollTop += rect.bottom - bottom
+    return true
   }
+  return false
 }
 
 async function refreshAll() {

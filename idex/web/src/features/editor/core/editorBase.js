@@ -8,7 +8,7 @@
  */
 import { EditorState } from '@codemirror/state'
 import { EditorView, ViewPlugin } from '@codemirror/view'
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import { Language, ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { setDiagnostics } from '@codemirror/lint'
 import { highlightTree } from '@lezer/highlight'
 import { offsetAt } from './positions.js'
@@ -54,6 +54,9 @@ const MINIMAP_COLUMNS = 100
 const MINIMAP_ROW = 3
 // 超过这个长度不再解析语法树，按单色画，避免大文件拖慢重画。
 const MINIMAP_COLOR_LIMIT = 200 * 1024
+// 语法解析每次放进空闲时间的预算，超过就等下一轮继续。
+const SYNTAX_IDLE_BUDGET = 4
+const SYNTAX_IDLE_STEPS = 160
 
 // 从编辑器正在用的 HighlightStyle 直接建标签到颜色的映射，规则与编辑器完全同源。
 function highlighterOf(style) {
@@ -80,6 +83,31 @@ function highlighterOf(style) {
       return best ? best.color : ''
     },
   }
+}
+
+function requestIdle(callback) {
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    return { kind: 'idle', id: window.requestIdleCallback(callback, { timeout: 200 }) }
+  }
+  return { kind: 'timer', id: window.setTimeout(callback, 24) }
+}
+
+function cancelIdle(handle) {
+  if (!handle) return
+  if (handle.kind === 'idle') window.cancelIdleCallback(handle.id)
+  else window.clearTimeout(handle.id)
+}
+
+// 在按行起点偏移上二分查行下标，供语法着色把 token 偏移换成行号。
+function lineIndexOf(starts, count, offset) {
+  let low = 0
+  let high = count - 1
+  while (low < high) {
+    const mid = (low + high + 1) >> 1
+    if (starts[mid] <= offset) low = mid
+    else high = mid - 1
+  }
+  return low
 }
 
 // 自己画的代码地图：整份文档只在文档变化时压成一张画布，滚动只挪视口框。
@@ -126,16 +154,35 @@ class MinimapView {
     this.drag = false
     this.frame = 0
     this.timer = 0
+    this.resizeTimer = 0
+    this.scaleFrame = 0
+    this.boxFrame = 0
+    this.renderWidth = 0
+    this.renderHeight = 0
+    this.paintedWidth = 0
+    this.paintedHeight = 0
+    this.hasContent = false
+    this.contentDoc = null
+    this.docInfoDoc = null
+    this.docInfo = null
+    this.syntaxDoc = null
+    this.syntaxRuns = null
+    this.parsedDoc = null
+    this.parsedTree = null
+    this.parseHandle = null
+    this.parseSteps = 0
     this.dom = document.createElement('div')
     this.dom.className = 'cm-lite-minimap'
     this.dom.style.width = `${options.width || 72}px`
     this.canvas = document.createElement('canvas')
+    this.offscreen = document.createElement('canvas')
     this.box = document.createElement('div')
     this.box.className = 'cm-lite-minimap-view'
     this.dom.append(this.canvas, this.box)
     this.ctx = this.canvas.getContext('2d')
+    this.offscreenCtx = this.offscreen.getContext('2d')
     view.scrollDOM.insertBefore(this.dom, view.contentDOM.nextSibling)
-    this.onScroll = () => this.updateBox()
+    this.onScroll = () => this.scheduleBox()
     this.onDown = (event) => {
       this.drag = true
       this.jump(event)
@@ -151,13 +198,23 @@ class MinimapView {
     this.dom.addEventListener('mousedown', this.onDown)
     window.addEventListener('mousemove', this.onMove)
     window.addEventListener('mouseup', this.onUp)
-    this.observer = new ResizeObserver(() => this.schedule(0))
+    this.observer = new ResizeObserver(() => this.handleResize())
     this.observer.observe(view.scrollDOM)
     this.draw()
   }
 
   update(update) {
-    if (update.docChanged) this.schedule(120)
+    if (update.docChanged) {
+      this.cancelSyntaxParse()
+      this.parseSteps = 0
+      this.parsedDoc = null
+      this.parsedTree = null
+      this.syntaxDoc = null
+      this.syntaxRuns = null
+      this.docInfoDoc = null
+      this.docInfo = null
+      this.schedule(120)
+    }
   }
 
   // 打字时按最后一次改动重画，滚动不触发重画。
@@ -173,33 +230,202 @@ class MinimapView {
     }, delay)
   }
 
-  draw() {
-    if (!this.ctx || !this.dom.isConnected) return
+  // 画布尺寸没变就不动它，免得每帧重建位图。
+  resizeCanvas(canvas, width, height) {
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+  }
+
+  // 文档没变时只量出每行缩进与行起点，重画和改尺寸时不再逐行扫文本。
+  docInfoOf(doc) {
+    if (this.docInfoDoc === doc) return this.docInfo
+    const textLines = []
+    const textStarts = []
+    const textEnds = []
+    const lineStarts = []
+    const lineLengths = []
+    let offset = 0
+    let number = 0
+    for (const text of doc.iterLines()) {
+      lineStarts.push(offset)
+      lineLengths.push(text.length)
+      let start = 0
+      let end = text.length
+      while (start < end && (text[start] === ' ' || text[start] === '\t')) start += 1
+      while (end > start && text[end - 1] === ' ') end -= 1
+      if (end > start) {
+        textLines.push(number)
+        textStarts.push(start)
+        textEnds.push(end)
+      }
+      offset += text.length + 1
+      number += 1
+    }
+    this.docInfo = {
+      textLines,
+      textStarts,
+      textEnds,
+      lineStarts,
+      lineLengths,
+      lineCount: number,
+    }
+    this.docInfoDoc = doc
+    return this.docInfo
+  }
+
+  // 语法着色按文档缓存成行内区间；换文档才重新收集，解析交给空闲时间分段推进。
+  syntaxRunsOf(doc, info) {
+    if (this.syntaxDoc === doc) return this.syntaxRuns
+    const tree = this.parsedDoc === doc && this.parsedTree
+      ? this.parsedTree
+      : syntaxTree(this.view.state)
+    const lines = []
+    const starts = []
+    const ends = []
+    const colors = []
+    if (tree && tree.length) {
+      highlightTree(tree, this.highlighter, (from, to, color) => {
+        if (!color || to <= from) return
+        const startIdx = lineIndexOf(info.lineStarts, info.lineCount, from)
+        const endIdx = lineIndexOf(info.lineStarts, info.lineCount, Math.max(from, to - 1))
+        for (let number = startIdx; number <= endIdx; number += 1) {
+          const lineStart = info.lineStarts[number]
+          const lineLength = info.lineLengths[number]
+          const s = number === startIdx ? Math.max(0, from - lineStart) : 0
+          const e = number === endIdx ? Math.min(lineLength, to - lineStart) : lineLength
+          if (e > s) {
+            lines.push(number)
+            starts.push(s)
+            ends.push(e)
+            colors.push(color)
+          }
+        }
+      })
+    }
+    this.syntaxRuns = { lines, starts, ends, colors, count: lines.length }
+    this.syntaxDoc = doc
+    return this.syntaxRuns
+  }
+
+  // 已解析的语法树不够覆盖全文时，在空闲时间逐段推进，解析完再重画一次。
+  scheduleSyntaxParse(doc) {
+    if (!this.highlighter || this.parseHandle) return
+    if (this.parsedDoc === doc && this.parsedTree) return
+    if (!this.view.state.field(Language.state, false)) return
+    if (this.parseSteps >= SYNTAX_IDLE_STEPS) return
+    const step = () => {
+      this.parseHandle = null
+      if (!this.view || !this.dom.isConnected) return
+      const state = this.view.state
+      const current = state.doc
+      if (current !== doc) return
+      this.parseSteps += 1
+      const tree = ensureSyntaxTree(state, current.length, SYNTAX_IDLE_BUDGET)
+      if (tree) {
+        this.parsedDoc = current
+        this.parsedTree = tree
+        this.syntaxDoc = null
+        this.syntaxRuns = null
+        this.schedule(0)
+        return
+      }
+      if (this.parseSteps < SYNTAX_IDLE_STEPS) this.parseHandle = requestIdle(step)
+    }
+    this.parseHandle = requestIdle(step)
+  }
+
+  cancelSyntaxParse() {
+    if (!this.parseHandle) return
+    cancelIdle(this.parseHandle)
+    this.parseHandle = null
+  }
+
+  // 缩放过程中先用旧位图拉伸顶住，等尺寸停稳再按新尺寸整幅重画。
+  handleResize() {
+    if (!this.dom.isConnected) return
+    const width = this.dom.clientWidth || MINIMAP_WIDTH
+    const height = this.dom.clientHeight
+    if (!height) return
+    if (width === this.paintedWidth && height === this.paintedHeight) return
+    if (!this.hasContent || this.contentDoc !== this.view.state.doc) {
+      this.schedule(0)
+      return
+    }
+    if (!this.scaleFrame) {
+      this.scaleFrame = requestAnimationFrame(() => {
+        this.scaleFrame = 0
+        this.paintScaled()
+      })
+    }
+    clearTimeout(this.resizeTimer)
+    this.resizeTimer = setTimeout(() => {
+      this.resizeTimer = 0
+      this.schedule(0)
+    }, 150)
+  }
+
+  paintScaled() {
+    if (!this.ctx || !this.dom.isConnected || !this.hasContent) return
     const width = this.dom.clientWidth || MINIMAP_WIDTH
     const height = this.dom.clientHeight
     if (!height) return
     const ratio = window.devicePixelRatio || 1
-    this.canvas.width = Math.round(width * ratio)
-    this.canvas.height = Math.round(height * ratio)
+    this.resizeCanvas(this.canvas, Math.round(width * ratio), Math.round(height * ratio))
     const ctx = this.ctx
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-    ctx.clearRect(0, 0, width, height)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
+    ctx.drawImage(this.offscreen, 0, 0, this.canvas.width, this.canvas.height)
+    this.paintedWidth = width
+    this.paintedHeight = height
+    this.contentHeight = Math.min(this.row * this.view.state.doc.lines, height)
+    this.updateBox()
+  }
+
+  blit() {
+    if (!this.ctx) return
+    const ctx = this.ctx
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
+    ctx.drawImage(this.offscreen, 0, 0, this.canvas.width, this.canvas.height)
+  }
+
+  draw() {
+    if (!this.ctx || !this.dom.isConnected) return
+    clearTimeout(this.resizeTimer)
+    this.resizeTimer = 0
+    const width = this.dom.clientWidth || MINIMAP_WIDTH
+    const height = this.dom.clientHeight
+    if (!height) return
+    const ratio = window.devicePixelRatio || 1
+    const pixelWidth = Math.round(width * ratio)
+    const pixelHeight = Math.round(height * ratio)
+    this.resizeCanvas(this.canvas, pixelWidth, pixelHeight)
     const doc = this.view.state.doc
+    const info = this.docInfoOf(doc)
     const rowHeight = Math.min(this.row, height / doc.lines)
     // 缩略图内容实际占的高度；短文件不到栏高，下面的空白不画。
     this.contentHeight = doc.lines * rowHeight
     const colWidth = width / MINIMAP_COLUMNS
+    const ctx = this.offscreenCtx
+    if (!ctx) return
+    this.resizeCanvas(this.offscreen, pixelWidth, pixelHeight)
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, width, height)
     ctx.fillStyle = getComputedStyle(this.view.contentDOM).color || '#888'
     ctx.globalAlpha = 0.55 * this.textAlpha
-    // 每一行去掉首尾空白后的区间只跟文本有关，按文档缓存；重画和改尺寸时不再逐行扫文本。
-    for (const run of this.textRunsOf(doc)) {
-      const x = Math.min(width, run.start * colWidth)
-      const w = Math.max(1, Math.min(width - x, (run.end - run.start) * colWidth))
-      ctx.fillRect(x, (run.line - 1) * rowHeight, w, Math.max(0.6, rowHeight - 0.3))
+    ctx.beginPath()
+    const barHeight = Math.max(0.6, rowHeight - 0.3)
+    for (let i = 0; i < info.textLines.length; i += 1) {
+      const start = info.textStarts[i]
+      const end = info.textEnds[i]
+      const x = Math.min(width, start * colWidth)
+      const w = Math.max(1, Math.min(width - x, (end - start) * colWidth))
+      ctx.rect(x, info.textLines[i] * rowHeight, w, barHeight)
     }
+    ctx.fill()
     ctx.globalAlpha = 1
     if (this.highlighter && doc.length <= MINIMAP_COLOR_LIMIT) {
-      this.drawSyntax(ctx, rowHeight, colWidth)
+      this.drawSyntax(ctx, doc, info, rowHeight, colWidth, barHeight)
     }
     const colors = diffGutters(this.marksOf())[0] || {}
     for (const [line, color] of Object.entries(colors)) {
@@ -208,67 +434,56 @@ class MinimapView {
       ctx.fillStyle = color
       ctx.fillRect(0, (number - 1) * rowHeight, 2, Math.max(1, rowHeight))
     }
+    ctx.globalAlpha = 1
+    this.blit()
+    this.contentDoc = doc
+    this.hasContent = true
+    this.renderWidth = width
+    this.renderHeight = height
+    this.paintedWidth = width
+    this.paintedHeight = height
     this.updateBox()
-  }
-
-  // 每一行去掉首尾空白后的区间，按文档缓存；文档没变就直接复用。
-  textRunsOf(doc) {
-    if (this.textDoc === doc) return this.textRuns
-    const runs = []
-    for (let number = 1; number <= doc.lines; number += 1) {
-      const text = doc.line(number).text
-      let start = 0
-      let end = text.length
-      while (start < end && (text[start] === ' ' || text[start] === '\t')) start += 1
-      while (end > start && text[end - 1] === ' ') end -= 1
-      if (end > start) runs.push({ line: number, start, end })
+    if (this.highlighter && doc.length <= MINIMAP_COLOR_LIMIT) {
+      this.scheduleSyntaxParse(doc)
     }
-    this.textDoc = doc
-    this.textRuns = runs
-    return runs
-  }
-
-  // 语法着色按文档缓存成行内区间；换文档才重新解析与遍历。
-  syntaxRunsOf(doc) {
-    if (this.syntaxDoc === doc) return this.syntaxRuns
-    // 语法树是懒解析的：只取当前位置已解析的片段，后面的行就丢了颜色。
-    // 先按整份文档催一次解析，解析不完再退回已有的部分。
-    const state = this.view.state
-    const tree = ensureSyntaxTree(state, state.doc.length, 50) || syntaxTree(state)
-    const runs = []
-    if (tree && tree.length) {
-      highlightTree(tree, this.highlighter, (from, to, color) => {
-        if (!color || to <= from) return
-        const start = doc.lineAt(from)
-        const end = doc.lineAt(Math.max(from, to - 1))
-        for (let number = start.number; number <= end.number; number += 1) {
-          const line = doc.line(number)
-          const s = number === start.number ? from - line.from : 0
-          const e = number === end.number ? to - line.from : line.length
-          if (e > s) runs.push({ line: number, start: s, end: e, color })
-        }
-      })
-    }
-    this.syntaxDoc = doc
-    this.syntaxRuns = runs
-    return runs
   }
 
   // 按语法树给每段文字上对应主题色；不支持的语言树为空，就保持单色。
-  drawSyntax(ctx, rowHeight, colWidth) {
-    const runs = this.syntaxRunsOf(this.view.state.doc)
-    if (!runs.length) return
+  drawSyntax(ctx, doc, info, rowHeight, colWidth, barHeight) {
+    const runs = this.syntaxRunsOf(doc, info)
+    if (!runs || !runs.count) return
     ctx.globalAlpha = this.textAlpha
-    for (const run of runs) {
-      ctx.fillStyle = run.color
-      ctx.fillRect(
-        run.start * colWidth,
-        (run.line - 1) * rowHeight,
-        Math.max(1, (run.end - run.start) * colWidth),
-        Math.max(0.6, rowHeight - 0.3)
+    const groups = new Map()
+    for (let i = 0; i < runs.count; i += 1) {
+      let rects = groups.get(runs.colors[i])
+      if (!rects) {
+        rects = []
+        groups.set(runs.colors[i], rects)
+      }
+      rects.push(
+        runs.starts[i] * colWidth,
+        runs.lines[i] * rowHeight,
+        Math.max(1, (runs.ends[i] - runs.starts[i]) * colWidth),
+        barHeight,
       )
     }
+    for (const [color, rects] of groups) {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      for (let i = 0; i < rects.length; i += 4) {
+        ctx.rect(rects[i], rects[i + 1], rects[i + 2], rects[i + 3])
+      }
+      ctx.fill()
+    }
     ctx.globalAlpha = 1
+  }
+
+  scheduleBox() {
+    if (this.boxFrame) return
+    this.boxFrame = requestAnimationFrame(() => {
+      this.boxFrame = 0
+      this.updateBox()
+    })
   }
 
   updateBox() {
@@ -296,7 +511,11 @@ class MinimapView {
 
   destroy() {
     clearTimeout(this.timer)
+    clearTimeout(this.resizeTimer)
+    this.cancelSyntaxParse()
     if (this.frame) cancelAnimationFrame(this.frame)
+    if (this.scaleFrame) cancelAnimationFrame(this.scaleFrame)
+    if (this.boxFrame) cancelAnimationFrame(this.boxFrame)
     this.observer.disconnect()
     this.view.scrollDOM.removeEventListener('scroll', this.onScroll)
     this.dom.removeEventListener('mousedown', this.onDown)

@@ -182,6 +182,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { Text } from '@codemirror/state'
 import MergeDiffEditor from '../../editor/components/MergeDiffEditor.vue'
 import { handlerOf } from '../../editor/core/handlers/registry'
 import { useDiagnostics } from '../../editor/composables/useDiagnostics'
@@ -302,13 +303,32 @@ const canEdit = computed(
 )
 
 // 差异编辑器里的“编辑器”就是右侧工作副本，诊断据此取正文。
-const richEditor = computed(() =>
-  selected.value ? { path: selected.value.path, text: richText.value, dirty: dirty.value } : null,
-)
+// 正在编辑时直接取编辑器文档，未改动时取加载进来的正文。
+function currentMergeText() {
+  if (dirty.value) {
+    const live = mergeRef.value?.getText?.()
+    if (live !== null && live !== undefined) return live
+  }
+  return richText.value
+}
+
+let baseDocText = null
+let baseDocValue = null
+function baseDocOf(text) {
+  const value = String(text ?? '')
+  if (baseDocText === value) return baseDocValue
+  baseDocText = value
+  baseDocValue = Text.of(value.split('\n'))
+  return baseDocValue
+}
 
 function editorOfRich(path) {
-  const editor = richEditor.value
-  return editor && editor.path === path ? editor : null
+  if (!selected.value || selected.value.path !== path) return null
+  return {
+    path: selected.value.path,
+    get text() { return currentMergeText() },
+    get dirty() { return dirty.value },
+  }
 }
 
 const { markers, refreshDiagnostics, onEdit: onDiagnosticsEdit } = useDiagnostics({
@@ -320,6 +340,19 @@ const { markers, refreshDiagnostics, onEdit: onDiagnosticsEdit } = useDiagnostic
 
 function onMergeTyping() {
   if (!selected.value) return
+  // 文字变了，之前问过的定义结果不再作数。
+  mergeDefineCache.clear()
+  const doc = mergeRef.value?.getDoc?.()
+  if (doc && canEdit.value) {
+    const changed = !doc.eq(baseDocOf(editState.value.baseText))
+    if (changed !== dirty.value) {
+      dirty.value = changed
+      if (!changed && pendingRefresh) {
+        pendingRefresh = false
+        load()
+      }
+    }
+  }
   onDiagnosticsEdit({ path: selected.value.path })
 }
 
@@ -337,6 +370,8 @@ watch(richText, (value) => {
 })
 
 function complete(payload) {
+  // 超过预览上限的文件服务端不做索引，不再发必然失败的全量请求。
+  if (payload.text.length > viewSettings.value.previewMax) return Promise.resolve({ items: [] })
   return api.completion(
     props.ws.id,
     payload.path,
@@ -344,6 +379,7 @@ function complete(payload) {
     payload.line,
     payload.character,
     payload.trigger,
+    payload.signal ? { signal: payload.signal } : {},
   )
 }
 
@@ -370,7 +406,7 @@ function onMergeHover(payload) {
   const top = Math.max(8, Math.min(payload.y + 14, window.innerHeight - 228))
   Object.assign(mergeHover, { on: true, x: left, y: top, text: '读取悬停…' })
   api
-    .hover(props.ws.id, selected.value.path, richText.value, payload.line, payload.character)
+    .hover(props.ws.id, selected.value.path, currentMergeText(), payload.line, payload.character)
     .then((data) => {
       if (mergeHover.on) mergeHover.text = (data && data.hover && data.hover.text) || ''
     })
@@ -392,7 +428,7 @@ function mergeCanDefine({ line, character }) {
   let pending = mergeDefineCache.get(key)
   if (!pending) {
     pending = api
-      .definition(props.ws.id, target.path, richText.value, line, character)
+      .definition(props.ws.id, target.path, currentMergeText(), line, character)
       .then((data) => !!((data && data.locations) || []).length)
       .catch(() => false)
     mergeDefineCache.set(key, pending)
@@ -407,7 +443,7 @@ async function onMergeDefinition(symbol) {
     const data = await api.definition(
       props.ws.id,
       selected.value.path,
-      richText.value,
+      currentMergeText(),
       symbol.line,
       symbol.character,
     )
@@ -711,6 +747,7 @@ async function pick(file, group, { skipGuard = false } = {}) {
   saveError.value = ''
   editState.value = { editable: false, baseText: '', reason: '' }
   richText.value = ''
+  dirty.value = false
   originalState.value = { text: '', truncated: false, error: false }
   if (marked(group, file.path) && !revealed.value.has(key)) {
     // 连工作副本快照都不取：大文件只在用户点了“加载差异”之后才读。
@@ -778,7 +815,9 @@ function showDeferred() {
 function discard() {
   pendingRefresh = false
   saveError.value = ''
-  richText.value = editState.value.baseText
+  const base = editState.value.baseText
+  richText.value = base
+  mergeRef.value?.setText?.(base)
   dirty.value = false
 }
 
@@ -806,7 +845,10 @@ async function saveNow() {
     if (disk !== editState.value.baseText) {
       throw new Error('文件在编辑期间被改过，先刷新再改')
     }
-    await api.save(props.ws.id, path, richText.value)
+    const text = currentMergeText()
+    await api.save(props.ws.id, path, text)
+    richText.value = text
+    editState.value = { ...editState.value, baseText: text }
     dirty.value = false
     pendingRefresh = false
     await load()

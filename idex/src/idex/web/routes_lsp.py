@@ -35,7 +35,7 @@ class LspRoutes:
     def _lsp_definition(self, body):
         return self._lsp_query(body, "definition")
 
-    def _lsp_file_args(self, body):
+    def _lsp_target(self, body):
         self._check_write()
         if self.lsp is None:
             raise ApiError(404, "代码索引没有起来")
@@ -46,11 +46,19 @@ class LspRoutes:
         full = os.path.join(ws["root"], rel)
         if not inside(ws["root"], full) or not os.path.isfile(full):
             raise ApiError(400, "文件不存在：%s" % rel)
+        return ws, rel
+
+    def _lsp_file_args(self, body):
+        ws, rel = self._lsp_target(body)
         text = body.get("text")
         if not isinstance(text, str):
             raise ApiError(400, "要把文件内容一起带上")
         max_bytes = view_options(self.settings)["preview_bytes"]
-        if len(text.encode("utf-8")) > max_bytes:
+        # UTF-8 每个字符最多 4 字节：字符数乘 4 还够就不必整份编码一次。
+        too_big = len(text) > max_bytes or (
+            len(text) * 4 > max_bytes and len(text.encode("utf-8")) > max_bytes
+        )
+        if too_big:
             raise ApiError(400, "文件太大，超过 %d KB 不做索引" % (max_bytes // 1024))
         return ws, rel, text
 
@@ -122,6 +130,10 @@ class LspRoutes:
         )
 
     def _lsp_diagnostics(self, body):
+        # 补拉同一次同步攒下的诊断时只读快照，前端不必把全文再传一遍。
+        if body.get("reuse") is True:
+            ws, rel = self._lsp_target(body)
+            return _lsp_call(self.lsp.diagnostics, ws["id"], ws["root"], rel, None)
         ws, rel, text = self._lsp_file_args(body)
         return _lsp_call(self.lsp.diagnostics, ws["id"], ws["root"], rel, text)
 

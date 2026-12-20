@@ -7,9 +7,17 @@
  * @Description: 文件草稿与保存状态：取数、落盘、换行风格与未保存判断。
  */
 import { computed, reactive, ref } from 'vue'
+import { Text } from '@codemirror/state'
 
 // 文件草稿与保存状态。取数与落盘、着色与行数分别归调用方和文件类型处理器，这里只管草稿。
-export function useFileEditor({ loader, saver, beforeSave = null }) {
+export function useFileEditor({
+  loader,
+  saver,
+  beforeSave = null,
+  version = null,
+  liveDoc = null,
+  liveText = null,
+}) {
   const path = ref('')
   const state = reactive({
     base: '',
@@ -22,8 +30,18 @@ export function useFileEditor({ loader, saver, beforeSave = null }) {
     saveError: '',
   })
   let seq = 0
+  // 以编辑器文档为准比内容，长度或行数不同时可立刻判定，不必先拼整份字符串。
+  const baseDoc = computed(() => Text.of(String(state.base ?? '').split('\n')))
 
-  const dirty = computed(() => state.draft !== state.base)
+  const dirty = computed(() => {
+    if (version) version.value
+    if (state.loading) return false
+    const doc = liveDoc ? liveDoc() : null
+    if (doc) return !doc.eq(baseDoc.value)
+    const text = liveText ? liveText() : null
+    if (text !== null && text !== undefined) return text !== state.base
+    return state.draft !== state.base
+  })
 
   async function load(target) {
     path.value = target

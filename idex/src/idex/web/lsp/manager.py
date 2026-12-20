@@ -193,16 +193,18 @@ class LspManager:
         return {"server": key, "hover": {"text": lsp_hover_text(raw)}}
 
     def diagnostics(self, ws, root, path, text):
-        """把文件交给服务器，返回当前攒下的诊断；服务器是异步推的，前端隔一会儿再取。"""
+        """把文件交给服务器，返回当前攒下的诊断；服务器是异步推的，前端隔一会儿再取。text 为空时只读快照。"""
         key, instance, full = self._target(ws, root, path)
         language = language_id(key, path)
         with instance.lock:
             instance.last_used = time.time()
-            instance.server.sync(full, text, language)
+            if text is not None:
+                instance.server.sync(full, text, language)
             templ = instance.server.snapshot(path_to_uri(full))
             script = []
             if instance.script is not None:
-                instance.script.sync(full, text, language)
+                if text is not None:
+                    instance.script.sync(full, text, language)
                 script = instance.script.snapshot(path_to_uri(full))
             instance.last_used = time.time()
         items = merge_diagnostics(templ, script)
