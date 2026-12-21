@@ -42,6 +42,14 @@ class SettingsSchemaTest(unittest.TestCase):
         self.assertTrue(callable(row.choices))
         self.assertNotIn("editor.theme", SETTINGS_BY_KEY)
 
+    def test_app_layout_setting_is_registered(self):
+        row = SETTINGS_BY_KEY["ui.layout"]
+        self.assertEqual(row.type, "enum")
+        self.assertEqual(row.default, "default")
+        self.assertTrue(callable(row.choices))
+        self.assertEqual(clean_value(row, "default"), "default")
+        self.assertEqual(clean_value(row, "不存在"), "default")
+
     def test_view_settings_are_registered(self):
         expected = {
             "view.preview_max_kb": 512,

@@ -24,8 +24,9 @@ lib/exts/idex/
 3. 改 `src/index.js` 的 `id`、`name` 与贡献点。
 4. 写 `README.md`：做什么、怎么用、设置项、需要的权限。
 5. 在插件目录里 `npm install` 装自己的依赖。
-6. 只用宿主提供的贡献点、`services`、Vue/Vuetify 运行环境，以及 `@toolx/web-shared` 的公共组件与工具；不要引 `idex/src`、`idex/web/src` 这类宿主私有实现。依赖写 `package.json`，用包名引用。
-7. 后端可引 `lib/py-shared` 的公共运行时（`web`、`pathutil`、`fileio`、`kvstore`、`netutil`），不能引宿主内部 `services/*` 与 `idex/src`；清单见 `idex/docs/插件系统.md`「后端共享运行时」。
+6. 布局插件用前端贡献点 `ui.layouts` 接管整套界面排布，组件拿宿主积木 `blocks` 并按需摆放；后端贡献 `settings.choices` 的 `ui.layout` 候选，用户在设置里切换。
+7. 只用宿主提供的贡献点、`services`、Vue/Vuetify 运行环境，以及 `@toolx/web-shared` 的公共组件与工具；不要引 `idex/src`、`idex/web/src` 这类宿主私有实现。依赖写 `package.json`，用包名引用。
+8. 后端可引 `lib/py-shared` 的公共运行时（`web`、`pathutil`、`fileio`、`kvstore`、`netutil`），不能引宿主内部 `services/*` 与 `idex/src`；清单见 `idex/docs/插件系统.md`「后端共享运行时」。
 
 校验：`id` 全局唯一；`README.md` 必须存在；`apiVersion` 必须等于 3；`package.json` 必须有 `version`。不合格的插件会被跳过，并记进插件面板。
 

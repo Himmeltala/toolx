@@ -227,6 +227,23 @@ test('一个插件只保留一套界面主题', () => {
   assert.equal(warnings.length, 1)
 })
 
+test('工作区页签校验 id、标题、加载器与排序', () => {
+  const load = async () => ({})
+  const { extension, warnings } = sanitizeExtension({
+    id: 'tab-demo',
+    contributes: {
+      'workspace.tabs': [
+        { id: 'ok', title: '示例', icon: 'mdi-star', order: 60, available: () => true, load },
+        { id: 'plain', title: '无排序', load },
+        { id: 'bad-order', title: '坏排序', order: 'x', load },
+        { id: 'no-load', title: '缺加载器' },
+      ],
+    },
+  })
+  assert.equal(extension.contributes['workspace.tabs'].length, 2)
+  assert.equal(warnings.length, 2)
+})
+
 test('activate 抛错不影响其他插件登记', () => {
   const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   host.setExtensions([

@@ -17,7 +17,8 @@ export const usePreferencesStore = defineStore('preferences', () => {
   const changesMode = useStoredChoice('idex.changes-mode', ['tree', 'flat'], 'flat')
   const diffScope = useStoredChoice('idex.diff-scope', ['file', 'hunks'], 'hunks')
   const searchMode = useStoredChoice('idex.search-mode', ['content', 'name'], 'name')
-  const activeTab = useStoredChoice('idex.active-tab', ['changes', 'log', 'browse', 'node', 'jvm'], 'changes')
+  // 页签 id 可以由插件贡献，不在这里写死白名单；不可用的 id 由页签面板回落。
+  const activeTab = useLocalStorage('idex.active-tab', 'changes', { writeDefaults: false })
   const logFilesMode = useStoredChoice('idex.log-files-mode', ['tree', 'flat'], 'flat')
   const logDiffScope = useStoredChoice('idex.log-diff-scope', ['file', 'hunks'], 'hunks')
   // 差异编辑器默认并排；两个页面各自记住自己的选择。

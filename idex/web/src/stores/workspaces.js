@@ -1,0 +1,208 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-12-21 00:00:00
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-21 00:00:00
+ * @FilePath: \idex\web\src\stores\workspaces.js
+ * @Description: 工作副本登记表、当前项、最近打开与状态同步；布局积木与插件服务共用一份。
+ */
+import { defineStore } from 'pinia'
+import { computed, ref, watch } from 'vue'
+import { useLocalStorage } from '@vueuse/core'
+import { api, stateEventsUrl } from '../utils/api'
+import { pruneRecent, pushRecent } from '../features/workspaces/lib/recent'
+import { toast } from '../utils/notice'
+import { usePreferencesStore } from './preferences'
+import { useTerminalsStore } from './terminals'
+
+export const useWorkspacesStore = defineStore('workspaces', () => {
+  const workspaces = ref([])
+  const groups = ref([])
+  const currentId = useLocalStorage('idex-ws', '', { writeDefaults: false })
+  // 最近打开的工作区只存 id，按打开顺序排在顶栏菜单里；名称与路径每次从登记表取。
+  const recent = useLocalStorage('idex-ws-recent', [], { writeDefaults: false })
+  // 顶栏点正在启动的服务时记下目标，右侧页签据此滚动并高亮那一行。
+  const focus = ref(null)
+  const current = computed(
+    () => workspaces.value.find((item) => item.id === currentId.value) || null,
+  )
+  const preferences = usePreferencesStore()
+  const terminals = useTerminalsStore()
+  let source = null
+  let onReconnect = null
+
+  function select(id) {
+    currentId.value = id || ''
+  }
+
+  function dropRecent(id) {
+    recent.value = recent.value.filter((item) => item !== id)
+  }
+
+  function clearRecent() {
+    recent.value = []
+  }
+
+  function applyState(data) {
+    workspaces.value = (data && data.workspaces) || []
+    groups.value = (data && data.groups) || []
+    // 登记表里已经没有的工作区，从最近列表里一并清掉，菜单里不留死项。
+    const kept = pruneRecent(recent.value, workspaces.value.map((ws) => ws.id))
+    if (kept.length !== recent.value.length) recent.value = kept
+    // 移出工作副本只是从这里不显示，物理目录还在：它名下的终端组照旧留着，面板也不跟着关。
+    // 只有这一组连内存和布局里都查不到了（在别处关掉了）才清掉查看目标。
+    if (terminals.viewGroupId && !terminals.wsOf(terminals.viewGroupId)) terminals.setView('')
+    // 刷新后一次性接回所有工作区的终端会话，Dock 分组不会只剩当前这一组。
+    terminals.restoreAll(workspaces.value).catch(() => {})
+    // 没选中或选中的已经移出时，落到第一个；列表空着就清空选中。
+    if (!currentId.value && workspaces.value.length) select(workspaces.value[0].id)
+    else if (currentId.value && !current.value) select('')
+  }
+
+  async function refresh() {
+    try {
+      applyState(await api.state())
+    } catch (err) {
+      // 取不到就先留着现有列表，下一次推送再补。
+    }
+  }
+
+  // 登记表一变就推过来，页面不用再定时来取；连上时补一次外部同步。
+  function connect(handler = null) {
+    disconnect()
+    onReconnect = typeof handler === 'function' ? handler : null
+    source = new EventSource(stateEventsUrl())
+    source.addEventListener('open', () => {
+      if (onReconnect) onReconnect()
+    })
+    source.addEventListener('state', (event) => {
+      try {
+        applyState(JSON.parse(event.data))
+      } catch (err) {
+        // 单条坏了跳过，下一次推送再补。
+      }
+    })
+  }
+
+  function disconnect() {
+    if (source) {
+      source.close()
+      source = null
+    }
+    onReconnect = null
+  }
+
+  function openService(item) {
+    if (!item || !item.wsId) return
+    select(item.wsId)
+    preferences.activeTab = item.kind
+    focus.value = { kind: item.kind, svcId: item.svcId, seq: Date.now() }
+  }
+
+  // 分组结构先照着页面的改法摆上，存失败再退回服务端那一份。
+  async function setGroups(nodes) {
+    const before = groups.value
+    groups.value = nodes
+    try {
+      const data = await api.saveGroups(nodes)
+      if (data && data.groups) groups.value = data.groups
+    } catch (err) {
+      groups.value = before
+      toast(`保存分组失败：${err.message}`, 'error')
+    }
+  }
+
+  async function addWorkspace(root) {
+    const path = root || ''
+    try {
+      const data = await api.addWorkspace(path)
+      await refresh()
+      if (data.workspace) select(data.workspace.id)
+      toast('已添加', 'primary')
+    } catch (err) {
+      toast(`添加失败：${err.message}`, 'error')
+    }
+  }
+
+  async function scanWorkspaces(root) {
+    const path = root || ''
+    if (!path) return
+    try {
+      const data = await api.scanWorkspaces(path)
+      await refresh()
+      const added = data && data.added ? data.added : 0
+      const existing = data && data.existing ? data.existing : 0
+      if (added) {
+        toast(`扫描完成：新增 ${added} 个工作副本，已有 ${existing} 个`, 'primary')
+      } else {
+        toast(existing ? `没有新的工作副本，已有 ${existing} 个` : '这个目录下没有找到工作副本', 'info')
+      }
+    } catch (err) {
+      toast(`扫描失败：${err.message}`, 'error')
+    }
+  }
+
+  // 多选移出：逐个注销登记，全部结束后统一刷新一次列表。
+  async function removeWorkspaces(ids) {
+    const list = Array.isArray(ids) ? ids.filter(Boolean) : []
+    if (!list.length) return
+    let done = 0
+    for (const id of list) {
+      try {
+        await api.forgetWorkspace(id)
+        done += 1
+      } catch (err) {
+        // 失败的留在列表里，最后的提示里报数量。
+      }
+    }
+    if (list.includes(currentId.value)) select('')
+    await refresh()
+    const failed = list.length - done
+    toast(
+      failed ? `已移出 ${done} 个，${failed} 个没移出` : `已移出 ${done} 个工作副本`,
+      failed ? 'warning' : 'primary',
+    )
+  }
+
+  async function removeWorkspace(id) {
+    try {
+      await api.forgetWorkspace(id)
+      if (currentId.value === id) select('')
+      toast('已移出列表')
+    } catch (err) {
+      toast(`移出失败：${err.message}`, 'error')
+    }
+    await refresh()
+  }
+
+  // 当前工作区一变就记进最近列表；启动时上次选中的那个也补进来。
+  watch(
+    currentId,
+    (id) => {
+      if (id) recent.value = pushRecent(recent.value, id)
+    },
+    { immediate: true },
+  )
+
+  return {
+    workspaces,
+    groups,
+    currentId,
+    recent,
+    focus,
+    current,
+    select,
+    dropRecent,
+    clearRecent,
+    applyState,
+    refresh,
+    connect,
+    disconnect,
+    openService,
+    setGroups,
+    addWorkspace,
+    scanWorkspaces,
+    removeWorkspaces,
+    removeWorkspace,
+  }
+})

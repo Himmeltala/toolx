@@ -12,7 +12,7 @@ import { watch } from 'vue'
 // 弹层层级：Dock 面板、右键菜单、浮层对话框依次压住。
 export const UI_Z_INDEX = { dock: 3090, menu: 3200, dialog: 3300 }
 
-export function createUiBridge(theme) {
+export function createUiBridge(theme, { setTheme = null } = {}) {
   const listeners = new Set()
 
   const current = () => ({
@@ -37,6 +37,12 @@ export function createUiBridge(theme) {
     { flush: 'sync' },
   )
 
+  function setThemeMode(name) {
+    if (name !== 'light' && name !== 'dark') return
+    if (typeof setTheme === 'function') setTheme(name)
+    else theme.global.name.value = name
+  }
+
   return {
     zIndex: { ...UI_Z_INDEX },
     theme: {
@@ -46,6 +52,10 @@ export function createUiBridge(theme) {
         listeners.add(callback)
         return () => listeners.delete(callback)
       },
+      toggle() {
+        setThemeMode(theme.current.value.dark ? 'light' : 'dark')
+      },
+      set: setThemeMode,
     },
     // 第三方组件库的皮肤覆盖走这里；插件卸载前调用返回的函数摘掉。
     injectStyle(css) {

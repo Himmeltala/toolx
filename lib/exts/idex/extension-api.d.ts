@@ -23,6 +23,10 @@ export interface ExtensionUi {
     current: () => ExtensionThemeState
     // 换主题或深浅色时回调；返回退订函数。
     onChange: (callback: (state: ExtensionThemeState) => void) => () => void
+    // 切换深浅色，与顶栏开关共用记忆。
+    toggle: () => void
+    // 指定深浅色：'light' 或 'dark'。
+    set: (mode: 'light' | 'dark') => void
   }
   // 往页面注入全局样式，供第三方组件库覆盖与主题桥接；返回清理函数。
   injectStyle: (css: string) => () => void
@@ -73,12 +77,19 @@ export interface ExtensionServices {
   notify?: (text: string, color?: string) => void
   // 在资源管理器里按行打开文件。
   openFile?: (path: string, line?: number) => void
-  // 工作区快照与切换。
+  // 工作区快照、切换与登记操作；布局插件自己画侧栏时用。
   workspace?: {
     current: () => WorkspaceInfo | null
     list: () => WorkspaceInfo[]
     // 切到登记过的工作区并激活版本管理页；id 不存在时返回 false。
     select: (id: string) => boolean
+    refresh: () => Promise<void>
+    add: (root: string) => Promise<void>
+    scan: (root: string) => Promise<void>
+    remove: (id: string) => Promise<void>
+    removeMany: (ids: string[]) => Promise<void>
+    groups: () => unknown[]
+    setGroups: (nodes: unknown[]) => Promise<void>
   }
   // 编辑器入口：当前活动文件、打开文件、选区与文本替换。
   editor?: {
@@ -104,6 +115,20 @@ export interface ExtensionServices {
   backend?: { on: (key: string, callback: (payload: unknown) => void) => () => void }
   // 插件界面桥接；组件里用 settings、services 两个 prop 拿同一份。
   ui?: ExtensionUi
+  // 布局外壳控制：布局插件替换积木或自己画外壳时用。
+  layout?: {
+    sidebar: { isOpen: () => boolean; open: () => void; close: () => void; toggle: () => void }
+    settings: { open: () => void; close: () => void }
+    commandPalette: { open: () => void; close: () => void }
+    quickOpen: { open: () => void; close: () => void }
+    dock: {
+      isOpen: () => boolean
+      current: () => string
+      show: (id?: string) => void
+      toggle: (id?: string) => void
+      close: () => void
+    }
+  }
   [key: string]: unknown
 }
 
@@ -221,6 +246,26 @@ export interface AppTheme {
   title: string
   light: AppThemeVariant
   dark: AppThemeVariant
+}
+
+
+/**
+ * 布局插件组件拿到的积木表，每项都是宿主提供的独立组件，直接渲染即可：
+ * 整体积木：header 顶栏、sidebar 工作副本侧栏、content 正文、dock 浮动 Dock、dockPanel 流内 Dock、overlays 全局浮层。
+ * 顶栏零件：headerNav 侧栏开关、headerBrand 品牌、headerRecent 最近工作区、headerPlugins 插件项、
+ * headerServices 运行服务、headerMetrics 性能指标、headerTheme 深浅色开关。
+ * 浮层零件：toast 提示条、settingsDialog 设置弹窗、commandPalette 命令面板、quickOpen 快速打开。
+ * sidebar 可选 prop：handleSide（'left' | 'right'）、initialWidth、minWidth、rightMin、storageKey、
+ * areaSelector（默认量最近的 [data-idex-layout-area] 容器，找不到用父元素）。
+ * dock 与 dockPanel 可选 prop：viewIds（只列出这些视图 id 并按此顺序排；不传用全部可用视图）。
+ * dockPanel 另有 barPosition（'top' | 'bottom' | 'left' | 'right'）与 autoOpen。
+ * content 可选 prop：emptyIcon、emptyTitle、emptyHint，自定义没有工作副本时的空状态。
+ */
+export interface LayoutContribution {
+  id: string
+  title: string
+  // 组件接收 blocks、services 与 settings 三个 prop；一个布局插件只贡献一项。
+  load: () => Promise<{ default: unknown }>
 }
 
 export interface ViewerView {
@@ -463,6 +508,18 @@ export interface WorkspaceSymbol {
   container?: string
 }
 
+export interface WorkspaceTab {
+  id: string
+  title: string
+  icon?: string
+  // 数值小的排前面，缺省 100 排在内置页签后面。
+  order?: number
+  // 当前工作区是否显示这个页签；不写就一直显示。
+  available?: (ws: WorkspaceInfo) => boolean
+  // 组件拿 ws（当前工作区）、services 与 settings 三个 prop。
+  load: () => Promise<unknown>
+}
+
 export interface Extension {
   id: string
   // 必须等于当前宿主接口版本 3。
@@ -488,9 +545,12 @@ export interface Extension {
     'editor.saveHooks'?: SaveHook[]
     'explorer.menus'?: ExplorerMenuItem[]
     'workspace.symbols'?: ((ctx: ExtensionContext) => WorkspaceSymbol[] | Promise<WorkspaceSymbol[]>)[]
+    'workspace.tabs'?: WorkspaceTab[]
     'editor.languages'?: LanguageHandler[]
     // 一个主题插件只贡献一套界面主题，数组只能放一项。
     'ui.themes'?: [AppTheme]
+    // 一个布局插件只贡献一套布局，数组只能放一项。
+    'ui.layouts'?: [LayoutContribution]
     'editor.viewers'?: ViewerView[]
     'editor.fileHandlers'?: FileHandler[]
     'ui.fileIcons'?: IconSet[]

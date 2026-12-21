@@ -2,35 +2,40 @@
  * @Author: Himmeltala
  * @Date: 2026-12-12 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 19:50:00
+ * @LastEditTime: 2026-12-21 00:00:00
  * @FilePath: \idex\web\src\composables\useExtensionHost.js
  * @Description: 插件宿主接线：界面桥接、工作区与编辑器入口、内置命令与命令互调。
  */
 
-import { useTheme } from 'vuetify'
+import { useThemeToggle } from '@toolx/web-shared/theme'
+import { rememberTheme } from '../plugins/vuetify'
 import { extensionCommands, extensionHost } from '../features/extensions/index.js'
 import { setExtensionServices } from '../features/extensions/lib/services.js'
 import { createUiBridge } from '../features/extensions/lib/ui.js'
 import { activeFile } from '../features/browse/lib/activeFile.js'
 import { activeEditorSelection, applyActiveEditorEdit } from '../features/editor/lib/activeEditor.js'
 import { useCommandsStore } from '../stores/commands'
+import { usePreferencesStore } from '../stores/preferences'
+import { useSettingsStore } from '../stores/settings'
+import { useShellStore } from '../stores/shell'
+import { useWorkspacesStore } from '../stores/workspaces'
+import { useTerminalsStore } from '../stores/terminals'
+import { useDockStore } from '../stores/dock'
+import { useExtensionsStore } from '../stores/extensions'
 import { toast } from '../utils/notice'
 
-export function useExtensionHost({
-  preferences,
-  settings,
-  settingsOpen,
-  commandOpen,
-  currentId,
-  current,
-  state,
-  terminals,
-  dock,
-  extensions,
-  toggleTheme,
-}) {
-  // 插件界面桥接：主题快照、变更订阅、弹层层级与样式注入，随应用一起常驻。
-  const ui = createUiBridge(useTheme())
+export function useExtensionHost() {
+  const { theme, toggle: toggleTheme, setTheme } = useThemeToggle({ rememberTheme })
+  // 插件界面桥接：主题快照与切换、弹层层级与样式注入，随应用一起常驻。
+  const ui = createUiBridge(theme, { setTheme })
+  const commands = useCommandsStore()
+  const preferences = usePreferencesStore()
+  const settings = useSettingsStore()
+  const shell = useShellStore()
+  const workspaces = useWorkspacesStore()
+  const terminals = useTerminalsStore()
+  const dock = useDockStore()
+  const extensions = useExtensionsStore()
 
   function openFile(path, line = 0) {
     const target = String(path || '')
@@ -38,8 +43,6 @@ export function useExtensionHost({
     preferences.activeTab = 'browse'
     preferences.pendingOpen = { path: target, line: Number(line) || 0, seq: Date.now() }
   }
-
-  const commands = useCommandsStore()
 
   function commandList() {
     return [...commands.items, ...extensionCommands.list(extensions.installed)]
@@ -50,16 +53,28 @@ export function useExtensionHost({
     openFile,
     // 工作区快照：插件不用自己拼路径，按 id 或当前项取。
     workspace: {
-      current: () => current.value,
+      current: () => workspaces.current,
       list: () =>
-        state.workspaces.map(({ id, root, alias, vcs }) => ({ id, root, alias: alias || '', vcs })),
+        workspaces.workspaces.map(({ id, root, alias, vcs }) => ({
+          id,
+          root,
+          alias: alias || '',
+          vcs,
+        })),
       select: (id) => {
         const target = String(id || '')
-        if (!target || !state.workspaces.some((item) => item.id === target)) return false
+        if (!target || !workspaces.workspaces.some((item) => item.id === target)) return false
         preferences.activeTab = 'changes'
-        currentId.value = target
+        workspaces.select(target)
         return true
       },
+      refresh: () => workspaces.refresh(),
+      add: (root) => workspaces.addWorkspace(root),
+      scan: (root) => workspaces.scanWorkspaces(root),
+      remove: (id) => workspaces.removeWorkspace(id),
+      removeMany: (ids) => workspaces.removeWorkspaces(ids),
+      groups: () => workspaces.groups,
+      setGroups: (nodes) => workspaces.setGroups(nodes),
     },
     editor: {
       active: () => activeFile.value,
@@ -71,7 +86,7 @@ export function useExtensionHost({
     // 按工作区与目录新开终端：目录是工作副本相对路径，空串就用根。
     terminal: {
       open: ({ wsId, dir = '' } = {}) => {
-        const target = wsId || currentId.value
+        const target = wsId || workspaces.currentId
         if (!target) throw new Error('先选一个工作区')
         terminals.openTerminal(target, dir)
         dock.show('terminal')
@@ -88,6 +103,54 @@ export function useExtensionHost({
     },
     // 宿主设置只读入口：插件自己的设置在 ctx.settings 里。
     settings: { host: { get: (key) => settings.get(key) } },
+    // 布局插件替换积木时用它控制宿主外壳与浮层状态。
+    layout: {
+      sidebar: {
+        isOpen: () => !!shell.sideOpen,
+        open: () => {
+          shell.sideOpen = true
+        },
+        close: () => {
+          shell.sideOpen = false
+        },
+        toggle: () => {
+          shell.sideOpen = !shell.sideOpen
+        },
+      },
+      settings: {
+        open: () => {
+          shell.settingsOpen = true
+        },
+        close: () => {
+          shell.settingsOpen = false
+        },
+      },
+      commandPalette: {
+        open: () => {
+          shell.commandOpen = true
+        },
+        close: () => {
+          shell.commandOpen = false
+        },
+      },
+      quickOpen: {
+        open: () => {
+          shell.quickOpen = true
+        },
+        close: () => {
+          shell.quickOpen = false
+        },
+      },
+      dock: {
+        isOpen: () => !!dock.open,
+        current: () => dock.view || '',
+        show: (id = 'terminal') => dock.show(id),
+        toggle: (id = 'terminal') => dock.toggle(id),
+        close: () => {
+          dock.open = false
+        },
+      },
+    },
     ui,
   })
   // 插件加载得比界面早，这里补一次完整上下文。
@@ -106,7 +169,7 @@ export function useExtensionHost({
       label: '打开设置',
       description: '编辑器、终端与快捷键设置',
       run: () => {
-        settingsOpen.value = true
+        shell.settingsOpen = true
       },
     },
     {
@@ -114,7 +177,7 @@ export function useExtensionHost({
       label: '打开命令面板',
       description: '列出插件提供的命令',
       run: () => {
-        commandOpen.value = true
+        shell.commandOpen = true
       },
     },
     {
@@ -122,10 +185,8 @@ export function useExtensionHost({
       label: '显示/收起终端',
       description: 'Dock 里的终端面板',
       run: () => {
-        if (currentId.value) dock.toggle('terminal')
+        if (workspaces.currentId) dock.toggle('terminal')
       },
     },
   ])
-
-  return { openFile }
 }

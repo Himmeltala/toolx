@@ -16,10 +16,10 @@
         color="primary"
         @update:model-value="tab = $event"
       >
-        <v-tab v-for="name in tabs" :key="name" :value="name">
-          <v-icon start size="18">{{ TAB_META[name].icon }}</v-icon>
-          {{ TAB_META[name].label }}
-          <v-chip v-if="name === 'changes' && count" class="badge" size="x-small" variant="flat" color="primary">
+        <v-tab v-for="item in tabItems" :key="item.id" :value="item.id">
+          <v-icon start size="18">{{ item.icon }}</v-icon>
+          {{ item.label }}
+          <v-chip v-if="item.id === 'changes' && count" class="badge" size="x-small" variant="flat" color="primary">
             {{ count }}
           </v-chip>
         </v-tab>
@@ -36,7 +36,19 @@
       <LogPanel v-else-if="shownTab === 'log'" :ws="ws" :refresh="repoKey" />
       <NodePanel v-else-if="shownTab === 'node'" :ws="ws" :focus="focus" />
       <JvmPanel v-else-if="shownTab === 'jvm'" :ws="ws" :focus="focus" />
-      <BrowsePanel v-else :ws="ws" :refresh="filesKey" :changed-paths="filePaths" />
+      <BrowsePanel
+        v-else-if="shownTab === 'browse'"
+        :ws="ws"
+        :refresh="filesKey"
+        :changed-paths="filePaths"
+      />
+      <component
+        :is="pluginTab.component"
+        v-else-if="pluginTab"
+        :ws="ws"
+        :services="pluginTab.services"
+        :settings="pluginTab.settings"
+      />
     </div>
   </div>
 </template>
@@ -61,8 +73,13 @@ import { filesEventsUrl, workspaceEventsUrl } from '../../../utils/api'
 import { toolsApi } from '../../engines/lib/toolApi'
 import { needsToolDetection, workspaceTabs } from '../lib/workspaceTabs'
 import { usePreferencesStore } from '../../../stores/preferences'
+import { useExtensionsStore } from '../../../stores/extensions'
+import { useSettingsStore } from '../../../stores/settings'
 import { useShortcutBindings } from '../../settings/composables/useSettings'
 import { matchesBinding } from '../../settings/lib/shortcuts'
+import { extensionHost } from '../../extensions/index.js'
+import { extensionServicesFor } from '../../extensions/lib/services.js'
+import { lazyComponentOf } from '../../extensions/lib/lazyComponent.js'
 
 const props = defineProps({
   ws: { type: Object, required: true },
@@ -70,26 +87,73 @@ const props = defineProps({
   focus: { type: Object, default: null },
 })
 
-// 页签标题与图标；顺序由 workspaceTabs 决定，这里只管怎么显示。
+// 内置页签的标题、图标与顺序；插件页签缺省排在内置页签后面。
 const TAB_META = {
-  changes: { icon: 'mdi-source-branch', label: '版本管理' },
-  log: { icon: 'mdi-history', label: '提交记录' },
-  browse: { icon: 'mdi-folder-open-outline', label: '资源管理器' },
-  node: { icon: 'mdi-nodejs', label: 'Node' },
-  jvm: { icon: 'mdi-language-java', label: 'JVM' },
+  changes: { icon: 'mdi-source-branch', label: '版本管理', order: 10 },
+  log: { icon: 'mdi-history', label: '提交记录', order: 20 },
+  browse: { icon: 'mdi-folder-open-outline', label: '资源管理器', order: 30 },
+  node: { icon: 'mdi-nodejs', label: 'Node', order: 40 },
+  jvm: { icon: 'mdi-language-java', label: 'JVM', order: 50 },
 }
 
 // 页签选择与查看方式一样记在全局偏好里，换工作副本也停在原处。
 const preferences = usePreferencesStore()
+const extensions = useExtensionsStore()
+const settingsStore = useSettingsStore()
 const shortcuts = useShortcutBindings()
 const { activeTab: tab, pendingSearch } = storeToRefs(preferences)
 // 不是 SVN 工作副本或 Git 仓库时留资源管理器，探测到 Node 或 JVM 工程再加对应页签。
-const tabs = computed(() => workspaceTabs(props.ws))
+// 插件页签按 available 判断是否出现在当前工作区，id 加插件前缀避免与内置页签冲突。
+const tabItems = computed(() => {
+  const builtin = workspaceTabs(props.ws).map((id) => ({
+    id,
+    label: TAB_META[id].label,
+    icon: TAB_META[id].icon,
+    order: TAB_META[id].order,
+    builtin: true,
+  }))
+  const contributed = extensionHost
+    .contributions('workspace.tabs', extensions.installed)
+    .filter(
+      ({ value }) =>
+        value &&
+        typeof value.id === 'string' &&
+        value.id &&
+        typeof value.title === 'string' &&
+        value.title &&
+        typeof value.load === 'function',
+    )
+    .filter(({ value }) => {
+      if (typeof value.available !== 'function') return true
+      try {
+        return !!value.available(props.ws)
+      } catch (err) {
+        console.warn(`[idex] 工作区页签 ${value.id} 的 available 出错`, err)
+        return false
+      }
+    })
+    .map(({ extension, value }) => ({
+      id: `ext.${extension.id}.${value.id}`,
+      label: value.title,
+      icon: value.icon || 'mdi-puzzle-outline',
+      order: Number.isFinite(Number(value.order)) ? Number(value.order) : 100,
+      builtin: false,
+      component: lazyComponentOf(value.load),
+      services: extensionServicesFor(extension.id),
+      settings: settingsStore.settingsFor(extension.id),
+    }))
+  return [...builtin, ...contributed].sort(
+    (left, right) => left.order - right.order || left.id.localeCompare(right.id),
+  )
+})
+const tabIds = computed(() => tabItems.value.map((item) => item.id))
 // 当前页签不可用时回到资源管理器；普通目录默认停在它，引擎页签按探测结果追加。
 const shownTab = computed(() => {
-  if (tabs.value.includes(tab.value)) return tab.value
-  return tabs.value.includes('browse') ? 'browse' : tabs.value[0]
+  if (tabIds.value.includes(tab.value)) return tab.value
+  return tabIds.value.includes('browse') ? 'browse' : tabIds.value[0] || ''
 })
+const currentTab = computed(() => tabItems.value.find((item) => item.id === shownTab.value) || null)
+const pluginTab = computed(() => (currentTab.value && !currentTab.value.builtin ? currentTab.value : null))
 
 // 旧记录还没探测过引擎能力：切到这个工作区时自动补一次，失败就保持原样，
 // 用户可以在页面里手动重扫。每个工作区只自动触发一次。

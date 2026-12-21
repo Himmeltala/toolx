@@ -105,6 +105,20 @@ function validAppTheme(item) {
     && validThemeVariant(item.light) && validThemeVariant(item.dark)
 }
 
+function validLayout(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.title === 'string' && !!item.title
+    && typeof item.load === 'function'
+}
+
+function validWorkspaceTab(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.title === 'string' && !!item.title
+    && typeof item.load === 'function'
+    && (item.order === undefined || Number.isFinite(Number(item.order)))
+    && (item.available === undefined || typeof item.available === 'function')
+}
+
 function validAction(action) {
   return !!action
     && typeof action.id === 'string' && !!action.id
@@ -154,7 +168,9 @@ const CHECKS = {
   'explorer.menus': validExplorerMenu,
   'workspace.symbols': validProvider,
   'editor.languages': validLanguage,
+  'workspace.tabs': validWorkspaceTab,
   'ui.themes': validAppTheme,
+  'ui.layouts': validLayout,
   'editor.viewers': validViewer,
   'editor.fileHandlers': validFileHandler,
   'ui.fileIcons': validIconSet,
@@ -175,9 +191,10 @@ function filterPoint(point, value, warnings) {
     warnings.push(`贡献点 ${point} 的第 ${index + 1} 项不合法，已忽略`)
     return false
   })
-  // 一个主题插件只贡献一套界面主题，多出的条目丢掉。
-  if (point === 'ui.themes' && kept.length > 1) {
-    warnings.push('贡献点 ui.themes 每个插件只能提供一个主题，已忽略多余项')
+  // 一个主题插件只贡献一套界面主题，一个布局插件只贡献一套布局，多出的条目丢掉。
+  if ((point === 'ui.themes' || point === 'ui.layouts') && kept.length > 1) {
+    const label = point === 'ui.themes' ? '一个主题' : '一套布局'
+    warnings.push(`贡献点 ${point} 每个插件只能提供${label}，已忽略多余项`)
     return kept.slice(0, 1)
   }
   return kept

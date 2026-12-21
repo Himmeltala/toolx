@@ -134,6 +134,17 @@ def icon_theme_choices() -> tuple:
     return (("icons", "idex 内置"), *extra)
 
 
+def layout_choices() -> tuple:
+    """内置布局由核心提供，其余布局由已启用的布局插件贡献。"""
+    try:
+        from extension_host import EXTENSION_HOST
+
+        extra = EXTENSION_HOST.choices_for("ui.layout")
+    except Exception:
+        extra = []
+    return (("default", "idex 内置"), *extra)
+
+
 class Setting:
     """一项设置：默认值与界面元数据从这里读，清洗按 type 与范围做；不用 dataclass，测试加载器按路径建模块会让它反查 sys.modules 失败。"""
 
@@ -247,6 +258,15 @@ def _clean_app_theme(value):
     return text if text in allowed else "idex"
 
 
+def _clean_app_layout(value):
+    """布局 id 只收核心与插件当前登记过的，认不出回落到内置布局。"""
+    if not isinstance(value, str):
+        return "default"
+    text = value.strip()[:64]
+    allowed = {item[0] for item in layout_choices()}
+    return text if text in allowed else "default"
+
+
 def _setting(key, type_, default, label, **kwargs):
     return Setting(key=key, type=type_, default=default, label=label, **kwargs)
 
@@ -276,6 +296,10 @@ SETTINGS = (
              description="整套界面主题，白昼与黑夜各用主题对应的界面、代码配色与样式；候选来自已启用的主题插件。",
              group="编辑器", section="外观", order=29, choices=app_theme_choices,
              clean=_clean_app_theme),
+    _setting("ui.layout", "enum", "default", "界面布局",
+             description="整套界面布局，决定顶栏、侧栏、正文与 Dock 如何排布；候选来自已启用的布局插件。",
+             group="编辑器", section="外观", order=30, choices=layout_choices,
+             clean=_clean_app_layout),
     _setting("editor.minimap", "bool", False, "代码地图",
              description="在编辑器右侧显示当前文件的缩略图，点击可快速跳转。",
              group="编辑器", section="外观", order=31),

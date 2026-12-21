@@ -44,6 +44,24 @@ test('换主题时回调拿到新快照，退订后不再触发', () => {
   assert.equal(seen.length, 2)
 })
 
+test('主题可切换与指定模式，优先走记忆回调', () => {
+  const fake = fakeTheme()
+  const calls = []
+  const ui = createUiBridge(fake, { setTheme: (name) => calls.push(name) })
+  ui.theme.toggle()
+  assert.deepEqual(calls, ['dark'])
+  fake.current.value = { dark: true, colors: {} }
+  ui.theme.toggle()
+  ui.theme.set('light')
+  ui.theme.set('bad')
+  assert.deepEqual(calls, ['dark', 'light', 'light'])
+
+  const plain = fakeTheme()
+  const direct = createUiBridge(plain)
+  direct.theme.set('dark')
+  assert.equal(plain.name.value, 'dark')
+})
+
 test('没有 DOM 时注入样式返回空清理函数', () => {
   const ui = createUiBridge(fakeTheme())
   const dispose = ui.injectStyle('body {}')

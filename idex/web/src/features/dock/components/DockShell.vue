@@ -74,15 +74,11 @@
           </div>
         </div>
         <div class="dock-panel-body">
-          <component
-            :is="currentView"
+          <DockViewHost
+            :view="currentView"
             :ws-id="wsId"
-            :services="activeContributed ? services : undefined"
-            :settings="
-              activeContributed && activeEntry
-                ? settings.settingsFor(activeEntry.extension.id)
-                : undefined
-            "
+            :services="activeContributed ? activeServices : undefined"
+            :settings="activeContributed ? activeSettings : undefined"
           />
         </div>
       </div>
@@ -91,71 +87,25 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, provide, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { SplitHandle } from '@toolx/web-shared/layouts'
-import { DEFAULT_DOCK_HEIGHT, DEFAULT_DOCK_WIDTH, useDockStore } from '../../../stores/dock'
-import { useExtensionsStore } from '../../../stores/extensions'
-import { useSettingsStore } from '../../../stores/settings'
-import { extensionHost } from '../../extensions/index.js'
-import { EXTENSION_SERVICES_KEY, extensionServices, extensionServicesFor } from '../../extensions/lib/services.js'
+import { DEFAULT_DOCK_HEIGHT, DEFAULT_DOCK_WIDTH } from '../../../stores/dock'
+import { useDockViews } from '../composables/useDockViews.js'
 import { focusDetachedTerminal } from '../../terminal/composables/useDetachedTerminal'
-import { DOCK_VIEWS } from '../lib/views'
 import DockItem from './DockItem.vue'
+import DockViewHost from './DockViewHost.vue'
 
 const props = defineProps({
   wsId: { type: String, default: '' },
   // 可选：当前工作区对象，视图按能力决定自己出现不出现。
   ws: { type: Object, default: null },
+  // 可选：只列出这些视图 id，按数组顺序排；不传用全部可用视图。
+  viewIds: { type: Array, default: null },
 })
 
-const dock = useDockStore()
-const extensions = useExtensionsStore()
-const settings = useSettingsStore()
-// 插件也能往 Dock 放视图，形状同 DOCK_VIEWS；条目上带着所属插件，视图要用它读设置。
-const contributedEntries = computed(() =>
-  extensionHost
-    .contributions('dock.views', extensions.installed)
-    // 再挡一次坏条目。
-    .filter(
-      ({ value }) => value && value.id && value.title && typeof value.load === 'function',
-    ),
-)
-const contributed = computed(() => contributedEntries.value.map(({ value }) => value))
-const activeEntry = computed(() =>
-  contributedEntries.value.find(({ value }) => value.id === dock.view),
-)
-// 插件视图用 inject(EXTENSION_SERVICES_KEY) 拿 idex 能力；新写的视图也可以直接用 services prop。
-// 每个插件拿自己那份：事件有命名空间，宿主能力是同一组。
-const services = computed(() =>
-  activeEntry.value ? extensionServicesFor(activeEntry.value.extension.id) : extensionServices(),
-)
-// services 只给插件视图；内置视图没有这个 prop，别落成多余的 DOM 属性。
-const activeContributed = computed(() =>
-  contributed.value.some((item) => item.id === dock.view),
-)
-provide(EXTENSION_SERVICES_KEY, () => services.value)
-const allViews = computed(() => [...DOCK_VIEWS, ...contributed.value])
-const views = computed(() =>
-  allViews.value.filter((item) => (typeof item.available === 'function' ? item.available(props.ws) : true)),
-)
-// 异步组件按 id 缓存。
-const asyncViews = new Map()
-const asyncEntries = new Map()
-function asyncOf(cache, id, load) {
-  if (!cache.has(id)) cache.set(id, defineAsyncComponent(load))
-  return cache.get(id)
-}
+const { dock, views, activeView, currentView, activeContributed, activeServices, activeSettings, entryOf, openView } =
+  useDockViews(computed(() => props.ws), computed(() => props.viewIds))
 
-function entryOf(item) {
-  if (!item.entry) return null
-  return asyncOf(asyncEntries, item.id, item.entry)
-}
-const activeView = computed(() => views.value.find((item) => item.id === dock.view) || null)
-const currentView = computed(() =>
-  activeView.value && activeView.value.load
-    ? asyncOf(asyncViews, activeView.value.id, activeView.value.load)
-    : null,
-)
 // 面板在动画期间仍然占位，Dock 等它滑出去再出现。
 const showing = ref(dock.open)
 // Dock 平时藏在屏幕下方，鼠标碰到最底边才浮出；离开后自动收起。
@@ -190,12 +140,6 @@ const panelStyle = computed(() =>
     ? { width: `${Math.min(dock.width, Math.round(window.innerWidth * 0.9))}px` }
     : { height: `${dock.height}px` },
 )
-
-function openView(id) {
-  // 终端在独立窗口时，点入口只把那个窗口叫到前面，不在主窗口再开一份。
-  if (id === 'terminal' && focusDetachedTerminal()) return
-  dock.show(id)
-}
 
 watch(
   () => dock.open,
