@@ -29,6 +29,10 @@ from settings_schema import (
 )
 
 
+# 移出列表的工作副本留几条旧记录：够覆盖还开着终端的那些，再多就没必要占着 state.json。
+FORGOTTEN_MAX = 40
+
+
 def clean_tools(tools):
     """只留已知工具的能力信息：缺字段的整条丢掉，值一律转成字符串。"""
     if not isinstance(tools, dict):
@@ -54,9 +58,12 @@ class Workspaces:
         self.path = Path(path)
         self.lock = threading.Lock()
 
-    def load(self):
+    def _stored(self):
         data = read_json(self.path, default=None)
-        items = data.get("workspaces") if isinstance(data, dict) else None
+        return data if isinstance(data, dict) else {}
+
+    def load(self):
+        items = self._stored().get("workspaces")
         if not isinstance(items, list):
             return []
         items = [w for w in items if isinstance(w, dict) and w.get("id") and w.get("root")]
@@ -66,14 +73,35 @@ class Workspaces:
             item.setdefault("alias", "")
         return items
 
-    def save(self, items):
-        write_json(self.path, {"workspaces": items}, indent=2, ensure_ascii=False)
+    def forgotten(self):
+        """移出过列表的工作副本：只留着根目录这类基本信息，供还开着的终端用。"""
+        items = self._stored().get("forgotten")
+        if not isinstance(items, list):
+            return []
+        return [w for w in items if isinstance(w, dict) and w.get("id") and w.get("root")]
+
+    def save(self, items, forgotten=None):
+        # forgotten 不给就沿用存的那份：加、改别名这些操作不该动已移出的记录。
+        if forgotten is None:
+            forgotten = self.forgotten()
+        write_json(
+            self.path,
+            {"workspaces": items, "forgotten": forgotten},
+            indent=2,
+            ensure_ascii=False,
+        )
 
     def find(self, wid):
         for item in self.load():
             if item["id"] == wid:
                 return item
         return None
+
+    def known(self, wid):
+        """列表里的或已移出的记录：终端接口用这个，别的接口只认列表里的。"""
+        return self.find(wid) or next(
+            (item for item in self.forgotten() if item["id"] == wid), None
+        )
 
     def add(self, root, tools=None):
         root = os.path.abspath(os.path.expanduser(root))
@@ -84,6 +112,14 @@ class Workspaces:
         with self.lock:
             items = self.load()
             wid = hashlib.md5(root.encode("utf-8")).hexdigest()[:8]
+            # 同一目录又加回来时，把它那条已移出的记录撤掉，免得一个目录留两份。
+            stale = self.forgotten()
+            kept = [
+                item
+                for item in stale
+                if item["id"] != wid and item["root"] != root
+            ]
+            pruned = len(kept) != len(stale)
             for item in items:
                 if item["root"] == root:
                     # 地址换了（切分支、仓库迁移）、版本控制类型变了时跟着更新。
@@ -96,8 +132,8 @@ class Workspaces:
                     if tools is not None:
                         item["tools"] = clean_tools(tools)
                         changed = True
-                    if changed:
-                        self.save(items)
+                    if changed or pruned:
+                        self.save(items, kept)
                     return item
             item = {
                 "id": wid,
@@ -111,17 +147,29 @@ class Workspaces:
             if tools is not None:
                 item["tools"] = clean_tools(tools)
             items.append(item)
-            self.save(items)
+            self.save(items, kept)
             return item
 
     def remove(self, wid):
+        """移出列表：只从 workspaces 里撤掉，记录挪进 forgotten，目录本身不动。"""
         with self.lock:
             items = self.load()
             gone = [item for item in items if item["id"] == wid]
             if not gone:
                 raise ApiError(404, "没有这个工作区：%s" % wid)
-            self.save([item for item in items if item["id"] != wid])
-            return gone[0]
+            item = gone[0]
+            # 终端组可能还开在这个工作副本上，根目录留着才能接着开终端。
+            mark = {
+                key: item.get(key, "")
+                for key in ("id", "root", "vcs", "url", "alias")
+            }
+            mark["removed"] = int(time.time())
+            kept = [other for other in self.forgotten() if other["id"] != wid]
+            kept.append(mark)
+            if len(kept) > FORGOTTEN_MAX:
+                kept = kept[-FORGOTTEN_MAX:]
+            self.save([other for other in items if other["id"] != wid], kept)
+            return item
 
     def tools(self, wid):
         """工作区检测到的工具映射；没这项或没有能力时都当空。"""

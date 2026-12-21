@@ -15,6 +15,7 @@ import {
   layoutOf,
   layoutWsOf,
   mergeLayouts,
+  rememberWsNames,
   resolveView,
 } from '../features/terminal/lib/groups'
 
@@ -38,6 +39,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const groupNames = useLocalStorage('idex.terminal-group-names', {})
   // 组的持久化布局：服务端只按工作区给会话，靠它把会话分回原来的组。
   const layouts = useLocalStorage('idex.terminal-groups', [])
+  // 工作区显示名的缓存：工作副本移出列表后终端组还留着，组名不能跟着一起没。
+  const wsNames = useLocalStorage('idex.terminal-ws-names', {})
 
   // 这个窗口已经接回/建过组的工作区；写布局时只覆盖这些工作区。
   const loadedWs = new Set()
@@ -48,6 +51,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!value.length) return
     layouts.value = mergeLayouts(layouts.value, value, loadedWs)
   })
+
+  // 记下工作区的显示名，只留还在组里或布局里的：移出列表的那些要靠它继续显示组名。
+  function rememberWorkspaces(list) {
+    const used = new Set()
+    for (const found of Object.values(groups)) if (found.wsId) used.add(found.wsId)
+    for (const entry of layouts.value || []) if (entry && entry.wsId) used.add(entry.wsId)
+    const { names, changed } = rememberWsNames(wsNames.value, list, used)
+    if (changed) wsNames.value = names
+  }
 
   function nextCreated(wsId) {
     let max = 0
@@ -294,10 +306,16 @@ export const useTerminalsStore = defineStore('terminals', () => {
   // 只接当前工作区的话，别的分组会整组消失。
   const restoredAll = ref(false)
   async function restoreAll(workspaces) {
+    rememberWorkspaces(workspaces)
     if (restoredAll.value) return
-    const ids = (workspaces || [])
+    const listed = (workspaces || [])
       .map((item) => (typeof item === 'string' ? item : item && item.id))
       .filter(Boolean)
+    // 移出列表的工作副本，它的终端组还在布局里，会话可能也还活着，一并接回来。
+    const saved = (layouts.value || [])
+      .map((entry) => entry && entry.wsId)
+      .filter(Boolean)
+    const ids = [...new Set([...listed, ...saved])]
     if (!ids.length) return
     restoredAll.value = true
     await Promise.all(ids.map((id) => restore(id)))
@@ -383,7 +401,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     groups,
     viewGroupId,
     groupNames,
+    wsNames,
     layouts,
+    rememberWorkspaces,
     list,
     activeSlot,
     firstGroup,

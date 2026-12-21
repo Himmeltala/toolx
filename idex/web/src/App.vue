@@ -184,7 +184,8 @@ const wsTexts = {
   addPlaceholder: '输入目录路径，如 ~/project 或 ~/.config/tool',
   scan: '扫描此目录',
   removeTitle: '移出列表',
-  removeText: '只是不在这里显示，工作副本本身不动，也不会跑任何修改版本库或工作副本的命令。',
+  removeText:
+    '只是不在这里显示，工作副本本身不动，也不会跑任何修改版本库或工作副本的命令；已经开着的终端组会留在终端面板里。',
 }
 
 const { dark, toggle: toggleTheme } = useThemeToggle({ rememberTheme })
@@ -353,14 +354,9 @@ function applyState(data) {
   // 登记表里已经没有的工作区，从最近列表里一并清掉，菜单里不留死项。
   const kept = pruneRecent(recent.value, state.workspaces.map((w) => w.id))
   if (kept.length !== recent.value.length) recent.value = kept
-  // 工作区被移出后，它名下的终端组也跟着收掉，别把 Dock 留在一个不存在的组上。
-  for (const found of Object.values(terminals.groups)) {
-    if (!state.workspaces.some((w) => w.id === found.wsId)) terminals.disposeGroup(found.id)
-  }
-  const viewWs = terminals.wsOf(terminals.viewGroupId)
-  if (terminals.viewGroupId && (!viewWs || !state.workspaces.some((w) => w.id === viewWs))) {
-    terminals.setView('')
-  }
+  // 移出工作副本只是从这里不显示，物理目录还在：它名下的终端组照旧留着，面板也不跟着关。
+  // 只有这一组连内存和布局里都查不到了（在别处关掉了）才清掉查看目标。
+  if (terminals.viewGroupId && !terminals.wsOf(terminals.viewGroupId)) terminals.setView('')
   // 刷新后一次性接回所有工作区的终端会话，Dock 分组不会只剩当前这一组。
   terminals.restoreAll(state.workspaces).catch(() => {})
   // 没选中或选中的已经移出时，落到第一个；列表空着就清空选中。

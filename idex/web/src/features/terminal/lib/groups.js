@@ -15,29 +15,63 @@ export function displayName(ws) {
   return parts[parts.length - 1] || String(ws.root || '')
 }
 
+// 工作副本移出列表后的兜底组名：记下过名字就用记下的，都没有才用这句。
+const GONE_LABEL = '已移出'
+
+// 工作区显示名的缓存：移出列表的工作副本，终端组还得靠它显示组名。
+// 只留组或布局里还在用的那些，顺带补上新见到的名字；返回有没有变动，没变就别写回本地。
+export function rememberWsNames(prev, list, used) {
+  const keep = new Set(used || [])
+  for (const ws of list || []) if (ws && ws.id) keep.add(ws.id)
+  const names = {}
+  let changed = false
+  for (const [id, name] of Object.entries(prev || {})) {
+    if (!keep.has(id)) {
+      changed = true
+      continue
+    }
+    names[id] = name
+  }
+  for (const ws of list || []) {
+    const name = displayName(ws)
+    if (!ws || !ws.id || !name || names[ws.id] === name) continue
+    names[ws.id] = name
+    changed = true
+  }
+  return { names, changed }
+}
+
 // 只列有终端的组，按组表自身顺序排，支持跨工作区拖拽。
-// 组名优先用改过的名字，没改过就用工作区名，同一工作区第二组起带序号。
-export function groupRows(groups, workspaces, names) {
+// 工作副本移出列表只是不显示，目录还在，它名下的终端组照列不误。
+// 组名优先用改过的名字，没改过就用工作区名；同一工作区第二组起带序号。
+export function groupRows(groups, workspaces, names, wsNames) {
   const wsById = new Map((workspaces || []).map((ws) => [ws.id, ws]))
-  const own = Object.values(groups || {}).filter(
-    (found) => wsById.has(found.wsId) && (found.items?.length || 0) > 0,
-  )
-  // 默认组名按创建顺序编号，拖拽改变显示顺序后名字不跟着位置变。
+  const own = Object.values(groups || {}).filter((found) => (found.items?.length || 0) > 0)
+  // 默认组名按创建顺序编号，拖拽改变显示顺序后名字不跟着位置变；
+  // 按 wsId 归堆，工作区还在不在列表里都一样编号。
+  const byWs = new Map()
+  for (const found of own) {
+    const list = byWs.get(found.wsId) || []
+    list.push(found)
+    byWs.set(found.wsId, list)
+  }
   const ordinals = new Map()
-  for (const ws of workspaces || []) {
-    const list = own
-      .filter((found) => found.wsId === ws.id)
-      .sort((left, right) => (Number(left.created) || 0) - (Number(right.created) || 0))
-    ordinals.set(ws.id, new Map(list.map((found, index) => [found.id, index])))
+  for (const [wsId, list] of byWs) {
+    const ordered = [...list].sort(
+      (left, right) => (Number(left.created) || 0) - (Number(right.created) || 0),
+    )
+    ordinals.set(wsId, new Map(ordered.map((found, index) => [found.id, index])))
   }
   return own.map((found) => {
     const ws = wsById.get(found.wsId)
     const index = ordinals.get(found.wsId)?.get(found.id) || 0
-    const base = displayName(ws)
+    const base = displayName(ws) || wsNames?.[found.wsId] || GONE_LABEL
     const fallback = index === 0 ? base : `${base} ${index + 1}`
     return {
       groupId: found.id,
       wsId: found.wsId,
+      // 工作区已经不在列表里：组名后面给个提示，说明终端为什么还留着。
+      gone: !wsById.has(found.wsId),
       name: names?.[found.id] || fallback,
       count: found.items.length,
     }

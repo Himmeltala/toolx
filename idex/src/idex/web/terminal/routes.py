@@ -69,7 +69,8 @@ class TerminalRoutes:
             self._json(400, {"error": "缺少 WebSocket key"})
             return
         ws_id = (query.get("ws") or [""])[0]
-        workspace = self.store.find(ws_id)
+        # 工作副本移出列表只是不显示，目录还在；终端按已移出的记录也认。
+        workspace = self.store.known(ws_id)
         if workspace is None:
             self._json(404, {"error": "没有这个工作区"})
             return
@@ -314,14 +315,14 @@ class TerminalRoutes:
 
     def _terminal_sessions(self, query):
         ws_id = (query.get("ws") or [""])[0]
-        workspace = self.store.find(ws_id)
+        workspace = self.store.known(ws_id)
         if workspace is None:
             raise ApiError(404, "没有这个工作区")
         return {"sessions": self._terminal_manager().list(workspace["id"])}
 
     def _terminal_close(self, body):
         self._check_write()
-        workspace = self.store.find(str(body.get("ws") or ""))
+        workspace = self.store.known(str(body.get("ws") or ""))
         if workspace is None:
             raise ApiError(404, "没有这个工作区")
         session = self._terminal_manager().get(str(body.get("id") or ""))

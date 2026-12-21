@@ -21,7 +21,7 @@
           type="button"
           class="group"
           :class="{ active: row.groupId === currentGroupId }"
-          :title="row.wsId === current ? '当前工作区的终端组' : '只看这一组终端，不切换工作区'"
+          :title="groupTitle(row)"
           draggable="false"
           @dragstart.prevent
           @click="selectGroup(row.groupId)"
@@ -201,7 +201,17 @@ const SLOT_ACTIONS = [
   { sep: true },
   { action: 'close', label: '关闭终端', icon: 'mdi-close' },
 ]
-const rows = computed(() => groupRows(store.groups, props.workspaces, store.groupNames))
+const rows = computed(() =>
+  groupRows(store.groups, props.workspaces, store.groupNames, store.wsNames),
+)
+
+// 工作副本移出列表后这一组还在：目录没动，终端也不该跟着没，标题里说清楚。
+function groupTitle(row) {
+  if (row.wsId === props.current) return '当前工作区的终端组'
+  if (row.gone) return '工作副本已移出列表，目录还在，这组终端也留着'
+  return '只看这一组终端，不切换工作区'
+}
+
 // 正在显示哪一组：查看组还有终端就是它，否则回落到当前工作区的第一组。
 const currentGroupId = computed(() => {
   if (store.list(store.viewGroupId).length) return store.viewGroupId

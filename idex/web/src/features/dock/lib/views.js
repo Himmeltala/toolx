@@ -15,7 +15,7 @@ export const DOCK_VIEWS = [
     icon: 'mdi-console',
     // 面板从哪一侧呼出：bottom / top / left / right，动画和贴边位置都按它来。
     placement: 'bottom',
-    available: (ws) => !!ws,
+    // 不按工作区开关：工作副本移出列表后终端组还在，面板不能被关掉。
     load: () => import('../../terminal/components/TerminalPanel.vue'),
   },
   {

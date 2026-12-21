@@ -31,7 +31,7 @@
         icon="mdi-console"
         :icon-size="44"
         title="还没有终端"
-        hint="点上面的 + 新建一个。"
+        :hint="wsId ? '点上面的 + 新建一个。' : '选一个工作副本，或在上面的终端组里点 + 新建。'"
       />
     </div>
   </div>
@@ -67,13 +67,14 @@ watch(shownId, async (id) => {
 
 // 刷新后本地是空的，先把服务端还活着的会话接回来；
 // 只有从来没开过终端（哪个工作区都没有）才自动建一个，其余等用户点 +。
+// 当前没选中工作副本也照常挂载：工作副本移出列表后终端组还在，不能连面板一起收掉。
 onMounted(async () => {
-  if (!props.wsId) return
   // 查看组可能属于别的工作区；先按组找回工作区再恢复会话。
   const view = store.viewGroupId
-  const viewWs = store.wsOf(view) || props.wsId
-  await store.restore(viewWs)
+  const viewWs = store.wsOf(view)
+  if (viewWs) await store.restore(viewWs)
   if (view && store.list(view).length) return
+  if (!props.wsId) return
   if (viewWs !== props.wsId) await store.restore(props.wsId)
   const own = store.firstGroup(props.wsId)
   if (own) {

@@ -16,6 +16,7 @@ import {
   layoutOf,
   layoutWsOf,
   mergeLayouts,
+  rememberWsNames,
   resolveView,
 } from '../src/features/terminal/lib/groups.js'
 
@@ -31,14 +32,68 @@ const groups = {
 
 test('终端组按组表顺序列出，名称按工作区内创建顺序编号', () => {
   assert.deepEqual(groupRows(groups, ws), [
-    { groupId: 'a', wsId: 'a', name: '主工程', count: 2 },
-    { groupId: 'b', wsId: 'b', name: 'llmx', count: 1 },
-    { groupId: 'a2', wsId: 'a', name: '主工程 2', count: 1 },
+    { groupId: 'a', wsId: 'a', gone: false, name: '主工程', count: 2 },
+    { groupId: 'b', wsId: 'b', gone: false, name: 'llmx', count: 1 },
+    { groupId: 'a2', wsId: 'a', gone: false, name: '主工程 2', count: 1 },
   ])
 })
 
-test('空组与已移除工作区不出现', () => {
-  assert.deepEqual(groupRows({ a: { id: 'a', wsId: 'a', items: [] }, gone: { id: 'gone', wsId: 'gone', items: [{}] } }, ws), [])
+test('空组不出现', () => {
+  assert.deepEqual(groupRows({ a: { id: 'a', wsId: 'a', items: [] } }, ws), [])
+})
+
+test('工作副本移出列表后，它的终端组照旧列出', () => {
+  const rows = groupRows(
+    { gone: { id: 'gone', wsId: 'gone', items: [{}], created: 1 } },
+    ws,
+    null,
+    { gone: '旧工程' },
+  )
+  assert.deepEqual(rows, [
+    { groupId: 'gone', wsId: 'gone', gone: true, name: '旧工程', count: 1 },
+  ])
+  // 没记下名字才用兜底词；改过名的一律以改过的为准。
+  assert.equal(groupRows({ gone: { id: 'gone', wsId: 'gone', items: [{}] } }, ws)[0].name, '已移出')
+  assert.equal(
+    groupRows({ gone: { id: 'gone', wsId: 'gone', items: [{}] } }, ws, { gone: '临时' })[0].name,
+    '临时',
+  )
+})
+
+test('已移出工作区的多个组照样按创建顺序编号', () => {
+  const rows = groupRows(
+    {
+      g1: { id: 'g1', wsId: 'gone', items: [{}], created: 1 },
+      g2: { id: 'g2', wsId: 'gone', items: [{}], created: 2 },
+    },
+    [],
+    null,
+    { gone: '旧工程' },
+  )
+  assert.deepEqual(rows.map((row) => row.name), ['旧工程', '旧工程 2'])
+  assert.deepEqual(rows.map((row) => row.groupId), ['g1', 'g2'])
+})
+
+test('工作区名缓存只留在用的那些，改名跟着更新', () => {
+  // 组与布局里都不再用的工作区，名字一并清掉；在列表里的按记录重算。
+  assert.deepEqual(
+    rememberWsNames({ a: '主工程', gone: '旧工程' }, [{ id: 'a', root: '/x/idex' }], ['a']),
+    { names: { a: 'idex' }, changed: true },
+  )
+  // 名字没变就不写回本地。
+  assert.deepEqual(rememberWsNames({ a: 'idex' }, [{ id: 'a', root: '/x/idex' }], ['a']), {
+    names: { a: 'idex' },
+    changed: false,
+  })
+  // 移出列表的工作区靠 used 留住名字；别名改了名字跟着变。
+  assert.deepEqual(
+    rememberWsNames({ gone: '旧工程' }, [], ['gone']),
+    { names: { gone: '旧工程' }, changed: false },
+  )
+  assert.deepEqual(
+    rememberWsNames({ a: '主工程' }, [{ id: 'a', alias: '新名字', root: '/x/idex' }], ['a']),
+    { names: { a: '新名字' }, changed: true },
+  )
 })
 
 test('查看组失效时回落到当前工作区的第一组', () => {

@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE.parent.parent / "lib" / "py-shared" / "commons"))
 sys.path.insert(0, str(HERE.parent.parent / "lib" / "py-shared" / "services"))
 sys.path.insert(0, str(WEB))
 
+from server_stores import Workspaces
 from terminal import ws
 from terminal.routes import TerminalRoutes
 from terminal.service import TerminalSession
@@ -159,6 +160,63 @@ class TerminalSessionTest(unittest.TestCase):
                 )
             finally:
                 session.close()
+
+
+class TerminalRoutesStoreTest(unittest.TestCase):
+    """工作副本移出列表后终端接口照常：目录没动，还开着的终端不该断。"""
+
+    class Manager:
+        # 会话归属的工作区跟着被测工作副本走。
+        ws_id = ""
+
+        def __init__(self):
+            self.closed = []
+
+        def list(self, ws_id):
+            return [{"id": "s1", "title": "bash", "done": False}]
+
+        def get(self, session_id):
+            return type("S", (), {"id": session_id, "ws_id": self.ws_id})()
+
+        def close(self, session_id):
+            self.closed.append(session_id)
+            return True
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="idex-term-forgotten-")
+        self.addCleanup(self.tmp.cleanup)
+        self.store = Workspaces(str(Path(self.tmp.name) / "state.json"))
+        self.routes = TerminalRoutes()
+        self.routes.store = self.store
+        self.routes.terminals = self.Manager()
+        self.routes._check_write = lambda: None
+
+    def test_sessions_close_and_connect_still_work_after_removal(self):
+        item = self.store.add(self.tmp.name)
+        wid = item["id"]
+        self.routes.terminals.ws_id = wid
+        self.assertEqual(
+            self.routes._terminal_sessions({"ws": [wid]})["sessions"][0]["id"], "s1"
+        )
+        self.routes._terminal_close({"ws": wid, "id": "s1"})
+        self.assertEqual(self.routes.terminals.closed, ["s1"])
+
+        self.store.remove(wid)
+        # 列表里已经没有这个工作副本，终端接口仍按已移出的记录认它。
+        self.assertEqual(
+            self.routes._terminal_sessions({"ws": [wid]})["sessions"][0]["id"], "s1"
+        )
+        self.routes._terminal_close({"ws": wid, "id": "s1"})
+        self.assertEqual(self.routes.terminals.closed, ["s1", "s1"])
+        # 新会话仍按登记目录起：移出列表不改物理目录。
+        self.assertEqual(
+            self.routes._terminal_dir(self.store.known(wid), {"dir": []}),
+            os.path.realpath(self.tmp.name),
+        )
+
+    def test_unknown_workspace_still_rejected(self):
+        with self.assertRaises(ApiError):
+            self.routes._terminal_sessions({"ws": ["nope"]})
 
 
 class TerminalDirTest(unittest.TestCase):
