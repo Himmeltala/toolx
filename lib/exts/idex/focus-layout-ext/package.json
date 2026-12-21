@@ -1,0 +1,15 @@
+{
+  "name": "@toolx/idex-ext-focus-layout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "专注布局：正文占主区，工作副本栏右置，Dock 浮动呼出。",
+  "main": "./src/index.js",
+  "files": [
+    "src",
+    "backend"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

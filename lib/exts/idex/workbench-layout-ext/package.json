@@ -1,0 +1,15 @@
+{
+  "name": "@toolx/idex-ext-workbench-layout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "工作台布局：左侧工作副本、中间正文与右侧内嵌 Dock。",
+  "main": "./src/index.js",
+  "files": [
+    "src",
+    "backend"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

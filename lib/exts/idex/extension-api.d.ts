@@ -258,7 +258,7 @@ export interface AppTheme {
  * sidebar 可选 prop：handleSide（'left' | 'right'）、initialWidth、minWidth、rightMin、storageKey、
  * areaSelector（默认量最近的 [data-idex-layout-area] 容器，找不到用父元素）。
  * dock 与 dockPanel 可选 prop：viewIds（只列出这些视图 id 并按此顺序排；不传用全部可用视图）。
- * dockPanel 另有 barPosition（'top' | 'bottom' | 'left' | 'right'）与 autoOpen。
+ * dockPanel 另有 barPosition（'top' | 'bottom' | 'left' | 'right'）、autoOpen 与 panelSize（展开时沿主轴占用的 CSS 尺寸）。
  * content 可选 prop：emptyIcon、emptyTitle、emptyHint，自定义没有工作副本时的空状态。
  */
 export interface LayoutContribution {

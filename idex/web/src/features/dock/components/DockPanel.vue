@@ -7,7 +7,7 @@
  * @Description: 内嵌 Dock 面板：在布局流里占位，按指定一侧排列视图入口与内容。
 -->
 <template>
-  <div class="dock-inline" :class="`bar-${barPosition}`">
+  <div class="dock-inline" :class="`bar-${barPosition}`" :style="openStyle">
     <div class="inline-bar" role="tablist">
       <div
         v-for="item in views"
@@ -74,10 +74,18 @@ const props = defineProps({
   viewIds: { type: Array, default: null },
   // 挂载时自动展开当前视图；当前视图不在清单里就打开第一个可用视图。
   autoOpen: { type: Boolean, default: false },
+  // 展开时沿排列主轴占用的 CSS 尺寸；不传由外层布局决定。
+  panelSize: { type: String, default: '' },
 })
 
 const { dock, views, activeView, currentView, activeContributed, activeServices, activeSettings, entryOf, openView } =
   useDockViews(computed(() => props.ws), computed(() => props.viewIds))
+
+const openStyle = computed(() => {
+  if (!props.panelSize || !dock.open || !activeView.value) return null
+  const vertical = props.barPosition === 'top' || props.barPosition === 'bottom'
+  return vertical ? { height: props.panelSize } : { width: props.panelSize }
+})
 
 watch(
   [() => props.autoOpen, () => (activeView.value ? activeView.value.id : ''), views],

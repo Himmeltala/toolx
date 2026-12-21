@@ -13,6 +13,7 @@
     :bar-position="barPosition"
     :view-ids="viewIds"
     :auto-open="autoOpen"
+    :panel-size="panelSize"
   >
     <template #panel-bar="{ view }">
       <TerminalGroups
@@ -42,6 +43,7 @@ defineProps({
   },
   viewIds: { type: Array, default: null },
   autoOpen: { type: Boolean, default: false },
+  panelSize: { type: String, default: '' },
 })
 
 const shell = useShellStore()

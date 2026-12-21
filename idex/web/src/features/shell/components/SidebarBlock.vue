@@ -10,7 +10,7 @@
   <div
     ref="rootRef"
     class="sidebar-block"
-    :class="{ folded: !shell.sideOpen, 'handle-left': handleSide === 'left' }"
+    :class="{ folded: !shell.sideOpen, 'handle-left': handleSide === 'left', resizing }"
     :style="{ width: shell.sideOpen ? `${sideWidth + HANDLE_WIDTH}px` : '0px' }"
   >
     <aside class="side">
@@ -143,9 +143,11 @@ function notice(event) {
   display: flex;
   height: 100%;
   min-width: 0;
-  background: rgb(var(--v-theme-surface));
   overflow: hidden;
   transition: width 0.18s ease, opacity 0.14s ease;
+}
+.sidebar-block.resizing {
+  transition: none;
 }
 .sidebar-block.folded {
   opacity: 0;
