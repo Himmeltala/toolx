@@ -11,8 +11,11 @@ import assert from 'node:assert/strict'
 import workbench from '../../../lib/exts/idex/workbench-layout-ext/src/index.js'
 import focus from '../../../lib/exts/idex/focus-layout-ext/src/index.js'
 import bottomDock from '../../../lib/exts/idex/bottom-dock-layout-ext/src/index.js'
+import drawer from '../../../lib/exts/idex/drawer-layout-ext/src/index.js'
+import leftDock from '../../../lib/exts/idex/left-dock-layout-ext/src/index.js'
+import floatingDock from '../../../lib/exts/idex/floating-dock-layout-ext/src/index.js'
 
-const PLUGINS = [workbench, focus, bottomDock]
+const PLUGINS = [workbench, focus, bottomDock, drawer, leftDock, floatingDock]
 
 test('布局插件各贡献一套布局且声明合法', () => {
   for (const plugin of PLUGINS) {

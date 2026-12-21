@@ -1,0 +1,15 @@
+{
+  "name": "@toolx/idex-ext-drawer-layout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "抽屉布局：正文占满全宽，工作副本栏以浮层抽屉从左侧滑出。",
+  "main": "./src/index.js",
+  "files": [
+    "src",
+    "backend"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

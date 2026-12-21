@@ -7,6 +7,7 @@
  * @Description: 插件宿主接线：界面桥接、工作区与编辑器入口、内置命令与命令互调。
  */
 
+import { watch } from 'vue'
 import { useThemeToggle } from '@toolx/web-shared/theme'
 import { rememberTheme } from '../plugins/vuetify'
 import { extensionCommands, extensionHost } from '../features/extensions/index.js'
@@ -36,6 +37,8 @@ export function useExtensionHost() {
   const terminals = useTerminalsStore()
   const dock = useDockStore()
   const extensions = useExtensionsStore()
+  const sidebarListeners = new Set()
+  const dockListeners = new Set()
 
   function openFile(path, line = 0) {
     const target = String(path || '')
@@ -116,6 +119,11 @@ export function useExtensionHost() {
         toggle: () => {
           shell.sideOpen = !shell.sideOpen
         },
+        onChange: (callback) => {
+          if (typeof callback !== 'function') return () => {}
+          sidebarListeners.add(callback)
+          return () => sidebarListeners.delete(callback)
+        },
       },
       settings: {
         open: () => {
@@ -149,10 +157,41 @@ export function useExtensionHost() {
         close: () => {
           dock.open = false
         },
+        onChange: (callback) => {
+          if (typeof callback !== 'function') return () => {}
+          dockListeners.add(callback)
+          return () => dockListeners.delete(callback)
+        },
       },
     },
     ui,
   })
+  watch(
+    () => !!shell.sideOpen,
+    (open) => {
+      for (const callback of [...sidebarListeners]) {
+        try {
+          callback(open)
+        } catch (err) {
+          console.warn('[idex] 侧栏状态回调出错', err)
+        }
+      }
+    },
+  )
+
+  watch(
+    () => [!!dock.open, dock.view || ''],
+    ([open, view]) => {
+      for (const callback of [...dockListeners]) {
+        try {
+          callback(open, view)
+        } catch (err) {
+          console.warn('[idex] Dock 状态回调出错', err)
+        }
+      }
+    },
+  )
+
   // 插件加载得比界面早，这里补一次完整上下文。
   extensionHost.reactivate()
 

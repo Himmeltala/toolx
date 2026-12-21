@@ -1,0 +1,15 @@
+{
+  "name": "@toolx/idex-ext-floating-dock-layout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "浮窗布局：工作台保持简洁，Dock 以圆角浮窗停在右下角。",
+  "main": "./src/index.js",
+  "files": [
+    "src",
+    "backend"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}

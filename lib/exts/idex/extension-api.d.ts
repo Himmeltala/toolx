@@ -117,7 +117,13 @@ export interface ExtensionServices {
   ui?: ExtensionUi
   // 布局外壳控制：布局插件替换积木或自己画外壳时用。
   layout?: {
-    sidebar: { isOpen: () => boolean; open: () => void; close: () => void; toggle: () => void }
+    sidebar: {
+      isOpen: () => boolean
+      open: () => void
+      close: () => void
+      toggle: () => void
+      onChange: (callback: (open: boolean) => void) => () => void
+    }
     settings: { open: () => void; close: () => void }
     commandPalette: { open: () => void; close: () => void }
     quickOpen: { open: () => void; close: () => void }
@@ -127,6 +133,7 @@ export interface ExtensionServices {
       show: (id?: string) => void
       toggle: (id?: string) => void
       close: () => void
+      onChange: (callback: (open: boolean, view: string) => void) => () => void
     }
   }
   [key: string]: unknown

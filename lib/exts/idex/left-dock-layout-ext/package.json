@@ -1,0 +1,15 @@
+{
+  "name": "@toolx/idex-ext-left-dock-layout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "左侧面板布局：左侧活动栏收纳 Dock 视图，展开后显示终端、日志与插件面板。",
+  "main": "./src/index.js",
+  "files": [
+    "src",
+    "backend"
+  ],
+  "scripts": {
+    "build": "node -e \"\""
+  }
+}
