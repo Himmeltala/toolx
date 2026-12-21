@@ -93,7 +93,13 @@
     <div v-if="hasRows" class="table-area">
       <UsageTable />
     </div>
-    <p v-else-if="data && !error" class="hint">没有找到用量记录。</p>
+    <!-- 空状态要占满卡片下面剩下的地方，页面里这条规则会把直接子元素压成 flex: none，得单独放开。 -->
+    <EmptyState
+      v-else-if="data && !error"
+      class="empty"
+      icon="mdi-database-search-outline"
+      title="没有找到用量记录"
+    />
   </v-container>
 </template>
 
@@ -102,6 +108,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { COMMANDS, RANGES, SOURCES, query, view } from './composables/useView'
 import { close as closeStream, data, error, subscribe } from './composables/useUsage'
 import BrandIcon from '../../components/BrandIcon.vue'
+import { EmptyState } from '@toolx/web-shared/layouts'
 import SummaryCards from './components/SummaryCards.vue'
 import UsageCharts from './components/UsageCharts.vue'
 import UsageTable from './components/UsageTable.vue'
@@ -160,12 +167,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.hint {
-  margin: 16px 0;
-  font-size: 0.84rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
 .page {
   display: flex;
   flex-direction: column;
@@ -181,6 +182,11 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+}
+
+/* 空状态同样占满剩下的地方，图标与文字在其中居中。 */
+.page > .empty {
+  flex: 1 1 auto;
 }
 
 .table-area > * {
