@@ -40,7 +40,8 @@ const props = defineProps({
   series: { type: Array, default: () => [] },
   // 标题与图例写在图内，跟命令行报表的写法一致。
   title: { type: String, default: '' },
-  // 图例说明柱子颜色的含义，单系列是「高峰 / 空闲」，多系列是各组自己的名字。
+  // 图例说明柱子颜色的含义，单系列是「高峰 / 空闲」，多系列是各组自己的名字；
+  // 点图例可以把对应的柱子或折线收起来，再点一下放回来。
   legend: { type: Boolean, default: false },
   // 图的像素高度，卡片的宽度由栅格给，高度得自己定，否则 canvas 没有可用尺寸。
   height: { type: Number, default: 260 },
@@ -127,7 +128,8 @@ function heatCells(rows) {
   return cells
 }
 
-function option() {
+// selected 是上一次点图例留下的收放状态，重画时照原样带回去。
+function option(selected) {
   const skin = colors.value
   const night = dark.value
   const text = skin['on-surface-variant']
@@ -249,8 +251,8 @@ function option() {
             itemWidth: 10,
             itemHeight: 10,
             textStyle: { color: text, fontSize: 11, fontFamily: CHART_FONT },
-            // 图例只管说明颜色，点它不让柱子消失。
-            selectedMode: false,
+            // 点图例收起或放回对应的一组；收放状态照上一次的样子接着用。
+            selected: selected || {},
           }
         : undefined,
     xAxis: {
@@ -283,7 +285,10 @@ function option() {
   }
 }
 
-const { render } = useChart(box, (chart) => chart.setOption(option(), true))
+// 三秒一次的推送与换主题都会整张重画，notMerge 会丢掉图例的收放状态，重画前先取出来。
+const { render } = useChart(box, (chart) => {
+  chart.setOption(option(chart.getOption()?.legend?.[0]?.selected), true)
+})
 
 watch(() => [props.items, props.categories, props.series, props.lines, props.mode, props.metric], render, {
   deep: true,

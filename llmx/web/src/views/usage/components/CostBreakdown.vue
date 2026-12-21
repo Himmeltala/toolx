@@ -43,7 +43,8 @@ let watcher = null
 const theme = useTheme()
 const skin = computed(() => theme.current.value.colors)
 
-function option() {
+// selected 是上一次点图例留下的收放状态，重画时照原样带回去。
+function option(selected) {
   const colors = skin.value
   const text = colors['on-surface-variant']
   const line = theme.current.value.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.10)'
@@ -66,8 +67,8 @@ function option() {
       itemWidth: 10,
       itemHeight: 10,
       textStyle: { color: text, fontSize: 12, fontFamily: FONT },
-      // 图例只负责说明颜色，点它不让扇区消失。
-      selectedMode: false,
+      // 点图例收起或放回对应的扇区；收放状态照上一次的样子接着用。
+      selected: selected || {},
       formatter: (name) => {
         const row = rows.value.find((item) => item.name === name)
         return row ? `${name}  ¥${fmtMoney(row.value)}` : name
@@ -94,7 +95,9 @@ function option() {
 }
 
 function draw() {
-  if (chart) chart.setOption(option(), true)
+  if (!chart) return
+  // 费用推送与换主题都会重画，notMerge 会丢掉图例的收放状态，重画前先取出来。
+  chart.setOption(option(chart.getOption()?.legend?.[0]?.selected), true)
 }
 
 function fit() {
