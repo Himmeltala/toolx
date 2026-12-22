@@ -40,17 +40,26 @@ const props = defineProps({
   settings: { type: Object, default: null },
 })
 
-const sidebarOpen = ref(props.services?.layout?.sidebar?.isOpen() ?? false)
+const sidebarOpen = ref(false)
+let initialOpen = false
 let unsubscribe = null
 
 onMounted(() => {
-  unsubscribe = props.services?.layout?.sidebar?.onChange((open) => {
+  const sidebar = props.services?.layout?.sidebar
+  if (!sidebar) return
+  initialOpen = sidebar.isOpen()
+  unsubscribe = sidebar.onChange((open) => {
     sidebarOpen.value = open
-  }) || null
+  })
+  // 抽屉布局默认收起侧栏，避免进入布局就被遮罩盖住正文。
+  if (initialOpen) sidebar.close()
+  sidebarOpen.value = sidebar.isOpen()
 })
 
 onBeforeUnmount(() => {
   if (unsubscribe) unsubscribe()
+  const sidebar = props.services?.layout?.sidebar
+  if (initialOpen && sidebar && !sidebar.isOpen()) sidebar.open()
 })
 
 function closeSidebar() {

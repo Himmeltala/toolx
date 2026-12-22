@@ -52,6 +52,5 @@ defineProps({
 }
 .focus-side {
   flex: 0 0 auto;
-  border-left: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 </style>

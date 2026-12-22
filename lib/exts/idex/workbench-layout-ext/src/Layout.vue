@@ -22,18 +22,37 @@
       <div class="workbench-main">
         <component :is="blocks.content" />
       </div>
-      <aside class="workbench-dock">
-        <component :is="blocks.dockPanel" auto-open />
+      <aside class="workbench-dock" :class="{ open: dockOpen }">
+        <component :is="blocks.dockPanel" bar-position="right" auto-open />
       </aside>
     </div>
   </v-main>
 </template>
 
 <script setup>
-defineProps({
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
+const props = defineProps({
   blocks: { type: Object, required: true },
   services: { type: Object, default: null },
   settings: { type: Object, default: null },
+})
+
+const dockOpen = ref(props.services?.layout?.dock?.isOpen() ?? false)
+let unsubscribe = null
+
+onMounted(() => {
+  const dock = props.services?.layout?.dock
+  if (!dock) return
+  dockOpen.value = dock.isOpen()
+  unsubscribe = dock.onChange((open) => {
+    dockOpen.value = open
+  })
+})
+
+onBeforeUnmount(() => {
+  if (unsubscribe) unsubscribe()
+  props.services?.layout?.dock?.close()
 })
 </script>
 
@@ -55,11 +74,18 @@ defineProps({
   padding: 0 12px 10px 4px;
 }
 .workbench-dock {
-  flex: 0 0 clamp(300px, 26vw, 404px);
+  flex: 0 0 auto;
+  width: 68px;
+  height: 100%;
   min-width: 0;
   display: flex;
+  overflow: hidden;
   border-left: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   background: rgb(var(--v-theme-surface));
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.045);
+  transition: width var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
+}
+.workbench-dock.open {
+  width: clamp(300px, 26vw, 420px);
 }
 </style>

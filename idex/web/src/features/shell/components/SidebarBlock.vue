@@ -54,12 +54,12 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { WorkspaceList } from '@toolx/web-shared'
 import { SplitHandle } from '@toolx/web-shared/layouts'
-import { useSplitPane } from '@toolx/web-shared/split'
 import { api } from '../../../utils/api'
 import { capabilitiesOf } from '../../../utils/vcs'
 import { toast } from '../../../utils/notice'
 import { useShellStore } from '../../../stores/shell'
 import { useWorkspacesStore } from '../../../stores/workspaces'
+import { useSidebarResize } from '../composables/useSidebarResize.js'
 
 // 与 SplitHandle 的宽度一致；侧栏宽度之外再把拖动条算进去。
 const HANDLE_WIDTH = 7
@@ -102,11 +102,12 @@ const {
   resizing,
   start: startSplit,
   reset: resetSplit,
-} = useSplitPane({
+} = useSidebarResize({
   area: layoutArea,
   initial: props.initialWidth > 0 ? props.initialWidth : 268,
   min: props.minWidth >= 0 ? props.minWidth : 200,
   rightMin: props.rightMin >= 0 ? props.rightMin : 420,
+  invert: props.handleSide === 'left',
   persist: props.storageKey,
 })
 

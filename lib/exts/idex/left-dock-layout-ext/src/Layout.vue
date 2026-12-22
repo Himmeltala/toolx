@@ -38,17 +38,21 @@ const props = defineProps({
   settings: { type: Object, default: null },
 })
 
-const dockOpen = ref(props.services?.layout?.dock?.isOpen() ?? false)
+const dockOpen = ref(false)
 let unsubscribe = null
 
 onMounted(() => {
-  unsubscribe = props.services?.layout?.dock?.onChange((open) => {
+  const dock = props.services?.layout?.dock
+  if (!dock) return
+  dockOpen.value = dock.isOpen()
+  unsubscribe = dock.onChange((open) => {
     dockOpen.value = open
-  }) || null
+  })
 })
 
 onBeforeUnmount(() => {
   if (unsubscribe) unsubscribe()
+  props.services?.layout?.dock?.close()
 })
 </script>
 
@@ -70,7 +74,7 @@ onBeforeUnmount(() => {
   transition: width var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .left-dock.open {
-  width: clamp(340px, 32vw, 460px);
+  width: clamp(320px, 28vw, 420px);
 }
 .left-dock-side {
   flex: 0 0 auto;

@@ -37,10 +37,16 @@
 </template>
 
 <script setup>
-defineProps({
+import { onBeforeUnmount } from 'vue'
+
+const props = defineProps({
   blocks: { type: Object, required: true },
   services: { type: Object, default: null },
   settings: { type: Object, default: null },
+})
+
+onBeforeUnmount(() => {
+  props.services?.layout?.dock?.close()
 })
 </script>
 
