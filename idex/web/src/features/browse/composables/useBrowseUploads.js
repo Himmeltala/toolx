@@ -2,26 +2,38 @@
  * @Author: Himmeltala
  * @Date: 2026-11-20 16:30:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 09:30:00
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\src\features\browse\composables\useBrowseUploads.js
  * @Description: 浏览页的上传：选文件与拖拽的落点、逐个上传的进度、同名文件的覆盖询问；拖目录整份传。
  */
 import { reactive, ref } from 'vue'
 import { api } from '../../../utils/api.js'
-import { baseName, dirName } from '../../../utils/format.js'
+import { baseName, dirName, formatBytes } from '../../../utils/format.js'
 import { emptyDropDirs, joinRel, readDrop } from '../lib/browseDrop.js'
+import { progress as hostProgress } from '../../../utils/notice.js'
 
-export function useBrowseUploads({ wsId, activeDir, reload, notice, client = api }) {
+function bytesText(value) {
+  return formatBytes(value, {
+    units: ['B', 'KB', 'MB', 'GB', 'TB'],
+    precision: [0, 1, 1, 2, 2],
+  })
+}
+
+export function useBrowseUploads({
+  wsId,
+  activeDir,
+  reload,
+  notice,
+  client = api,
+  progress = hostProgress,
+}) {
   const uploadInput = ref(null)
-  const uploads = ref([])
-  const uploadBusy = ref(false)
   const dragOn = ref(false)
   // 当前拖拽落点目录，目录树据此给目标行描虚线。
   const dropDir = ref('')
-  const uploadAsk = reactive({ on: false, name: '' })
-  let uploadSeq = 0
+  const uploadAsk = reactive({ on: false, name: '', applyAll: false })
   let uploadAnswer = null
-  let uploadHideTimer = 0
+  let bulkDecision = ''
   let uploadTarget = null
 
   // 工具栏按钮不指定目录时，落到当前打开文件所在的那一层。
@@ -35,7 +47,7 @@ export function useBrowseUploads({ wsId, activeDir, reload, notice, client = api
     uploadTarget = null
     const files = [...(event.target.files || [])]
     event.target.value = ''
-    startUpload(files.map((file) => taskOf(file, dir)))
+    return startUpload(files.map((file) => taskOf(file, dir)))
   }
 
   // 一条待传的东西：dir 是工作副本里的目录，label 只给人看，拖目录时带相对路径。
@@ -89,20 +101,9 @@ export function useBrowseUploads({ wsId, activeDir, reload, notice, client = api
     )
   }
 
-  function uploadStateText(item) {
-    if (item.state === 'uploading') return `${item.percent}%`
-    if (item.state === 'done') return '完成'
-    if (item.state === 'skipped') return '跳过'
-    return '失败'
-  }
-
-  function clearUploads() {
-    clearTimeout(uploadHideTimer)
-    uploads.value = []
-  }
-
   function askUpload(name) {
     uploadAsk.name = name
+    uploadAsk.applyAll = false
     uploadAsk.on = true
     return new Promise((resolve) => {
       uploadAnswer = resolve
@@ -114,6 +115,9 @@ export function useBrowseUploads({ wsId, activeDir, reload, notice, client = api
     if (!uploadAnswer) return
     const resolve = uploadAnswer
     uploadAnswer = null
+    if (uploadAsk.applyAll && (kind === 'overwrite' || kind === 'skip')) {
+      bulkDecision = kind
+    }
     resolve(kind)
   }
 
@@ -136,68 +140,137 @@ export function useBrowseUploads({ wsId, activeDir, reload, notice, client = api
     const list = [...(tasks || [])]
     if (!list.length && !(dirs || []).length) return
     const target = baseDir || (list.length ? list[0].dir : activeDir())
-    clearTimeout(uploadHideTimer)
-    uploadBusy.value = true
-    let cancelled = false
+    bulkDecision = ''
     if (dirs.length) await makeDropDirs(target, dirs)
-    for (const task of list) {
-      if (cancelled) break
-      const item = reactive({
-        id: ++uploadSeq,
-        name: task.label,
-        state: 'uploading',
-        percent: 0,
-        error: '',
+    if (!list.length) {
+      await reload(target)
+      return
+    }
+
+    const total = list.length
+    const title = total > 1 ? `上传 ${total} 个文件` : `上传 ${list[0].label || '文件'}`
+    const uploadTask = progress.start({
+      title,
+      message: total > 1 ? `0/${total}` : list[0].label || '文件',
+      detail: '',
+      percent: 0,
+      cancellable: true,
+      source: { kind: 'host', id: 'explorer' },
+    })
+
+    let cancelled = false
+    let processed = 0
+    let done = 0
+    let skipped = 0
+    let failed = 0
+    let firstError = ''
+    const stopCancel = uploadTask.onCancel(() => {
+      cancelled = true
+      uploadAsk.on = false
+      if (!uploadAnswer) return
+      const resolve = uploadAnswer
+      uploadAnswer = null
+      resolve('cancel')
+    })
+
+    for (let index = 0; index < list.length; index += 1) {
+      if (cancelled || uploadTask.signal?.aborted) {
+        cancelled = true
+        break
+      }
+      const fileTask = list[index]
+      const fileSize = Number(fileTask.file && fileTask.file.size)
+      uploadTask.report({
+        message: total > 1 ? `${index + 1}/${total} · ${fileTask.label}` : fileTask.label,
+        detail: fileSize > 0 ? `0 B / ${bytesText(fileSize)}` : '',
+        percent: (processed / total) * 100,
+        indeterminate: false,
       })
-      uploads.value.push(item)
       let overwrite = false
       while (true) {
         try {
-          await client.upload(wsId(), task.dir, task.file, {
+          await client.upload(wsId(), fileTask.dir, fileTask.file, {
             overwrite,
-            mkdirs: !!task.mkdirs,
-            onProgress: (loaded, total) => {
-              item.percent = total ? Math.min(100, Math.round((loaded / total) * 100)) : 0
+            mkdirs: !!fileTask.mkdirs,
+            signal: uploadTask.signal,
+            onProgress: (loaded, size) => {
+              if (cancelled || uploadTask.signal?.aborted) return
+              const fraction = size > 0 ? Math.min(1, loaded / size) : 0
+              uploadTask.report({
+                percent: ((processed + fraction) / total) * 100,
+                indeterminate: false,
+                detail: size > 0 ? `${bytesText(loaded)} / ${bytesText(size)}` : '',
+              })
             },
           })
-          item.state = 'done'
-          item.percent = 100
+          processed += 1
+          done += 1
           break
         } catch (err) {
-          if (err.status === 409 && !overwrite) {
-            const answer = await askUpload(task.label)
+          if (cancelled || uploadTask.signal?.aborted || (err && err.name === 'AbortError')) {
+            cancelled = true
+            break
+          }
+          if (err && err.status === 409 && !overwrite) {
+            if (bulkDecision === 'overwrite') {
+              overwrite = true
+              continue
+            }
+            if (bulkDecision === 'skip') {
+              processed += 1
+              skipped += 1
+              break
+            }
+            const answer = await askUpload(fileTask.label)
             if (answer === 'overwrite') {
               overwrite = true
               continue
             }
             if (answer === 'skip') {
-              item.state = 'skipped'
+              processed += 1
+              skipped += 1
               break
             }
             cancelled = true
-            item.state = 'skipped'
             break
           }
-          item.state = 'failed'
-          item.error = err.message
+          processed += 1
+          failed += 1
+          firstError = firstError || (err && err.message ? err.message : '上传失败')
           break
         }
       }
+      if (cancelled) break
     }
-    uploadBusy.value = false
+
+    stopCancel()
     await reload(target)
-    // 没有失败就过几秒自己收起来；有失败留给人看一眼。
-    if (!uploads.value.some((item) => item.state === 'failed')) {
-      uploadHideTimer = setTimeout(() => {
-        uploads.value = []
-      }, 4000)
+
+    if (cancelled) {
+      uploadTask.cancelled({
+        message: '已取消上传',
+        detail: done || skipped ? `已完成 ${done} 个文件${skipped ? `，跳过 ${skipped} 个` : ''}` : '',
+      })
+      return
     }
+    if (failed) {
+      uploadTask.fail(firstError || '上传失败', {
+        detail: `已上传 ${done} 个文件${skipped ? `，跳过 ${skipped} 个` : ''}，${failed} 个失败`,
+      })
+      return
+    }
+    if (!done && skipped) {
+      uploadTask.done({ level: 'info', message: `已跳过 ${skipped} 个同名文件` })
+      return
+    }
+    uploadTask.done({
+      message: total > 1 ? `已上传 ${done} 个文件` : '上传完成',
+      detail: skipped ? `跳过 ${skipped} 个` : '',
+    })
   }
 
   return {
     uploadInput,
-    uploads,
-    uploadBusy,
     dragOn,
     dropDir,
     uploadAsk,
@@ -206,8 +279,6 @@ export function useBrowseUploads({ wsId, activeDir, reload, notice, client = api
     onDragOver,
     onDragLeave,
     onDropFiles,
-    uploadStateText,
-    clearUploads,
     answerUpload,
   }
 }

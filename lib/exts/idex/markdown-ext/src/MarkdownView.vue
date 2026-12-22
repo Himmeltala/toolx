@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-13 01:10:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 20:06:00
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \lib\exts\idex\markdown-ext\src\MarkdownView.vue
  * @Description: Markdown 预览渲染，Mermaid 图支持右键下载与复制 PNG。
 -->
@@ -22,7 +22,7 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { ContextMenu, useToast } from '@toolx/web-shared/feedbacks'
+import { ContextMenu } from '@toolx/web-shared/feedbacks'
 import { downloadBlob } from '@toolx/web-shared/files'
 import { formatTime } from '@toolx/web-shared/format'
 import { copyImageBlob, svgToPngBlob } from './image.js'
@@ -37,6 +37,7 @@ const props = defineProps({
   markers: { type: Object, default: () => ({}) },
   editor: { type: Object, default: () => ({}) },
   register: { type: Function, default: null },
+  services: { type: Object, default: null },
 })
 
 const rootEl = ref(null)
@@ -98,7 +99,10 @@ onBeforeUnmount(() => {
 
 defineExpose(api)
 
-const { toast } = useToast()
+function notify(text, color = 'primary') {
+  if (typeof props.services?.notify === 'function') props.services.notify(text, color)
+}
+
 const menu = reactive({ on: false, x: 0, y: 0 })
 const menuItems = [
   { action: 'download', label: '下载 PNG', icon: 'mdi-download', hint: '透明背景' },
@@ -123,13 +127,13 @@ async function onMenu(action) {
     const blob = await svgToPngBlob(svg)
     if (action === 'download') {
       downloadBlob(blob, `mermaid-${formatTime(new Date(), 'YYYY-MM-DD_HHmmss')}.png`)
-      toast('已下载 PNG', 'primary')
+      notify('已下载 PNG', 'primary')
     } else if (action === 'copy') {
       await copyImageBlob(blob)
-      toast('已复制图片', 'primary')
+      notify('已复制图片', 'primary')
     }
   } catch (err) {
-    toast(err.message || '图表转图片失败', 'error')
+    notify(err.message || '图表转图片失败', 'error')
   }
 }
 

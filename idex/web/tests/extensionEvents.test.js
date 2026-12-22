@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-06 02:10:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 19:50:00
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\tests\extensionEvents.test.js
  * @Description: 插件事件总线、插件命名空间与 activate 清理的回归。
  */
@@ -57,6 +57,33 @@ test('插件只能发自己命名空间的事件', () => {
   offOwn()
   offForeign()
   offHost()
+})
+
+test('插件调用通知与进度时自动带上插件来源', () => {
+  const notified = []
+  const started = []
+  setExtensionServices({
+    notify: (input) => {
+      notified.push(input)
+      return 'id'
+    },
+    progress: {
+      start: (options) => {
+        started.push(options)
+        return { id: 'p' }
+      },
+    },
+  })
+  const scoped = extensionServicesFor('demo')
+  scoped.notify('出了点问题', 'error')
+  scoped.notify({ message: '完成', level: 'success' })
+  scoped.progress.start({ title: '处理中' })
+  assert.deepEqual(notified, [
+    { message: '出了点问题', level: 'error', source: { kind: 'plugin', id: 'demo' } },
+    { message: '完成', level: 'success', source: { kind: 'plugin', id: 'demo' } },
+  ])
+  assert.deepEqual(started, [{ title: '处理中', source: { kind: 'plugin', id: 'demo' } }])
+  clearExtensionServices()
 })
 
 test('activate 拿到 services 与 dispose bag，停用时一起清理', () => {

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-13 01:19:44
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:52:33
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\src\features\editor\file-pane\FilePane.vue
  * @Description: idex 的文件视图：负责草稿、保存、文件头与视图切换，显示方式由插件处理器给。
 -->
@@ -84,6 +84,7 @@
           :path="path"
           :markers="modeContext.markers"
           :editor="modeContext"
+          :services="services"
           :register="registerView"
           v-on="modeListeners"
         />
@@ -127,6 +128,8 @@ const props = defineProps({
   handlers: { type: Array, default: null },
   // 调用方给的编辑器上下文：设置、诊断标记与语言服务能力，原样交给插件视图。
   editor: { type: Object, default: () => ({}) },
+  // 插件视图的服务入口，文案提示与进度走宿主统一通知。
+  services: { type: Object, default: null },
 })
 
 const emit = defineEmits([

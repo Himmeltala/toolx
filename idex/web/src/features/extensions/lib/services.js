@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-04 19:40:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-06 02:00:00
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\src\features\extensions\lib\services.js
  * @Description: 插件能用的 idex 能力：宿主登记的那部分加事件总线，按插件 id 包一层命名空间。
  */
@@ -36,6 +36,26 @@ export function clearExtensionServices(keys = null) {
   scoped.clear()
 }
 
+function withPluginSource(base, id) {
+  return (input, color) => {
+    if (typeof input === 'string') {
+      return base({ message: input, level: color || 'info', source: { kind: 'plugin', id } })
+    }
+    return base({ ...(input || {}), source: (input && input.source) || { kind: 'plugin', id } })
+  }
+}
+
+function withPluginProgress(base, id) {
+  if (!base || typeof base.start !== 'function') return base
+  return {
+    ...base,
+    start(options = {}) {
+      const input = typeof options === 'string' ? { title: options } : { ...(options || {}) }
+      return base.start({ ...input, source: input.source || { kind: 'plugin', id } })
+    },
+  }
+}
+
 // 组件与 activate 拿到的公共部分：宿主能力 + 订阅接口；发事件要按插件 id 包一层。
 export function extensionServices() {
   return {
@@ -50,8 +70,11 @@ export function extensionServicesFor(extensionId) {
   if (!id) return extensionServices()
   if (scoped.has(id)) return scoped.get(id)
   const prefix = `ext.${id}.`
+  const base = extensionServices()
   const api = {
-    ...extensionServices(),
+    ...base,
+    notify: typeof base.notify === 'function' ? withPluginSource(base.notify, id) : base.notify,
+    progress: withPluginProgress(base.progress, id),
     events: {
       on: onEvent,
       once: onceEvent,

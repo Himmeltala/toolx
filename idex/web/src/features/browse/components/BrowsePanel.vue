@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-12 18:48:07
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 19:50:00
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\src\features\browse\components\BrowsePanel.vue
  * @Description: 浏览工作副本目录，预览、编辑、新建、重命名与删除文件。
 -->
@@ -170,32 +170,11 @@
       @change="onUploadPicked"
     />
 
-    <Transition name="upload-pop">
-      <div v-if="uploads.length" class="upload-panel">
-        <div class="upload-head">
-          <span>{{ uploadBusy ? '正在上传' : '上传完成' }}</span>
-          <button type="button" class="upload-close" title="关闭" @click="clearUploads">
-            <v-icon size="14">mdi-close</v-icon>
-          </button>
-        </div>
-        <div v-for="item in uploads" :key="item.id" class="upload-row">
-          <div class="upload-line">
-            <span class="upload-name" :title="item.error || item.name">{{ item.name }}</span>
-            <span class="upload-state" :class="item.state">{{ uploadStateText(item) }}</span>
-          </div>
-          <v-progress-linear
-            v-if="item.state === 'uploading'"
-            :model-value="item.percent"
-            height="3"
-            color="primary"
-          />
-        </div>
-      </div>
-    </Transition>
-
     <UploadConflictDialog
       v-model="uploadAsk.on"
       :name="uploadAsk.name"
+      :apply-all="uploadAsk.applyAll"
+      @toggle-apply-all="uploadAsk.applyAll = $event"
       @decide="answerUpload"
     />
 
@@ -384,6 +363,7 @@ function buildEditorPane(path) {
     // 视图偏好按处理器 id 记，核心不认识具体插件提供了哪些模式。
     initialMode: preferences.viewModeOf(fileHandlerOf(path, fileHandlers.value).id),
     handlers: fileHandlers.value,
+    services: fileHandlerServices(path),
     settings: editorSettings.value,
     markers: active ? markers.value : EMPTY_MARKERS,
     diff: diffCache.value[path] || null,
@@ -636,11 +616,18 @@ function warnHandlerConflicts(items) {
     }
   }
 }
-const fileHandlers = computed(() => {
+const fileHandlerEntries = computed(() => {
   const items = extensionHost.contributions('editor.fileHandlers', extensions.installed)
   warnHandlerConflicts(items)
-  return items.map(({ value }) => value)
+  return items
 })
+const fileHandlers = computed(() => fileHandlerEntries.value.map(({ value }) => value))
+
+function fileHandlerServices(path) {
+  const handler = fileHandlerOf(path, fileHandlers.value)
+  const entry = fileHandlerEntries.value.find(({ value }) => value === handler)
+  return entry ? extensionServicesFor(entry.extension.id) : extensionServices()
+}
 
 // 预览器、预览地址与内容形态交给组合式函数。
 const { viewerFor, viewerLabel, viewerActionsOf, paneMode, viewerPane, heldPane } = useBrowseViewers({
@@ -724,6 +711,7 @@ async function onTabAction(action) {
       text,
       path,
       wsId: props.ws.id,
+      services: fileHandlerServices(path),
       editor: {
         settings: editorSettings.value,
         markers: markers.value,
@@ -1190,8 +1178,6 @@ function onTabClick(tab) {
 // 拖进来的目录会一层层摊开整份传，落点目录由拖到的那一行决定。
 const {
   uploadInput,
-  uploads,
-  uploadBusy,
   dragOn,
   dropDir,
   uploadAsk,
@@ -1200,8 +1186,6 @@ const {
   onDragOver,
   onDragLeave,
   onDropFiles,
-  uploadStateText,
-  clearUploads,
   answerUpload,
 } = useBrowseUploads({
   wsId: () => props.ws.id,
@@ -1383,73 +1367,6 @@ onBeforeUnmount(() => {
 }
 .upload-input {
   display: none;
-}
-.upload-pop-enter-active,
-.upload-pop-leave-active {
-  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
-    transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
-}
-.upload-pop-enter-from,
-.upload-pop-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
-}
-.upload-panel {
-  position: absolute;
-  right: 16px;
-  bottom: 32px;
-  z-index: 20;
-  width: 280px;
-  max-height: 240px;
-  overflow-y: auto;
-  padding: 8px 8px;
-  border-radius: 10px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-}
-.upload-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-  font-size: 0.8rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.upload-close {
-  display: flex;
-  padding: 2px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-.upload-row + .upload-row {
-  margin-top: 4px;
-}
-.upload-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8rem;
-}
-.upload-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.upload-state {
-  flex: 0 0 auto;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.upload-state.done {
-  color: rgb(var(--v-theme-ready));
-}
-.upload-state.failed {
-  color: rgb(var(--v-theme-error));
 }
 .busy {
   flex: 0 0 auto;

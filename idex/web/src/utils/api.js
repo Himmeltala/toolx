@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-23 23:09:19
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-14 00:00:00
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\src\utils\api.js
  * @Description: idex 的接口封装与 SSE 地址，所有请求都走 /__idex/api。
 */
@@ -38,12 +38,39 @@ export function jobEventsUrl(id) {
 // 上传一个文件：请求体就是文件本身，名字与目录放查询参数。
 // 只有 XHR 能拿到上传进度，所以这里不走 fetch；失败时把状态码挂到 error 上。
 // mkdirs：拖目录上传时目标目录还是空的，让服务端顺手把缺的几层建出来。
-export function uploadFile(ws, dir, file, { overwrite = false, mkdirs = false, onProgress } = {}) {
+export function uploadFile(
+  ws,
+  dir,
+  file,
+  { overwrite = false, mkdirs = false, onProgress, signal } = {},
+) {
   return new Promise((resolve, reject) => {
+    const abortError = () => {
+      const err = new Error('上传已取消')
+      err.name = 'AbortError'
+      return err
+    }
+    if (signal && signal.aborted) {
+      reject(abortError())
+      return
+    }
     const params = new URLSearchParams({ ws, dir, name: file.name })
     if (overwrite) params.set('overwrite', '1')
     if (mkdirs) params.set('mkdirs', '1')
     const xhr = new XMLHttpRequest()
+    let settled = false
+    const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort)
+    }
+    const finish = (handler, value) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      handler(value)
+    }
+    const onAbort = () => {
+      if (!settled) xhr.abort()
+    }
     xhr.open('POST', `${PREFIX}/upload?${params.toString()}`)
     xhr.responseType = 'json'
     if (onProgress) {
@@ -54,15 +81,16 @@ export function uploadFile(ws, dir, file, { overwrite = false, mkdirs = false, o
     xhr.addEventListener('load', () => {
       const data = xhr.response
       if (xhr.status === 200 && data) {
-        resolve(data)
+        finish(resolve, data)
         return
       }
       const err = new Error((data && data.error) || `上传失败（${xhr.status}）`)
       err.status = xhr.status
-      reject(err)
+      finish(reject, err)
     })
-    xhr.addEventListener('error', () => reject(new Error('上传中断，检查网络或服务')))
-    xhr.addEventListener('abort', () => reject(new Error('上传已取消')))
+    xhr.addEventListener('error', () => finish(reject, new Error('上传中断，检查网络或服务')))
+    xhr.addEventListener('abort', () => finish(reject, abortError()))
+    if (signal) signal.addEventListener('abort', onAbort, { once: true })
     xhr.send(file)
   })
 }

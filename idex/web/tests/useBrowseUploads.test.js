@@ -2,12 +2,12 @@
  * @Author: Himmeltala
  * @Date: 2026-12-22 09:40:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 09:40:00
+ * @LastEditTime: 2026-12-22 22:09:40
  * @FilePath: \idex\web\tests\useBrowseUploads.test.js
  * @Description: 浏览页上传：拖目录整份传的落点与顺序、同名冲突的处理、空目录的补建。
  */
 
-import test, { after } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { useBrowseUploads } from '../src/features/browse/composables/useBrowseUploads.js'
 
@@ -71,17 +71,58 @@ async function until(check, text = '条件没成立') {
   }
 }
 
-const opened = []
-// 传完会挂一个几秒后收起面板的定时器，测完就撤掉，别拖着进程不退。
-after(() => {
-  for (const view of opened) view.clearUploads()
-})
+function setupProgress() {
+  const tasks = []
+  const progress = {
+    start(options = {}) {
+      const controller = new AbortController()
+      const cancelListeners = []
+      const task = {
+        options,
+        updates: [],
+        terminal: null,
+        get signal() {
+          return controller.signal
+        },
+        onCancel(fn) {
+          cancelListeners.push(fn)
+          return () => {}
+        },
+        report(patch) {
+          this.updates.push(patch)
+          return this
+        },
+        update(patch) {
+          return this.report(patch)
+        },
+        done(options) {
+          this.terminal = { state: 'done', options }
+        },
+        fail(error, options) {
+          this.terminal = { state: 'failed', error, options }
+        },
+        cancelled(options) {
+          this.terminal = { state: 'cancelled', options }
+        },
+        cancel() {
+          controller.abort()
+          for (const fn of cancelListeners) fn()
+        },
+        close() {},
+      }
+      tasks.push(task)
+      return task
+    },
+  }
+  return { progress, tasks }
+}
 
-function setup({ activeDir = '', conflicts = {}, mkdirFail = null } = {}) {
+function setup({ activeDir = '', conflicts = {}, mkdirFail = null, hang = false, uploadFail = null } = {}) {
   const sent = []
   const made = []
   const reloaded = []
   const notes = []
+  const { progress, tasks } = setupProgress()
   const view = useBrowseUploads({
     wsId: () => 'w',
     activeDir: () => activeDir,
@@ -89,10 +130,25 @@ function setup({ activeDir = '', conflicts = {}, mkdirFail = null } = {}) {
       reloaded.push(dir)
     },
     notice: (text) => notes.push(text),
+    progress,
     client: {
       upload: async (ws, dir, item, options) => {
         sent.push({ dir, name: item.name, mkdirs: !!options.mkdirs, overwrite: !!options.overwrite })
+        if (hang) {
+          return new Promise((resolve, reject) => {
+            options.signal?.addEventListener(
+              'abort',
+              () => {
+                const err = new Error('上传已取消')
+                err.name = 'AbortError'
+                reject(err)
+              },
+              { once: true },
+            )
+          })
+        }
         const key = `${dir}/${item.name}`
+        if (uploadFail) throw uploadFail
         if (conflicts[key] && !options.overwrite) {
           const err = new Error('已经有同名的文件或目录')
           err.status = 409
@@ -108,8 +164,7 @@ function setup({ activeDir = '', conflicts = {}, mkdirFail = null } = {}) {
       },
     },
   })
-  opened.push(view)
-  return { view, sent, made, reloaded, notes }
+  return { view, sent, made, reloaded, notes, tasks }
 }
 
 test('拖一个目录进来：按相对路径整份传，空目录另外建', async () => {
@@ -165,7 +220,7 @@ test('拖拽中给落点目录描边，拖走后收掉', () => {
 })
 
 test('同名先问一句：覆盖就重传，跳过就换一个', async () => {
-  const { view, sent } = setup({ conflicts: { 'docs/a.txt': true } })
+  const { view, sent, tasks } = setup({ conflicts: { 'docs/a.txt': true } })
   const event = dropEvent({ target: rowTarget('docs', 'dir'), entries: [file('a.txt'), file('b.txt')] })
   const done = view.onDropFiles(event)
   await until(() => view.uploadAsk.on)
@@ -179,7 +234,77 @@ test('同名先问一句：覆盖就重传，跳过就换一个', async () => {
     ['docs', 'a.txt', true],
     ['docs', 'b.txt', false],
   ])
-  assert.equal(view.uploads.value.filter((item) => item.state === 'done').length, 2)
+  assert.equal(tasks.length, 1)
+  assert.equal(tasks[0].terminal.state, 'done')
+  assert.equal(tasks[0].terminal.options.message, '已上传 2 个文件')
+})
+
+test('勾选对所有冲突应用覆盖，后续同名不再弹框', async () => {
+  const { view, sent, tasks } = setup({ conflicts: { 'docs/a.txt': true, 'docs/b.txt': true } })
+  const event = dropEvent({ target: rowTarget('docs', 'dir'), entries: [file('a.txt'), file('b.txt')] })
+  const done = view.onDropFiles(event)
+  await until(() => view.uploadAsk.on)
+  view.uploadAsk.applyAll = true
+  view.answerUpload('overwrite')
+  await done
+  assert.deepEqual(sent.map((item) => [item.dir, item.name, item.overwrite]), [
+    ['docs', 'a.txt', false],
+    ['docs', 'a.txt', true],
+    ['docs', 'b.txt', false],
+    ['docs', 'b.txt', true],
+  ])
+  assert.equal(tasks[0].terminal.state, 'done')
+})
+
+test('勾选对所有冲突应用跳过，后续同名全部跳过', async () => {
+  const { view, sent, tasks } = setup({ conflicts: { 'docs/a.txt': true, 'docs/b.txt': true } })
+  const event = dropEvent({ target: rowTarget('docs', 'dir'), entries: [file('a.txt'), file('b.txt')] })
+  const done = view.onDropFiles(event)
+  await until(() => view.uploadAsk.on)
+  view.uploadAsk.applyAll = true
+  view.answerUpload('skip')
+  await done
+  assert.deepEqual(sent.map((item) => [item.dir, item.name, item.overwrite]), [
+    ['docs', 'a.txt', false],
+    ['docs', 'b.txt', false],
+  ])
+  assert.equal(tasks[0].terminal.state, 'done')
+  assert.equal(tasks[0].terminal.options.level, 'info')
+  assert.equal(tasks[0].terminal.options.message, '已跳过 2 个同名文件')
+})
+
+test('上传进度写入统一进度通知，完成后给出完成通知', async () => {
+  const { view, tasks } = setup({ activeDir: 'root' })
+  await view.onDropFiles(dropEvent({ entries: [file('a.txt')] }))
+  assert.equal(tasks.length, 1)
+  assert.equal(tasks[0].options.title, '上传 a.txt')
+  assert.equal(tasks[0].options.cancellable, true)
+  assert.equal(tasks[0].updates.some((item) => item.percent === 100), true)
+  assert.equal(tasks[0].terminal.state, 'done')
+  assert.equal(tasks[0].terminal.options.message, '上传完成')
+})
+
+test('上传失败时进度任务收尾为失败并带原因', async () => {
+  const { view, tasks } = setup({
+    activeDir: 'root',
+    uploadFail: Object.assign(new Error('写不了'), { status: 403 }),
+  })
+  await view.onDropFiles(dropEvent({ entries: [file('a.txt')] }))
+  assert.equal(tasks[0].terminal.state, 'failed')
+  assert.equal(tasks[0].terminal.error, '写不了')
+})
+
+test('取消上传会中断当前请求并收尾为已取消', async () => {
+  const { view, tasks, sent } = setup({ activeDir: 'root', hang: true })
+  const done = view.onUploadPicked({
+    target: { files: [{ name: 'big.bin', size: 1024 }], value: 'x' },
+  })
+  await until(() => tasks.length && tasks[0].updates.length)
+  tasks[0].cancel()
+  await done
+  assert.equal(sent.length, 1)
+  assert.equal(tasks[0].terminal.state, 'cancelled')
+  assert.equal(tasks[0].terminal.options.message, '已取消上传')
 })
 
 test('选文件上传不补建目录，落点还是右键那一层', async () => {

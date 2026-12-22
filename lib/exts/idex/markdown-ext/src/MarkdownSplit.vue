@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-13 01:10:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 20:04:00
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \lib\exts\idex\markdown-ext\src\MarkdownSplit.vue
  * @Description: Markdown 双栏：左边源码、右边渲染，中间用共享分隔条调宽度。
 -->
@@ -19,7 +19,7 @@
     </div>
     <SplitHandle axis="x" :active="resizing" @start="start" @reset="reset" />
     <div class="md-pane render">
-      <MarkdownView ref="viewRef" :model-value="modelValue" :path="path" />
+      <MarkdownView ref="viewRef" :model-value="modelValue" :path="path" :services="services" />
     </div>
   </div>
 </template>
@@ -37,6 +37,7 @@ const props = defineProps({
   markers: { type: Object, default: () => ({}) },
   editor: { type: Object, default: () => ({}) },
   register: { type: Function, default: null },
+  services: { type: Object, default: null },
 })
 
 defineEmits(['update:modelValue'])

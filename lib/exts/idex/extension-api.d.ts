@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-04 22:07:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 20:56:49
+ * @LastEditTime: 2026-12-22 22:09:40
  * @FilePath: \lib\exts\idex\extension-api.d.ts
  * @Description: idex 插件接口类型：贡献点、上下文与宿主契约。
  */
@@ -72,9 +72,100 @@ export interface ExtensionEventApi {
   emit?(name: string, payload?: unknown): number
 }
 
+export type NotificationLevel = 'info' | 'success' | 'warning' | 'error'
+
+export interface NotificationAction {
+  id?: string
+  label: string
+  icon?: string
+  kind?: 'default' | 'danger'
+  keepOpen?: boolean
+  run: (ctx: { id: string; close: () => void; notification: NotificationOptions }) => unknown
+}
+
+export interface NotificationOptions {
+  id?: string
+  level?: NotificationLevel
+  title?: string
+  message?: string
+  detail?: string
+  timeout?: number
+  source?: { kind?: string; id?: string } | string
+  actions?: NotificationAction[]
+}
+
+export interface ProgressPatch {
+  message?: string
+  detail?: string
+  percent?: number
+  loaded?: number
+  total?: number
+  indeterminate?: boolean
+}
+
+export interface ProgressOptions {
+  id?: string
+  title?: string
+  message?: string
+  detail?: string
+  percent?: number
+  loaded?: number
+  total?: number
+  indeterminate?: boolean
+  cancellable?: boolean
+  source?: { kind?: string; id?: string } | string
+}
+
+export interface ProgressDoneOptions {
+  level?: NotificationLevel
+  title?: string
+  message?: string
+  detail?: string
+  percent?: number
+  timeout?: number
+  actions?: NotificationAction[]
+}
+
+export interface ProgressSnapshot {
+  id: string
+  kind: 'progress'
+  state: 'running' | 'cancelling' | 'done' | 'failed' | 'cancelled'
+  level: NotificationLevel
+  title: string
+  message: string
+  detail: string
+  percent: number
+  indeterminate: boolean
+  cancellable: boolean
+  actions: NotificationAction[]
+  timeout: number
+}
+
+export interface ProgressHandle {
+  id: string
+  readonly signal: AbortSignal
+  readonly state: string
+  readonly snapshot: ProgressSnapshot | null
+  update(patch: number | ProgressPatch): ProgressHandle
+  report(patch: number | ProgressPatch): ProgressHandle
+  cancel(reason?: string): boolean
+  onCancel(listener: (reason?: string) => void): () => void
+  onChange(listener: (snapshot: ProgressSnapshot | null) => void): () => void
+  done(options?: string | ProgressDoneOptions): void
+  fail(error: unknown, options?: ProgressDoneOptions): void
+  cancelled(options?: string | ProgressDoneOptions): void
+  close(): void
+}
+
+export interface ProgressService {
+  start(options?: string | ProgressOptions): ProgressHandle
+}
+
 export interface ExtensionServices {
-  // 发一条全局提示。
-  notify?: (text: string, color?: string) => void
+  // 发一条全局通知；传字符串时第二项是级别或颜色，传对象时可带动作按钮。
+  notify?: (input: string | NotificationOptions, color?: string) => string
+  // 运行带进度通知的任务；可监听取消信号，取消按钮在右下角通知里。
+  progress?: ProgressService
   // 在资源管理器里按行打开文件。
   openFile?: (path: string, line?: number) => void
   // 工作区快照、切换与登记操作；布局插件自己画侧栏时用。
@@ -213,7 +304,7 @@ export interface DockView {
   icon?: string
   placement?: 'bottom' | 'top' | 'left' | 'right'
   available?: (ws: unknown) => boolean
-  // 组件拿 wsId、services（notify、openFile 等）与 settings（本插件的设置入口）。
+  // 组件拿 wsId、services（notify、progress、openFile 等）与 settings（本插件的设置入口）。
   load: () => Promise<unknown>
 }
 

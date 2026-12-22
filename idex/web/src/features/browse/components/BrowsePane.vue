@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-06 05:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:58:18
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\src\features\browse\components\BrowsePane.vue
  * @Description: 单个页签的内容区：插件预览、过大文件占位或编辑器；具体能力由父组件打包传入。
 -->
@@ -41,6 +41,7 @@
       :initial-mode="editor.initialMode"
       :handlers="editor.handlers"
       :editor="editor"
+      :services="editor.services"
       @mode-change="emit('mode-change', $event)"
       @saved="emit('saved', $event)"
       @dirty="emit('dirty', tab.path, $event)"

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-26 09:26:41
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-26 09:26:41
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\src\utils\format.js
  * @Description: 页面常用格式化与状态词汇的转发。
  */
@@ -12,6 +12,7 @@ export {
   baseName,
   dirName,
   firstLine,
+  formatBytes,
   shortPath,
   shortenPath,
 } from '@toolx/web-shared/format'

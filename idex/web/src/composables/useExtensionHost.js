@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-12 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 20:56:49
+ * @LastEditTime: 2026-12-22 22:09:22
  * @FilePath: \idex\web\src\composables\useExtensionHost.js
  * @Description: 插件宿主接线：界面桥接、工作区与编辑器入口、内置命令与命令互调。
  */
@@ -23,7 +23,7 @@ import { useWorkspacesStore } from '../stores/workspaces'
 import { useTerminalsStore } from '../stores/terminals'
 import { useDockStore } from '../stores/dock'
 import { useExtensionsStore } from '../stores/extensions'
-import { toast } from '../utils/notice'
+import { notify, progress } from '../utils/notice'
 
 export function useExtensionHost() {
   const { theme, toggle: toggleTheme, setTheme } = useThemeToggle({ rememberTheme })
@@ -52,7 +52,18 @@ export function useExtensionHost() {
   }
 
   setExtensionServices({
-    notify: (text, color = 'info') => toast(String(text ?? ''), color),
+    notify: (input, color = 'info') => {
+      if (typeof input === 'string') {
+        return notify({ message: input, level: color, source: { kind: 'host', id: 'idex' } })
+      }
+      return notify({ ...(input || {}), source: (input && input.source) || { kind: 'host', id: 'idex' } })
+    },
+    progress: {
+      start: (options = {}) => {
+        const input = typeof options === 'string' ? { title: options } : { ...(options || {}) }
+        return progress.start({ ...input, source: input.source || { kind: 'host', id: 'idex' } })
+      },
+    },
     openFile,
     // 工作区快照：插件不用自己拼路径，按 id 或当前项取。
     workspace: {
