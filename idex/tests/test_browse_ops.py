@@ -92,13 +92,16 @@ class PlainDirOps(unittest.TestCase):
         self.assertEqual(status, 409, data)
         self.assertEqual((self.root / "a.txt").read_text("utf-8"), "a\n")
 
-    def upload(self, dir, name, data, overwrite=False):
+    def upload(self, dir, name, data, overwrite=False, mkdirs=False):
+        extra = "".join(
+            flag for flag, on in (("&overwrite=1", overwrite), ("&mkdirs=1", mkdirs)) if on
+        )
         url = "%s/upload?ws=%s&dir=%s&name=%s%s" % (
             self.base,
             self.ws,
             quote(dir),
             quote(name),
-            "&overwrite=1" if overwrite else "",
+            extra,
         )
         req = urllib.request.Request(url, data=data, method="POST")
         try:
@@ -121,6 +124,50 @@ class PlainDirOps(unittest.TestCase):
         self.assertEqual(status, 200, data)
         self.assertEqual(data["path"], "上传目录/说明.md")
         self.assertEqual((self.root / "上传目录" / "说明.md").read_text("utf-8"), "中文")
+
+    def test_upload_creates_missing_dirs(self):
+        # 从资源管理器拖一整个目录进来：里面的层在工作副本里还没有，上传时顺手建出来。
+        status, data = self.upload("资料/图/备份", "a.png", b"png", mkdirs=True)
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["path"], "资料/图/备份/a.png")
+        self.assertEqual((self.root / "资料" / "图" / "备份" / "a.png").read_bytes(), b"png")
+
+        # 不带 mkdirs 时还是老样子：目录不存在就报 404，不会凭空建出来。
+        status, data = self.upload("还没建过的目录", "b.txt", b"x")
+        self.assertEqual(status, 404, data)
+        self.assertFalse((self.root / "还没建过的目录").exists())
+
+    def test_upload_with_mkdirs_still_checks_the_path(self):
+        status, data = self.upload("../escape", "a.txt", b"x", mkdirs=True)
+        self.assertEqual(status, 400, data)
+        self.assertFalse((Path(self.root).parent / "escape").exists())
+
+        # 名字里带分隔符的照旧挡回来，即便目录是补建的。
+        status, data = self.upload("资料", "a/b.txt", b"x", mkdirs=True)
+        self.assertEqual(status, 400, data)
+        self.assertFalse((self.root / "资料").exists())
+
+    def test_mkdir_can_make_missing_parents(self):
+        status, data = self.call("/mkdir", {"dir": "", "name": "顶层"})
+        self.assertEqual(status, 200, data)
+
+        status, data = self.call("/mkdir", {"dir": "顶层/中间", "name": "里层", "parents": 1})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["path"], "顶层/中间/里层")
+        self.assertTrue((self.root / "顶层" / "中间" / "里层").is_dir())
+
+        # 已经有的层级不动，同名依旧拒绝。
+        status, data = self.call("/mkdir", {"dir": "顶层/中间", "name": "里层", "parents": 1})
+        self.assertEqual(status, 409, data)
+
+        # 不带 parents 时缺层就是缺层：报 404，不越权建目录。
+        status, data = self.call("/mkdir", {"dir": "顶层/没有的层", "name": "里层"})
+        self.assertEqual(status, 404, data)
+        self.assertFalse((self.root / "顶层" / "没有的层").exists())
+
+        status, data = self.call("/mkdir", {"dir": "../escape", "name": "里层", "parents": 1})
+        self.assertEqual(status, 400, data)
+        self.assertFalse((Path(self.root).parent / "escape").exists())
 
     def test_upload_conflict_and_overwrite(self):
         (self.root / "existing.txt").write_text("old", encoding="utf-8")

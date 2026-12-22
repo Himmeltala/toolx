@@ -1187,6 +1187,7 @@ function onTabClick(tab) {
 }
 
 // 上传：选文件或拖进来，逐个传，各自显示进度；同名文件逐个问要不要覆盖。
+// 拖进来的目录会一层层摊开整份传，落点目录由拖到的那一行决定。
 const {
   uploadInput,
   uploads,
@@ -1205,6 +1206,7 @@ const {
 } = useBrowseUploads({
   wsId: () => props.ws.id,
   activeDir: () => (activeTab.value && activeTab.value.path ? dirName(activeTab.value.path) : ''),
+  notice: (text) => flash(text),
   reload: async (dir) => {
     await treeRef.value?.reloadDir(dir)
     await treeRef.value?.reveal(dir)

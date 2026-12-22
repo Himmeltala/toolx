@@ -204,14 +204,26 @@ def join_rel(parent, name):
     return "%s/%s" % (parent, name) if parent else name
 
 
-def browse_parent(root, rel):
-    """取一个要在里面新建东西的目录，空串表示登记的目录本身。"""
+def browse_parent(root, rel, mkdirs=False):
+    """取一个要在里面新建东西的目录，空串表示登记的目录本身。
+
+    mkdirs 为真时缺的层级顺手补建：从资源管理器拖一整个目录进来，
+    里面的子目录在传第一个文件之前还不存在，逐个先建再传太啰嗦。
+    """
     rel = browse_rel(rel).rstrip("/")
     target = os.path.join(root, rel) if rel else root
     if not inside(root, target):
         raise ApiError(400, "路径要在工作副本里：%s" % rel)
     if not os.path.isdir(target):
-        raise ApiError(404, "目录不存在：%s" % (rel or "根目录"))
+        if not mkdirs:
+            raise ApiError(404, "目录不存在：%s" % (rel or "根目录"))
+        try:
+            os.makedirs(target, exist_ok=True)
+        except OSError as exc:
+            raise ApiError(403, "建不了目录：%s" % exc)
+        # 建完还是目录才认：这里立着一份同名文件时，别把它当目录用。
+        if not os.path.isdir(target):
+            raise ApiError(409, "这里已经有同名的文件，当不了目录：%s" % rel)
     return rel, target
 
 
@@ -232,9 +244,12 @@ def entry_kind(target):
     return "dir" if os.path.isdir(target) else "file"
 
 
-def make_entry(root, rel, name, kind):
-    """在指定目录下新建目录或空文件；同名已存在时拒绝，不覆盖。"""
-    parent_rel, parent = browse_parent(root, rel)
+def make_entry(root, rel, name, kind, mkdirs=False):
+    """在指定目录下新建目录或空文件；同名已存在时拒绝，不覆盖。
+
+    mkdirs 为真时把 rel 里缺的上级一并补建，给"一次建出一条路径"用。
+    """
+    parent_rel, parent = browse_parent(root, rel, mkdirs=mkdirs)
     name = entry_name(name)
     target = os.path.join(parent, name)
     if not inside(root, target):
@@ -304,10 +319,14 @@ def entry_stat(root, rel):
     }
 
 
-def save_upload(root, rel, name, stream, length, overwrite=False):
-    """先写同目录临时文件，收全了再原子改名；断网、取消、写盘失败都不会在目标位置留下半截文件。"""
-    parent_rel, parent = browse_parent(root, rel)
+def save_upload(root, rel, name, stream, length, overwrite=False, mkdirs=False):
+    """先写同目录临时文件，收全了再原子改名；断网、取消、写盘失败都不会在目标位置留下半截文件。
+
+    mkdirs 为真时目标目录缺几层就补几层：拖进来的目录在工作副本里还是空的。
+    """
+    # 先把名字看住再决定建不建目录：名字不合法时不该在工作副本里留下空目录。
     name = entry_name(name)
+    parent_rel, parent = browse_parent(root, rel, mkdirs=mkdirs)
     target = os.path.join(parent, name)
     if not inside(root, target):
         raise ApiError(400, "路径要在工作副本里：%s" % join_rel(parent_rel, name))

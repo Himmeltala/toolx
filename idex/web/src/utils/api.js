@@ -37,10 +37,12 @@ export function jobEventsUrl(id) {
 
 // 上传一个文件：请求体就是文件本身，名字与目录放查询参数。
 // 只有 XHR 能拿到上传进度，所以这里不走 fetch；失败时把状态码挂到 error 上。
-export function uploadFile(ws, dir, file, { overwrite = false, onProgress } = {}) {
+// mkdirs：拖目录上传时目标目录还是空的，让服务端顺手把缺的几层建出来。
+export function uploadFile(ws, dir, file, { overwrite = false, mkdirs = false, onProgress } = {}) {
   return new Promise((resolve, reject) => {
     const params = new URLSearchParams({ ws, dir, name: file.name })
     if (overwrite) params.set('overwrite', '1')
+    if (mkdirs) params.set('mkdirs', '1')
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${PREFIX}/upload?${params.toString()}`)
     xhr.responseType = 'json'
@@ -112,7 +114,11 @@ export const api = {
   svnAdd: (ws, paths) => call('POST', '/svn-add', { ws, paths }),
   svnUnadd: (ws, paths) => call('POST', '/svn-unadd', { ws, paths }),
   discard: (ws, paths) => call('POST', '/discard', { ws, paths }),
-  mkdir: (ws, dir, name) => call('POST', '/mkdir', { ws, dir, name }),
+  // 上传走 XHR 单独一份，这里挂一份引用，方便调用方整个换掉。
+  upload: uploadFile,
+  // parents：dir 里缺的上级一并补建，拖目录上传时建空子目录用得上。
+  mkdir: (ws, dir, name, parents = false) =>
+    call('POST', '/mkdir', { ws, dir, name, parents: parents ? 1 : 0 }),
   newFile: (ws, dir, name) => call('POST', '/newfile', { ws, dir, name }),
   renameEntry: (ws, path, name) => call('POST', '/rename', { ws, path, name }),
   moveEntry: (ws, path, dir) => call('POST', '/move', { ws, path, dir }),

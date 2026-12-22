@@ -338,7 +338,9 @@ class BrowseRoutes:
         ws = self._browse_write_ws(body)
         rel = str(body.get("dir", ""))
         name = str(body.get("name", ""))
-        return {"workspace": ws, **make_entry(ws["root"], rel, name, kind)}
+        # parents：rel 里缺的上级一并补建，拖目录上传时先建空的子目录用得上。
+        mkdirs = bool(body.get("parents"))
+        return {"workspace": ws, **make_entry(ws["root"], rel, name, kind, mkdirs=mkdirs)}
 
     def _browse_rename(self, body):
         ws = self._browse_write_ws(body)

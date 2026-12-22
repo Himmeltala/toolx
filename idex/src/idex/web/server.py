@@ -305,7 +305,9 @@ class Handler(NodeRoutes, JvmRoutes, JobRoutes, WorkspacesRoutes, StreamRoutes, 
         rel = (query.get("dir") or [""])[0]
         name = (query.get("name") or [""])[0]
         overwrite = (query.get("overwrite") or [""])[0] == "1"
-        return save_upload(ws["root"], rel, name, self.rfile, length, overwrite)
+        # 拖一整个目录进来时，目录本身是浏览器现给的句柄，工作副本里还没有这几层。
+        mkdirs = (query.get("mkdirs") or [""])[0] == "1"
+        return save_upload(ws["root"], rel, name, self.rfile, length, overwrite, mkdirs)
 
 
 def _engine_home(name):

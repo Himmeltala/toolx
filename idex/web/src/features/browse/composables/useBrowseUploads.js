@@ -2,15 +2,16 @@
  * @Author: Himmeltala
  * @Date: 2026-11-20 16:30:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-24 21:41:59
+ * @LastEditTime: 2026-12-22 09:30:00
  * @FilePath: \idex\web\src\features\browse\composables\useBrowseUploads.js
- * @Description: 浏览页的上传：选文件与拖拽的落点、逐个上传的进度、同名文件的覆盖询问。
+ * @Description: 浏览页的上传：选文件与拖拽的落点、逐个上传的进度、同名文件的覆盖询问；拖目录整份传。
  */
 import { reactive, ref } from 'vue'
-import { uploadFile } from '../../../utils/api.js'
-import { dirName } from '../../../utils/format.js'
+import { api } from '../../../utils/api.js'
+import { baseName, dirName } from '../../../utils/format.js'
+import { emptyDropDirs, joinRel, readDrop } from '../lib/browseDrop.js'
 
-export function useBrowseUploads({ wsId, activeDir, reload }) {
+export function useBrowseUploads({ wsId, activeDir, reload, notice, client = api }) {
   const uploadInput = ref(null)
   const uploads = ref([])
   const uploadBusy = ref(false)
@@ -30,11 +31,17 @@ export function useBrowseUploads({ wsId, activeDir, reload }) {
   }
 
   function onUploadPicked(event) {
-    const files = [...(event.target.files || [])]
-    event.target.value = ''
     const dir = uploadTarget === null ? activeDir() : uploadTarget
     uploadTarget = null
-    startUpload(files, dir)
+    const files = [...(event.target.files || [])]
+    event.target.value = ''
+    startUpload(files.map((file) => taskOf(file, dir)))
+  }
+
+  // 一条待传的东西：dir 是工作副本里的目录，label 只给人看，拖目录时带相对路径。
+  // mkdirs：拖进来的目录在工作副本里还不存在，传的时候让服务端顺手补建；选文件时目录一定在，不补。
+  function taskOf(file, dir, { label = '', mkdirs = false } = {}) {
+    return { dir, name: file.name, file, label: label || file.name, mkdirs }
   }
 
   // 拖到目录行就传进那个目录，拖到文件行传进它所在目录，空白处传进当前文件所在目录。
@@ -59,14 +66,27 @@ export function useBrowseUploads({ wsId, activeDir, reload }) {
     dropDir.value = ''
   }
 
-  function onDropFiles(event) {
+  // 拖一整个目录进来时浏览器只给目录句柄，先摊平成一个个文件再逐个传。
+  // 落点要在 await 之前取好：拖拽事件对象过了这一轮就不能再用了。
+  async function onDropFiles(event) {
     if (!event.dataTransfer) return
-    const files = [...event.dataTransfer.files]
+    if (![...(event.dataTransfer.types || [])].includes('Files')) return
+    event.preventDefault()
     dragOn.value = false
     dropDir.value = ''
-    if (!files.length) return
-    event.preventDefault()
-    startUpload(files, dropTargetDir(event))
+    const dir = dropTargetDir(event)
+    const { files, dirs, truncated } = await readDrop(event.dataTransfer)
+    if (truncated && notice) notice('拖进来的东西太多，只传了前面一部分')
+    if (!files.length && !dirs.length) return
+    await startUpload(
+      files.map((item) =>
+        taskOf(item.file, joinRel(dir, item.dir), {
+          label: joinRel(item.dir, item.name),
+          mkdirs: true,
+        }),
+      ),
+      { baseDir: dir, dirs: emptyDropDirs(files, dirs) },
+    )
   }
 
   function uploadStateText(item) {
@@ -97,16 +117,34 @@ export function useBrowseUploads({ wsId, activeDir, reload }) {
     resolve(kind)
   }
 
-  async function startUpload(files, dir) {
-    if (!files.length) return
+  // 有文件的目录由上传时顺带建出来，只剩空目录的需要自己建；同名已有目录不算失败。
+  async function makeDropDirs(baseDir, dirs) {
+    let error = ''
+    for (const dir of dirs) {
+      const target = joinRel(baseDir, dir)
+      const parent = dirName(target)
+      try {
+        await client.mkdir(wsId(), parent, baseName(target), true)
+      } catch (err) {
+        if (err.status !== 409 && !error) error = err.message || '建目录失败'
+      }
+    }
+    if (error && notice) notice(error)
+  }
+
+  async function startUpload(tasks, { baseDir = '', dirs = [] } = {}) {
+    const list = [...(tasks || [])]
+    if (!list.length && !(dirs || []).length) return
+    const target = baseDir || (list.length ? list[0].dir : activeDir())
     clearTimeout(uploadHideTimer)
     uploadBusy.value = true
     let cancelled = false
-    for (const file of files) {
+    if (dirs.length) await makeDropDirs(target, dirs)
+    for (const task of list) {
       if (cancelled) break
       const item = reactive({
         id: ++uploadSeq,
-        name: file.name,
+        name: task.label,
         state: 'uploading',
         percent: 0,
         error: '',
@@ -115,8 +153,9 @@ export function useBrowseUploads({ wsId, activeDir, reload }) {
       let overwrite = false
       while (true) {
         try {
-          await uploadFile(wsId(), dir, file, {
+          await client.upload(wsId(), task.dir, task.file, {
             overwrite,
+            mkdirs: !!task.mkdirs,
             onProgress: (loaded, total) => {
               item.percent = total ? Math.min(100, Math.round((loaded / total) * 100)) : 0
             },
@@ -126,7 +165,7 @@ export function useBrowseUploads({ wsId, activeDir, reload }) {
           break
         } catch (err) {
           if (err.status === 409 && !overwrite) {
-            const answer = await askUpload(file.name)
+            const answer = await askUpload(task.label)
             if (answer === 'overwrite') {
               overwrite = true
               continue
@@ -146,7 +185,7 @@ export function useBrowseUploads({ wsId, activeDir, reload }) {
       }
     }
     uploadBusy.value = false
-    await reload(dir)
+    await reload(target)
     // 没有失败就过几秒自己收起来；有失败留给人看一眼。
     if (!uploads.value.some((item) => item.state === 'failed')) {
       uploadHideTimer = setTimeout(() => {
