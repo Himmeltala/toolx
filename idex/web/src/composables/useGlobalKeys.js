@@ -2,9 +2,9 @@
  * @Author: Himmeltala
  * @Date: 2026-12-12 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \idex\web\src\composables\useGlobalKeys.js
- * @Description: 应用级快捷键：插件命令、命令面板、快速打开与终端里的新建、关闭当前。
+ * @Description: 应用级快捷键：插件命令、命令面板、快速打开、工作副本切换与终端里的新建、关闭当前。
  */
 
 import { onBeforeUnmount, onMounted } from 'vue'
@@ -43,6 +43,11 @@ export function useGlobalKeys({ shortcuts, extensions }) {
     if (matchesBinding(keys.quickOpen, event)) {
       event.preventDefault()
       shell.quickOpen = !shell.quickOpen
+      return
+    }
+    if (matchesBinding(keys.workspaceSwitcher, event)) {
+      event.preventDefault()
+      shell.triggerWorkspaceSwitcher()
       return
     }
     if (matchesBinding(keys.terminalToggle, event)) {

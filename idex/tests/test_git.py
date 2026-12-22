@@ -2,7 +2,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-22 20:56:49
 # @FilePath: \idex\tests\test_git.py
 # @Description: idex 回归：临时 Git 仓库上的状态解析、差异、日志与网页接口。
 
@@ -1623,7 +1623,6 @@ class SearchSettings(unittest.TestCase):
         for key in gitmod.HEADER_RUN_TYPES:
             self.assertTrue(got[f"header.runs.{key}"])
         self.assertTrue(got["header.services"])
-        self.assertTrue(got["header.recent"])
         self.assertTrue(got["header.theme"])
 
         # 只改提到的开关，其余不动；真值统一成布尔。

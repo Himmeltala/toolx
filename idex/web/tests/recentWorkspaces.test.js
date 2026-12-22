@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-27 10:04:22
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \idex\web\tests\recentWorkspaces.test.js
  * @Description: 最近打开工作区顺序的回归测试。
 */
@@ -18,6 +18,14 @@ test('打开的工作区排到最前', () => {
 
 test('重复打开不添重复项', () => {
   assert.deepEqual(pushRecent(['a', 'b'], 'b'), ['b', 'a'])
+})
+
+test('依次打开则依次排到最前', () => {
+  let list = ['a', 'b', 'c']
+  list = pushRecent(list, 'b')
+  assert.deepEqual(list, ['b', 'a', 'c'])
+  list = pushRecent(list, 'c')
+  assert.deepEqual(list, ['c', 'b', 'a'])
 })
 
 test('超出上限丢掉最旧的', () => {

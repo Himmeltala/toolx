@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \idex\web\src\stores\workspaces.js
  * @Description: 工作副本登记表、当前项、最近打开与状态同步；布局积木与插件服务共用一份。
  */
@@ -19,7 +19,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   const workspaces = ref([])
   const groups = ref([])
   const currentId = useLocalStorage('idex-ws', '', { writeDefaults: false })
-  // 最近打开的工作区只存 id，按打开顺序排在顶栏菜单里；名称与路径每次从登记表取。
+  // 最近打开的工作区只存 id，按打开顺序供切换面板使用；名称与路径每次从登记表取。
   const recent = useLocalStorage('idex-ws-recent', [], { writeDefaults: false })
   // 顶栏点正在启动的服务时记下目标，右侧页签据此滚动并高亮那一行。
   const focus = ref(null)

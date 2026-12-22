@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-12 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \idex\web\src\composables\useExtensionHost.js
  * @Description: 插件宿主接线：界面桥接、工作区与编辑器入口、内置命令与命令互调。
  */
@@ -147,6 +147,14 @@ export function useExtensionHost() {
         },
         close: () => {
           shell.quickOpen = false
+        },
+      },
+      workspaceSwitcher: {
+        open: () => {
+          shell.workspaceSwitcher = true
+        },
+        close: () => {
+          shell.workspaceSwitcher = false
         },
       },
       dock: {

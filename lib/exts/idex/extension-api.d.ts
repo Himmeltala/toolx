@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-04 22:07:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 19:50:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \lib\exts\idex\extension-api.d.ts
  * @Description: idex 插件接口类型：贡献点、上下文与宿主契约。
  */
@@ -127,6 +127,7 @@ export interface ExtensionServices {
     settings: { open: () => void; close: () => void }
     commandPalette: { open: () => void; close: () => void }
     quickOpen: { open: () => void; close: () => void }
+    workspaceSwitcher: { open: () => void; close: () => void }
     dock: {
       isOpen: () => boolean
       current: () => string
@@ -259,9 +260,9 @@ export interface AppTheme {
 /**
  * 布局插件组件拿到的积木表，每项都是宿主提供的独立组件，直接渲染即可：
  * 整体积木：header 顶栏、sidebar 工作副本侧栏、content 正文、dock 浮动 Dock、dockPanel 流内 Dock、overlays 全局浮层。
- * 顶栏零件：headerNav 侧栏开关、headerBrand 品牌、headerRecent 最近工作区、headerPlugins 插件项、
+ * 顶栏零件：headerNav 侧栏开关、headerBrand 品牌、headerPlugins 插件项、
  * headerServices 运行服务、headerMetrics 性能指标、headerTheme 深浅色开关。
- * 浮层零件：toast 提示条、settingsDialog 设置弹窗、commandPalette 命令面板、quickOpen 快速打开。
+ * 浮层零件：toast 提示条、settingsDialog 设置弹窗、commandPalette 命令面板、quickOpen 快速打开、workspaceSwitcher 工作副本切换。
  * sidebar 可选 prop：handleSide（'left' | 'right'）、initialWidth、minWidth、rightMin、storageKey、
  * areaSelector（默认量最近的 [data-idex-layout-area] 容器，找不到用父元素）。
  * dock 与 dockPanel 可选 prop：viewIds（只列出这些视图 id 并按此顺序排；不传用全部可用视图）。

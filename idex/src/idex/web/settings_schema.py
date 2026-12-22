@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 09:40:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-17 00:00:00
+# @LastEditTime: 2026-12-22 20:56:49
 # @FilePath: \idex\src\idex\web\settings_schema.py
 # @Description: 设置登记表：每一项的键、类型、默认值、范围与界面元数据，读写与校验都由它派生。
 
@@ -37,6 +37,7 @@ SHORTCUT_DEFAULTS = {
     "browseSearch": "Ctrl+Shift+E",
     "browseContentSearch": "Ctrl+Shift+F",
     "quickOpen": "Ctrl+P",
+    "workspaceSwitcher": "Ctrl+Shift+Space",
     "gotoLine": "Ctrl+G",
     "outline": "Ctrl+Shift+O",
     "problems": "Ctrl+Shift+M",
@@ -86,7 +87,7 @@ ANIMATION_PRESET_LABELS = (
 )
 ANIMATION_DEFAULTS = {"preset": "standard", "speed": 1}
 
-# 顶栏各块的显示开关：五个指标各自一个，运行服务、最近打开、深浅色各一个。
+# 顶栏各块的显示开关：五个指标各自一个，运行服务、深浅色各一个。
 # runs 只筛顶栏运行服务菜单里的动作类型，默认三类都显示。
 HEADER_METRICS = ("cpu", "memory", "disk", "download", "upload")
 HEADER_RUN_TYPES = ("start", "package", "install")
@@ -377,9 +378,6 @@ SETTINGS = (
     _setting("header.services", "bool", True, "运行服务",
              description="顶栏的运行中服务列表，点开可启动、停止服务。",
              group="顶栏", section="入口", order=100),
-    _setting("header.recent", "bool", True, "最近打开",
-             description="顶栏的最近打开工作区菜单，点开直接切换工作区。",
-             group="顶栏", section="入口", order=101),
     _setting("header.theme", "bool", True, "深浅色切换",
              description="顶栏右侧的明暗主题按钮。",
              group="顶栏", section="入口", order=102),

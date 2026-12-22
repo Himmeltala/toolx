@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-25 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-25 00:00:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \idex\web\src\features\settings\lib\shortcuts.js
  * @Description: 快捷键登记表、按键解析与匹配，设置页和页面处理函数共用一份。
  */
@@ -14,6 +14,7 @@ export const SHORTCUT_DEFAULTS = {
   browseSearch: 'Ctrl+Shift+E',
   browseContentSearch: 'Ctrl+Shift+F',
   quickOpen: 'Ctrl+P',
+  workspaceSwitcher: 'Ctrl+Shift+Space',
   gotoLine: 'Ctrl+G',
   outline: 'Ctrl+Shift+O',
   problems: 'Ctrl+Shift+M',
@@ -34,6 +35,7 @@ export const SHORTCUT_GROUPS = [
     items: [
       { id: 'save', title: '保存当前文件' },
       { id: 'commit', title: '提交' },
+      { id: 'workspaceSwitcher', title: '切换工作副本' },
     ],
   },
   {

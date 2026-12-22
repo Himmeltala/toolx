@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-28 10:08:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-28 10:08:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \idex\web\src\features\settings\lib\runTypes.js
  * @Description: 顶栏运行服务菜单的动作分类与默认显隐，设置模型加载前也有一份回退值。
  */
@@ -23,7 +23,6 @@ export const HEADER_DEFAULTS = {
   metrics: { cpu: true, memory: true, disk: true, download: true, upload: true },
   runs: { start: true, package: true, install: true },
   services: true,
-  recent: true,
   theme: true,
 }
 

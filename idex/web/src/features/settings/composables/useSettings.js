@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-28 10:12:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \idex\web\src\features\settings\composables\useSettings.js
  * @Description: 设置的领域投影：把扁平键组装成组件要的形状，组件不拼键、不合并默认值。
  */
@@ -102,7 +102,6 @@ export function useHeaderSettings() {
       metrics,
       runs,
       services: boolOf(settings, 'header.services', true),
-      recent: boolOf(settings, 'header.recent', true),
       theme: boolOf(settings, 'header.theme', true),
     }
   })

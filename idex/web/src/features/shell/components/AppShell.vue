@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 20:56:49
  * @FilePath: \idex\web\src\features\shell\components\AppShell.vue
  * @Description: 布局宿主：把宿主积木交给当前布局插件，未选或加载失败时回落到内置布局。
 -->
@@ -26,7 +26,6 @@ import DefaultLayout from './DefaultLayout.vue'
 import HeaderBlock from './HeaderBlock.vue'
 import HeaderNavBlock from './HeaderNavBlock.vue'
 import HeaderBrandBlock from './HeaderBrandBlock.vue'
-import HeaderRecentBlock from './HeaderRecentBlock.vue'
 import HeaderPluginItems from './HeaderPluginItems.vue'
 import HeaderServicesBlock from './HeaderServicesBlock.vue'
 import HeaderMetrics from './HeaderMetrics.vue'
@@ -40,12 +39,12 @@ import ToastBlock from './ToastBlock.vue'
 import SettingsDialogBlock from './SettingsDialogBlock.vue'
 import CommandPaletteBlock from './CommandPaletteBlock.vue'
 import QuickOpenBlock from './QuickOpenBlock.vue'
+import WorkspaceSwitcherBlock from './WorkspaceSwitcherBlock.vue'
 
 const blocks = markRaw({
   header: HeaderBlock,
   headerNav: HeaderNavBlock,
   headerBrand: HeaderBrandBlock,
-  headerRecent: HeaderRecentBlock,
   headerPlugins: HeaderPluginItems,
   headerServices: HeaderServicesBlock,
   headerMetrics: HeaderMetrics,
@@ -59,6 +58,7 @@ const blocks = markRaw({
   settingsDialog: SettingsDialogBlock,
   commandPalette: CommandPaletteBlock,
   quickOpen: QuickOpenBlock,
+  workspaceSwitcher: WorkspaceSwitcherBlock,
 })
 
 const extensions = useExtensionsStore()
