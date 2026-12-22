@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 09:40:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-22 22:34:37
+# @LastEditTime: 2026-12-22 23:14:17
 # @FilePath: \idex\src\idex\web\settings_schema.py
 # @Description: 设置登记表：每一项的键、类型、默认值、范围与界面元数据，读写与校验都由它派生。
 
@@ -228,6 +228,25 @@ def _clean_dir_list(value):
     return names
 
 
+WHEEL_LIMIT = 24
+WHEEL_ITEM_LEN = 80
+
+
+def _clean_wheel_items(value):
+    """圆盘项只收字符串 id：去空白、去重，超出数量与长度的丢掉。"""
+    names = []
+    if not isinstance(value, (list, tuple)):
+        return names
+    for item in value:
+        text = str(item).strip()
+        if not text or len(text) > WHEEL_ITEM_LEN or text in names:
+            continue
+        names.append(text)
+        if len(names) >= WHEEL_LIMIT:
+            break
+    return names
+
+
 def _clean_shortcuts(value):
     """快捷键按登记表收：未知项丢掉，写坏的值退回默认，空串表示停用。"""
     out = dict(SHORTCUT_DEFAULTS)
@@ -409,6 +428,13 @@ SETTINGS = (
              description="单行超过这个字符数的文件默认不加载差异，点“加载差异”仍可查看。",
              group="资源管理器", section="查看限制", order=152,
              minimum=1, maximum=1024 * 1024, step=100),
+    # 圆盘：槽位数量与功能列表；空列表表示显示 Dock 内容与设置入口。
+    _setting("wheel.slots", "int", 8, "槽位数",
+             description="圆盘显示的功能槽位数量，范围 6–10；默认 8。",
+             group="圆盘", order=154, minimum=6, maximum=10, step=1),
+    _setting("wheel.items", "json", [], "圆盘功能",
+             description="长按 Tab 打开的圆盘；不配置时显示 Dock 内容与设置入口。",
+             group="圆盘", order=155, renderer="wheel", clean=_clean_wheel_items),
     # 快捷键：整组一个控件，保存时整份校验。
     _setting("shortcuts", "json", dict(SHORTCUT_DEFAULTS), "快捷键",
              description="点一下再按新组合；Esc 取消，Backspace 清除。",

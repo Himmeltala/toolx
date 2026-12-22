@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-04 22:07:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:09:40
+ * @LastEditTime: 2026-12-22 23:17:44
  * @FilePath: \lib\exts\idex\extension-api.d.ts
  * @Description: idex 插件接口类型：贡献点、上下文与宿主契约。
  */
@@ -507,6 +507,7 @@ export interface Command {
   id: string
   label: string
   description?: string
+  icon?: string
   run: (ctx: ExtensionContext) => void
 }
 

@@ -2,93 +2,86 @@
  * @Author: Himmeltala
  * @Date: 2026-12-05 01:45:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-05 01:45:00
+ * @LastEditTime: 2026-12-22 23:20:50
  * @FilePath: \idex\web\src\features\browse\components\QuickOpen.vue
  * @Description: 全局快速打开：顶部居中的紧凑面板，输入文件名或 > 命令，回车打开。
 -->
 <template>
-  <Teleport to="body">
-    <Transition name="quick">
-      <div v-if="modelValue" class="quick-mask" @mousedown.self="close">
-      <div class="quick-card" role="dialog" aria-label="快速打开">
-        <div class="quick-head">
-          <v-icon size="18" class="quick-icon">mdi-magnify</v-icon>
-          <input
-            ref="inputRef"
-            v-model="filter"
-            class="quick-input"
-            type="text"
-            spellcheck="false"
-            :placeholder="
-              mode === 'command'
-                ? '输入命令名'
-                : mode === 'symbol'
-                  ? '输入符号名'
-                  : '输入文件名；前缀 > 查命令，@ 查符号'
-            "
-            @keydown.down.prevent="move(1)"
-            @keydown.up.prevent="move(-1)"
-            @keydown.enter.prevent="pick(active)"
-            @keydown.esc.prevent="close"
-          />
-          <span class="quick-mode">{{ mode === 'command' ? '命令' : mode === 'symbol' ? '符号' : '文件' }}</span>
-        </div>
-        <div class="quick-body">
-          <LoadingState
-            v-if="loading || symbolLoading"
-            :hint="mode === 'symbol' ? '正在查符号…' : '正在列文件…'"
-          />
-          <p v-else-if="error || symbolError" class="ask-error">{{ error || symbolError }}</p>
-          <EmptyState
-            v-else-if="!results.length"
-            icon="mdi-file-search-outline"
-            :icon-size="32"
-            :hint="
-              mode === 'command'
-                ? '没有匹配的命令。'
-                : mode === 'symbol'
-                  ? filter.trim().length > 1
-                    ? '没有匹配的符号。'
-                    : '输入符号名开始搜索。'
-                  : filter.trim()
-                    ? '没有匹配的文件。'
-                    : '这个工作副本里没有可打开的文件。'
-            "
-          />
-          <div v-else ref="listRef" class="quick-list">
-            <button
-              v-for="(item, index) in results"
-              :key="item.key"
-              type="button"
-              class="quick-row"
-              :class="{ active: index === active }"
-              @click="pick(index)"
-              @mousemove="active = index"
-            >
-              <v-icon size="16" class="quick-row-icon">{{ item.icon }}</v-icon>
-              <span class="quick-name mono">{{ item.name }}</span>
-              <span v-if="item.dir" class="quick-dir mono">{{ item.dir }}</span>
-          <span v-if="item.line" class="quick-line mono">:{{ item.line }}</span>
-              <span v-if="item.hint" class="quick-hint">{{ item.hint }}</span>
-              <span v-if="item.ext" class="quick-ext mono">{{ item.ext }}</span>
-            </button>
-          </div>
-        </div>
-        <div class="quick-foot">
-          <span><b>↑↓</b> 选择</span>
-          <span><b>Enter</b> 打开</span>
-          <span><b>Esc</b> 关闭</span>
-          <span class="quick-prefixes"><code>&gt;</code> 命令 <code>@</code> 符号</span>
-        </div>
-      </div>
-      </div>
-    </Transition>
-  </Teleport>
+  <PaletteShell :model-value="modelValue" label="快速打开" @update:model-value="emit('update:modelValue', $event)">
+    <template #head>
+      <v-icon size="18" class="palette-icon">mdi-magnify</v-icon>
+      <input
+        ref="inputRef"
+        v-model="filter"
+        class="palette-input"
+        type="text"
+        spellcheck="false"
+        :placeholder="
+          mode === 'command'
+            ? '输入命令名'
+            : mode === 'symbol'
+              ? '输入符号名'
+              : '输入文件名；前缀 > 查命令，@ 查符号'
+        "
+        @keydown.down.prevent="move(1)"
+        @keydown.up.prevent="move(-1)"
+        @keydown.enter.prevent="pick(active)"
+        @keydown.esc.prevent="close"
+      />
+      <span class="quick-mode">{{ mode === 'command' ? '命令' : mode === 'symbol' ? '符号' : '文件' }}</span>
+    </template>
+    <LoadingState
+      v-if="loading || symbolLoading"
+      :hint="mode === 'symbol' ? '正在查符号…' : '正在列文件…'"
+    />
+    <p v-else-if="error || symbolError" class="ask-error">{{ error || symbolError }}</p>
+    <EmptyState
+      v-else-if="!results.length"
+      icon="mdi-file-search-outline"
+      :icon-size="32"
+      :hint="
+        mode === 'command'
+          ? '没有匹配的命令。'
+          : mode === 'symbol'
+            ? filter.trim().length > 1
+              ? '没有匹配的符号。'
+              : '输入符号名开始搜索。'
+            : filter.trim()
+              ? '没有匹配的文件。'
+              : '这个工作副本里没有可打开的文件。'
+      "
+    />
+    <div v-else ref="listRef" class="quick-list">
+      <button
+        v-for="(item, index) in results"
+        :key="item.key"
+        type="button"
+        class="quick-row"
+        :class="{ active: index === active }"
+        @click="pick(index)"
+        @mousemove="active = index"
+      >
+        <v-icon size="18" class="quick-row-icon">{{ item.icon }}</v-icon>
+        <span class="quick-name mono">{{ item.name }}</span>
+        <span v-if="item.dir" class="quick-dir mono">{{ item.dir }}</span>
+        <span v-if="item.line" class="quick-line mono">:{{ item.line }}</span>
+        <span v-if="item.hint" class="quick-hint">{{ item.hint }}</span>
+        <span v-if="item.ext" class="quick-ext mono">{{ item.ext }}</span>
+      </button>
+    </div>
+    <template #foot>
+      <span><b>↑↓</b> 选择</span>
+      <span><b>Enter</b> 打开</span>
+      <span><b>Esc</b> 关闭</span>
+      <span class="quick-prefixes"><code>&gt;</code> 命令 <code>@</code> 符号</span>
+    </template>
+  </PaletteShell>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { EmptyState, LoadingState } from '@toolx/web-shared/layouts'
+import PaletteShell from '../../shell/components/PaletteShell.vue'
 import { api } from '../../../utils/api'
 import { toast } from '../../../utils/notice'
 import { useCommandsStore } from '../../../stores/commands'
@@ -184,7 +177,7 @@ const commandRows = computed(() => {
       dir: '',
       hint: item.description || '',
       ext: item.extensionId || 'idex',
-      icon: 'mdi-console-line',
+      icon: item.icon || 'mdi-console-line',
       run: item.run,
     }))
 })
@@ -363,67 +356,6 @@ watch(results, (rows) => {
 </script>
 
 <style scoped>
-.quick-enter-active,
-.quick-leave-active {
-  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
-}
-.quick-enter-active .quick-card,
-.quick-leave-active .quick-card {
-  transition:
-    transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
-    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
-}
-.quick-enter-from,
-.quick-leave-to {
-  opacity: 0;
-}
-.quick-enter-from .quick-card,
-.quick-leave-to .quick-card {
-  transform: translateY(-6px) scale(0.98);
-  opacity: 0;
-}
-.quick-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 3300;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 8vh 16px 0;
-  background: rgba(0, 0, 0, 0.25);
-}
-.quick-card {
-  display: flex;
-  flex-direction: column;
-  width: min(640px, 100%);
-  max-height: 60vh;
-  overflow: hidden;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
-  border-radius: 10px;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
-}
-.quick-head {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-}
-.quick-icon {
-  opacity: 0.6;
-}
-.quick-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 0.92rem;
-}
 .quick-mode {
   flex: 0 0 auto;
   padding: 1px 8px;
@@ -431,12 +363,6 @@ watch(results, (rows) => {
   background: rgba(var(--v-theme-primary), 0.14);
   color: rgb(var(--v-theme-primary));
   font-size: 0.7rem;
-}
-.quick-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px;
 }
 .quick-list {
   display: flex;
@@ -446,14 +372,14 @@ watch(results, (rows) => {
 .quick-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 4px 8px;
+  padding: 6px 8px;
   border: 0;
   border-radius: 6px;
   background: none;
   color: inherit;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   text-align: left;
   cursor: pointer;
 }
@@ -464,12 +390,17 @@ watch(results, (rows) => {
   flex: 0 0 auto;
   opacity: 0.7;
 }
+.quick-row.active .quick-row-icon {
+  opacity: 1;
+  color: rgb(var(--v-theme-primary));
+}
 .quick-name {
   flex: 0 0 auto;
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 500;
 }
 .quick-dir,
 .quick-hint {
@@ -491,26 +422,8 @@ watch(results, (rows) => {
   font-size: 0.7rem;
   opacity: 0.4;
 }
-.quick-foot {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 12px;
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  font-size: 0.7rem;
-  opacity: 0.75;
-}
-.quick-foot b {
-  font-weight: 600;
-}
 .quick-prefixes {
   margin-left: auto;
-}
-.quick-prefixes code {
-  padding: 0 3px;
-  border-radius: 3px;
-  background: rgba(var(--v-theme-on-surface), 0.1);
 }
 .ask-error {
   margin: 8px 0 0;

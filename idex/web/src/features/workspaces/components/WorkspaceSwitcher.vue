@@ -2,84 +2,76 @@
  * @Author: Himmeltala
  * @Date: 2026-12-22 20:56:49
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 20:56:49
+ * @LastEditTime: 2026-12-22 23:20:50
  * @FilePath: \idex\web\src\features\workspaces\components\WorkspaceSwitcher.vue
  * @Description: 工作副本快速切换面板：按最近打开顺序列出，键盘或鼠标切换，支持移除最近记录。
 -->
 <template>
-  <Teleport to="body">
-    <Transition name="switcher">
-      <div v-if="modelValue" class="switcher-mask" @mousedown.self="close">
-        <div
-          ref="cardRef"
-          class="switcher-card"
-          role="dialog"
-          aria-label="切换工作副本"
-          tabindex="-1"
+  <PaletteShell
+    ref="shellRef"
+    :model-value="modelValue"
+    label="切换工作副本"
+    @update:model-value="emit('update:modelValue', $event)"
+  >
+    <template #head>
+      <v-icon size="18" class="palette-icon">mdi-swap-horizontal</v-icon>
+      <span class="palette-title">切换工作副本</span>
+    </template>
+    <EmptyState
+      v-if="!items.length"
+      icon="mdi-folder-open-outline"
+      :icon-size="32"
+      hint="没有最近打开的工作副本。"
+    />
+    <div v-else ref="listRef" class="switcher-list" role="listbox">
+      <div
+        v-for="(item, index) in items"
+        :key="item.id"
+        class="switcher-row"
+        :class="{ active: index === active }"
+        role="option"
+        :aria-selected="index === active"
+        @mouseenter="active = index"
+        @click="pick(index)"
+      >
+        <v-icon size="18" class="row-icon" :title="item.vcsLabel">{{ item.icon }}</v-icon>
+        <span class="row-main">
+          <span class="row-top">
+            <span class="row-name">{{ item.name }}</span>
+            <span v-if="item.id === current" class="row-current">当前</span>
+          </span>
+          <span class="row-path" :title="item.root">{{ item.root }}</span>
+        </span>
+        <button
+          type="button"
+          class="row-remove"
+          title="从最近列表移除"
+          @click.stop="drop(item)"
         >
-          <div class="switcher-head">
-            <v-icon size="18" class="head-icon">mdi-swap-horizontal</v-icon>
-            <span class="head-title">切换工作副本</span>
-          </div>
-          <div class="switcher-body">
-            <EmptyState
-              v-if="!items.length"
-              icon="mdi-folder-open-outline"
-              :icon-size="32"
-              hint="没有最近打开的工作副本。"
-            />
-            <div v-else ref="listRef" class="switcher-list" role="listbox">
-              <div
-                v-for="(item, index) in items"
-                :key="item.id"
-                class="switcher-row"
-                :class="{ active: index === active }"
-                role="option"
-                :aria-selected="index === active"
-                @mouseenter="active = index"
-                @click="pick(index)"
-              >
-                <v-icon size="18" class="row-icon" :title="item.vcsLabel">{{ item.icon }}</v-icon>
-                <span class="row-main">
-                  <span class="row-top">
-                    <span class="row-name">{{ item.name }}</span>
-                    <span v-if="item.id === current" class="row-current">当前</span>
-                  </span>
-                  <span class="row-path" :title="item.root">{{ item.root }}</span>
-                </span>
-                <button
-                  type="button"
-                  class="row-remove"
-                  title="从最近列表移除"
-                  @click.stop="drop(item)"
-                >
-                  <v-icon size="15">mdi-close</v-icon>
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="switcher-foot">
-            <span><b>↑↓</b> 选择</span>
-            <span><b>Enter</b> 切换</span>
-            <span><b>Esc</b> 关闭</span>
-            <button
-              v-if="items.length > 1"
-              type="button"
-              class="foot-clear"
-              @click="emit('clear')"
-            >
-              清空最近记录
-            </button>
-          </div>
-        </div>
+          <v-icon size="15">mdi-close</v-icon>
+        </button>
       </div>
-    </Transition>
-  </Teleport>
+    </div>
+    <template #foot>
+      <span><b>↑↓</b> 选择</span>
+      <span><b>Enter</b> 切换</span>
+      <span><b>Esc</b> 关闭</span>
+      <button
+        v-if="items.length > 1"
+        type="button"
+        class="foot-clear"
+        @click="emit('clear')"
+      >
+        清空最近记录
+      </button>
+    </template>
+  </PaletteShell>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { EmptyState } from '@toolx/web-shared/layouts'
+import PaletteShell from '../../shell/components/PaletteShell.vue'
 import { initialActive, recentItems, stepActive } from '../lib/switcher'
 
 const props = defineProps({
@@ -93,7 +85,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'select', 'drop', 'clear'])
 
 const active = ref(0)
-const cardRef = ref(null)
+const shellRef = ref(null)
 const listRef = ref(null)
 const items = computed(() => recentItems(props.workspaces, props.ids))
 
@@ -163,7 +155,7 @@ watch(
     active.value = initialActive(items.value, props.current)
     window.addEventListener('keydown', onKey, true)
     nextTick(() => {
-      cardRef.value?.focus()
+      shellRef.value?.focus()
       scrollActiveIntoView()
     })
   },
@@ -190,66 +182,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 </script>
 
 <style scoped>
-.switcher-enter-active,
-.switcher-leave-active {
-  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
-}
-.switcher-enter-active .switcher-card,
-.switcher-leave-active .switcher-card {
-  transition:
-    transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
-    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
-}
-.switcher-enter-from,
-.switcher-leave-to {
-  opacity: 0;
-}
-.switcher-enter-from .switcher-card,
-.switcher-leave-to .switcher-card {
-  transform: scale(0.97);
-  opacity: 0;
-}
-.switcher-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 3300;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.25);
-}
-.switcher-card {
-  display: flex;
-  flex-direction: column;
-  width: min(520px, 100%);
-  max-height: 70vh;
-  overflow: hidden;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
-  border-radius: 10px;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
-  outline: none;
-}
-.switcher-head {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-.head-icon {
-  opacity: 0.65;
-}
-.switcher-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px;
-}
 .switcher-list {
   display: flex;
   flex-direction: column;
@@ -270,6 +202,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   flex: 0 0 auto;
   opacity: 0.7;
 }
+.switcher-row.active .row-icon {
+  opacity: 1;
+  color: rgb(var(--v-theme-primary));
+}
 .row-main {
   display: flex;
   flex: 1 1 auto;
@@ -288,6 +224,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.84rem;
+  font-weight: 500;
 }
 .row-current {
   flex: 0 0 auto;
@@ -295,7 +232,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   border-radius: 999px;
   background: rgba(var(--v-theme-primary), 0.16);
   color: rgb(var(--v-theme-primary));
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   line-height: 1.5;
 }
 .row-path {
@@ -303,7 +240,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--idex-editor-font, var(--toolx-font-mono, monospace));
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   opacity: 0.55;
 }
 .row-remove {
@@ -327,19 +264,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 .row-remove:hover {
   background: rgba(var(--v-theme-on-surface), 0.1);
   opacity: 1;
-}
-.switcher-foot {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 12px;
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  font-size: 0.7rem;
-  opacity: 0.75;
-}
-.switcher-foot b {
-  font-weight: 600;
 }
 .foot-clear {
   margin-left: auto;

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-28 10:33:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-28 10:33:00
+ * @LastEditTime: 2026-12-22 23:03:48
  * @FilePath: \idex\web\src\features\settings\components\SettingsRow.vue
  * @Description: 设置列表的一行：标题、说明、控件与已修改标记，单项撤销与恢复默认。
 -->
@@ -55,6 +55,7 @@ const atDefault = computed(
 const stacked = computed(
   () =>
     props.item.renderer === 'shortcuts'
+    || props.item.renderer === 'wheel'
     || props.item.renderer === 'animation-preview'
     || props.item.renderer === 'cron'
     || props.item.renderer === 'textarea'

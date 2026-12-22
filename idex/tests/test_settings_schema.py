@@ -2,7 +2,7 @@
 # @Author: Himmeltala
 # @Date: 2026-12-06 01:00:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-22 21:25:36
+# @LastEditTime: 2026-12-22 23:14:17
 # @FilePath: \idex\tests\test_settings_schema.py
 # @Description: 设置登记表：候选由函数给出的枚举项也要能校验保存值。
 
@@ -21,12 +21,13 @@ class SettingsSchemaTest(unittest.TestCase):
         groups = {}
         for row in SETTINGS:
             groups.setdefault(row.group, set()).add(row.key.split(".")[0])
-        self.assertEqual(list(groups), ["界面", "编辑器", "终端", "顶栏", "资源管理器", "快捷键"])
+        self.assertEqual(list(groups), ["界面", "编辑器", "终端", "顶栏", "资源管理器", "圆盘", "快捷键"])
         self.assertEqual(groups["界面"], {"ui"})
         self.assertEqual(groups["编辑器"], {"editor"})
         self.assertEqual(groups["终端"], {"terminal"})
         self.assertEqual(groups["顶栏"], {"header"})
         self.assertEqual(groups["资源管理器"], {"explorer"})
+        self.assertEqual(groups["圆盘"], {"wheel"})
         self.assertEqual(groups["快捷键"], {"shortcuts"})
 
     def test_enum_choices_can_be_callable(self):
@@ -61,6 +62,24 @@ class SettingsSchemaTest(unittest.TestCase):
         self.assertTrue(callable(row.choices))
         self.assertEqual(clean_value(row, "default"), "default")
         self.assertEqual(clean_value(row, "不存在"), "default")
+
+    def test_wheel_settings_are_registered(self):
+        slots = SETTINGS_BY_KEY["wheel.slots"]
+        self.assertEqual(slots.type, "int")
+        self.assertEqual(slots.default, 8)
+        self.assertEqual((slots.minimum, slots.maximum), (6, 10))
+        self.assertEqual(slots.group, "圆盘")
+        self.assertEqual(clean_value(slots, 20), 10)
+        self.assertEqual(clean_value(slots, 2), 6)
+        row = SETTINGS_BY_KEY["wheel.items"]
+        self.assertEqual(row.type, "json")
+        self.assertEqual(row.default, [])
+        self.assertEqual(row.group, "圆盘")
+        self.assertEqual(row.renderer, "wheel")
+        self.assertEqual(
+            clean_value(row, [" view:terminal ", "view:terminal", "", "x" * 81, "action:quickOpen"]),
+            ["view:terminal", "action:quickOpen"],
+        )
 
     def test_view_settings_are_registered(self):
         expected = {

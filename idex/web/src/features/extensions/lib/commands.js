@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-04 21:10:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-04 21:10:00
+ * @LastEditTime: 2026-12-22 23:17:44
  * @FilePath: \idex\web\src\features\extensions\lib\commands.js
  * @Description: 插件命令与快捷键：命令面板列出来执行，快捷键按声明全局匹配。
  */
@@ -17,7 +17,9 @@ export function createCommandApi(host) {
         id: `ext.${extension.id}.${value.id}`,
         label: value.label,
         description: value.description || '',
+        icon: value.icon || '',
         extensionId: extension.id,
+        extensionName: extension.name || extension.id,
         run: (ctx = {}) => value.run({
           ...ctx,
           settings: host.settingsOf(extension),

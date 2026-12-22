@@ -2,38 +2,12 @@
  * @Author: Himmeltala
  * @Date: 2026-11-25 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-22 23:03:48
  * @FilePath: \idex\web\src\features\dock\components\DockShell.vue
- * @Description: macOS 式底部 Dock：一排入口图标，点开从下方呼出面板并把 Dock 盖住。
+ * @Description: Dock 面板：由功能圆盘或服务呼出，按配置方向展开与拖动。
 -->
 <template>
-  <div v-if="!showing" class="dock-zone" @mouseenter="reveal" @mousemove="reveal" />
-  <div
-    v-if="!showing"
-    class="dock"
-    :class="{ revealed }"
-    @mouseenter="cancelHide"
-    @mousemove="cancelHide"
-    @mouseleave="scheduleHide"
-  >
-    <template v-for="item in views" :key="item.id">
-      <component
-        :is="entryOf(item)"
-        v-if="item.entry"
-        @open="openView(item.id)"
-      />
-      <DockItem
-        v-else
-        :icon="item.icon"
-        :label="item.title"
-        @click="openView(item.id)"
-      />
-    </template>
-    <span v-if="views.length" class="sep" />
-    <slot name="actions" />
-  </div>
-
-  <Transition :name="`sheet-${placement}`" @after-leave="showing = false">
+  <Transition :name="`sheet-${placement}`">
     <div
       v-if="dock.open && currentView"
       class="dock-panel"
@@ -92,7 +66,6 @@ import { SplitHandle } from '@toolx/web-shared/layouts'
 import { DEFAULT_DOCK_HEIGHT, DEFAULT_DOCK_WIDTH } from '../../../stores/dock'
 import { useDockViews } from '../composables/useDockViews.js'
 import { focusDetachedTerminal } from '../../terminal/composables/useDetachedTerminal'
-import DockItem from './DockItem.vue'
 import DockViewHost from './DockViewHost.vue'
 
 const props = defineProps({
@@ -103,16 +76,9 @@ const props = defineProps({
   viewIds: { type: Array, default: null },
 })
 
-const { dock, views, activeView, currentView, activeContributed, activeServices, activeSettings, entryOf, openView } =
+const { dock, activeView, currentView, activeContributed, activeServices, activeSettings } =
   useDockViews(computed(() => props.ws), computed(() => props.viewIds))
 
-// 面板在动画期间仍然占位，Dock 等它滑出去再出现。
-const showing = ref(dock.open)
-// Dock 平时藏在屏幕下方，鼠标碰到最底边才浮出；离开后自动收起。
-const revealed = ref(false)
-// 鼠标停在 Dock 上不动超过这个时间也收起；有移动就重新计时。
-const IDLE_MS = 3000
-let hideTimer = 0
 // 呼出方向按视图分开记：改终端的方向不影响日志。
 const SIDES = [
   { value: 'left', icon: 'mdi-dock-left', title: '从左侧呼出' },
@@ -144,14 +110,7 @@ const panelStyle = computed(() =>
 watch(
   () => dock.open,
   (on) => {
-    if (!on) return
-    if (dock.view === 'terminal' && focusDetachedTerminal()) {
-      dock.open = false
-      showing.value = false
-      return
-    }
-    showing.value = true
-    revealed.value = false
+    if (on && dock.view === 'terminal' && focusDetachedTerminal()) dock.open = false
   },
 )
 
@@ -159,41 +118,12 @@ watch(
 watch(
   activeView,
   (item) => {
-    if (item) return
-    dock.open = false
-    showing.value = false
+    if (!item) dock.open = false
   },
   { immediate: true },
 )
 
-function scheduleIdle() {
-  clearTimeout(hideTimer)
-  hideTimer = setTimeout(() => {
-    revealed.value = false
-  }, IDLE_MS)
-}
-
-function reveal() {
-  clearTimeout(hideTimer)
-  revealed.value = true
-  scheduleIdle()
-}
-
-function scheduleHide() {
-  clearTimeout(hideTimer)
-  hideTimer = setTimeout(() => {
-    revealed.value = false
-  }, 350)
-}
-
-function cancelHide() {
-  scheduleIdle()
-}
-
-onBeforeUnmount(() => {
-  clearTimeout(hideTimer)
-  stopDrag()
-})
+onBeforeUnmount(stopDrag)
 
 const dragging = ref(false)
 let startX = 0
@@ -243,44 +173,6 @@ function resetDrag() {
 </script>
 
 <style scoped>
-.dock-zone {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 3080;
-  height: 8px;
-}
-.dock {
-  position: fixed;
-  left: 50%;
-  bottom: 10px;
-  z-index: 3100;
-  transform: translate(-50%, calc(100% + 18px));
-  opacity: 0;
-  transition: transform var(--toolx-anim-dur-fast) var(--toolx-anim-ease), opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  padding: 4px 8px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-  border-radius: 16px;
-  background: rgba(var(--v-theme-surface), 0.86);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
-  backdrop-filter: blur(16px);
-  pointer-events: none;
-}
-.dock.revealed {
-  transform: translate(-50%, 0);
-  opacity: 1;
-  pointer-events: auto;
-}
-.sep {
-  width: 1px;
-  height: 34px;
-  margin: 0 4px 4px;
-  background: rgba(var(--v-theme-on-surface), 0.16);
-}
 .dock-panel {
   position: fixed;
   z-index: 3090;

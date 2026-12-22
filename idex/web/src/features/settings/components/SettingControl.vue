@@ -2,12 +2,13 @@
  * @Author: Himmeltala
  * @Date: 2026-11-28 10:31:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-28 10:31:00
+ * @LastEditTime: 2026-12-22 23:03:48
  * @FilePath: \idex\web\src\features\settings\components\SettingControl.vue
  * @Description: 按登记表的类型渲染控件；值直接读写设置 store 的草稿，不自己存取。
 -->
 <template>
-  <ShortcutsControl v-if="item.renderer === 'shortcuts'" :item="item" />
+  <WheelControl v-if="item.renderer === 'wheel'" :item="item" />
+  <ShortcutsControl v-else-if="item.renderer === 'shortcuts'" :item="item" />
   <AnimationPreviewControl v-else-if="item.renderer === 'animation-preview'" :item="item" />
   <CronControl v-else-if="item.renderer === 'cron'" :item="item" />
   <v-textarea
@@ -78,6 +79,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useSettingsStore } from '../../../stores/settings'
+import WheelControl from './controls/WheelControl.vue'
 import ShortcutsControl from './controls/ShortcutsControl.vue'
 import AnimationPreviewControl from './controls/AnimationPreviewControl.vue'
 import CronControl from './controls/CronControl.vue'

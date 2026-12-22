@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-12 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:09:22
+ * @LastEditTime: 2026-12-22 23:17:44
  * @FilePath: \idex\web\src\composables\useExtensionHost.js
  * @Description: 插件宿主接线：界面桥接、工作区与编辑器入口、内置命令与命令互调。
  */
@@ -217,15 +217,42 @@ export function useExtensionHost() {
   // 内置命令：快速打开的 > 模式先列这一批，再接插件提供的命令。
   commands.register([
     {
+      id: 'idex.quickOpen.open',
+      label: '快速打开',
+      description: '按文件名、符号或命令快速查找',
+      icon: 'mdi-file-search-outline',
+      run: () => {
+        shell.quickOpen = true
+      },
+    },
+    {
+      id: 'idex.workspace.switch',
+      label: '切换工作副本',
+      description: '打开最近工作副本切换面板',
+      icon: 'mdi-swap-horizontal',
+      run: () => shell.triggerWorkspaceSwitcher(),
+    },
+    {
       id: 'idex.theme.toggle',
       label: '切换深浅色',
       description: '在浅色与深色之间切换',
+      icon: 'mdi-theme-light-dark',
       run: () => toggleTheme(),
+    },
+    {
+      id: 'idex.sidebar.toggle',
+      label: '切换侧栏',
+      description: '显示或收起左侧工作副本栏',
+      icon: 'mdi-dock-left',
+      run: () => {
+        shell.sideOpen = !shell.sideOpen
+      },
     },
     {
       id: 'idex.settings.open',
       label: '打开设置',
-      description: '编辑器、终端与快捷键设置',
+      description: '编辑器、终端、快捷键与圆盘设置',
+      icon: 'mdi-cog-outline',
       run: () => {
         shell.settingsOpen = true
       },
@@ -233,7 +260,8 @@ export function useExtensionHost() {
     {
       id: 'idex.palette.open',
       label: '打开命令面板',
-      description: '列出插件提供的命令',
+      description: '列出内置命令与插件命令',
+      icon: 'mdi-console-line',
       run: () => {
         shell.commandOpen = true
       },
@@ -241,7 +269,8 @@ export function useExtensionHost() {
     {
       id: 'idex.terminal.toggle',
       label: '显示/收起终端',
-      description: 'Dock 里的终端面板',
+      description: '打开或收起 Dock 里的终端面板',
+      icon: 'mdi-console',
       run: () => {
         if (workspaces.currentId) dock.toggle('terminal')
       },

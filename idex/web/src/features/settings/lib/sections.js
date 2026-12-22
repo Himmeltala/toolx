@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-28 10:30:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 21:25:36
+ * @LastEditTime: 2026-12-22 23:03:48
  * @FilePath: \idex\web\src\features\settings\lib\sections.js
  * @Description: 设置弹窗的分类图标：按登记表里的组名取，没有登记的用通用图标。
  */
@@ -13,6 +13,7 @@ const GROUP_ICONS = {
   终端: 'mdi-console',
   顶栏: 'mdi-view-compact-outline',
   资源管理器: 'mdi-folder-open-outline',
+  圆盘: 'mdi-chart-pie',
   快捷键: 'mdi-keyboard-outline',
 }
 
