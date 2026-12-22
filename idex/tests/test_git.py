@@ -2,7 +2,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-22 21:25:36
+# @LastEditTime: 2026-12-22 22:34:37
 # @FilePath: \idex\tests\test_git.py
 # @Description: idex 回归：临时 Git 仓库上的状态解析、差异、日志与网页接口。
 
@@ -1478,35 +1478,6 @@ class SearchSettings(unittest.TestCase):
         again.update({"values": {"ui.theme": "不存在"}})
         self.assertEqual(gitmod.Settings(str(path)).values()["ui.theme"], "idex")
         self.assertTrue(gitmod.Settings(str(path)).values()["editor.minimap"])
-
-    def test_legacy_setting_keys_migrate_to_new_names(self):
-        path = self.base / "settings.json"
-        path.write_text(json.dumps({
-            "version": 2,
-            "values": {
-                "search.ignore": ["vendor"],
-                "watch.enabled": False,
-                "view.preview_max_kb": 16,
-                "animation.preset": "spring",
-                "log.line_style": "smooth",
-                "header.recent": False,
-            },
-        }), "utf-8")
-        store = gitmod.Settings(str(path))
-        got = store.values()
-        self.assertEqual(got["explorer.search.ignore"], ["vendor"])
-        self.assertFalse(got["explorer.watch.enabled"])
-        self.assertEqual(got["explorer.view.preview_max_kb"], 16)
-        self.assertEqual(got["ui.animation.preset"], "spring")
-        self.assertEqual(got["ui.log.line_style"], "smooth")
-        self.assertNotIn("search.ignore", got)
-
-        # 保存时把旧键清掉，只留新键与已知键。
-        store.update({"values": {"explorer.auto_reveal": False}})
-        stored = json.loads(path.read_text("utf-8"))["values"]
-        self.assertEqual(stored["explorer.search.ignore"], ["vendor"])
-        self.assertNotIn("search.ignore", stored)
-        self.assertNotIn("header.recent", stored)
 
     def test_extension_settings_persist_and_unknown_keys_rejected(self):
         path = self.base / "settings.json"

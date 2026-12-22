@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-22 21:25:36
+# @LastEditTime: 2026-12-22 22:34:37
 # @FilePath: \idex\src\idex\web\server_stores.py
 # @Description: 工作区登记与全局设置的存储：都落在 state.json 旁边。
 
@@ -24,7 +24,6 @@ from settings_schema import (
     clean_value,
     defaults_flat,
     is_extension_key,
-    migrate_stored,
     schema_payload,
     values_flat,
 )
@@ -272,7 +271,9 @@ class Settings:
             raise ApiError(400, "；".join(errors))
         with self.lock:
             data = self.data()
-            stored = migrate_stored(data.get("values"))
+            stored = data.get("values")
+            if not isinstance(stored, dict):
+                stored = {}
             stored = {
                 key: value
                 for key, value in stored.items()

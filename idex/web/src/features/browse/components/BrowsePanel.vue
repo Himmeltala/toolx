@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-12 18:48:07
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:09:22
+ * @LastEditTime: 2026-12-22 22:34:37
  * @FilePath: \idex\web\src\features\browse\components\BrowsePanel.vue
  * @Description: 浏览工作副本目录，预览、编辑、新建、重命名与删除文件。
 -->
@@ -908,7 +908,7 @@ async function openLocation(loc, origin = null) {
   )
 }
 
-// 提示走全页共用的那条 snackbar，颜色沿用原来提示条的警示色。
+// 提示走全局统一通知，颜色沿用提示色。
 function flash(text) {
   toast(text, 'warning')
 }
@@ -1174,7 +1174,7 @@ function onTabClick(tab) {
   activateTab(tab)
 }
 
-// 上传：选文件或拖进来，逐个传，各自显示进度；同名文件逐个问要不要覆盖。
+// 上传：选文件或拖进来，逐个传，统一进度通知显示批次进度；同名文件逐个问要不要覆盖。
 // 拖进来的目录会一层层摊开整份传，落点目录由拖到的那一行决定。
 const {
   uploadInput,
@@ -1367,10 +1367,6 @@ onBeforeUnmount(() => {
 }
 .upload-input {
   display: none;
-}
-.busy {
-  flex: 0 0 auto;
-  margin-right: 4px;
 }
 .hover-tip {
   position: fixed;

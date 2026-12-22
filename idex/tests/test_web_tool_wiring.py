@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-22 22:35:42
 # @FilePath: \idex\tests\test_web_tool_wiring.py
 # @Description: 服务端把 Node 与 JVM 接口装进同一个 Handler 的回归：前缀分派、缺引擎、注销与越界。
 
@@ -223,7 +223,7 @@ class WiringTest(WiringTestBase):
                 ("workspaces", {"root": str(root)}),
                 ("forget", {"ws": "w1"}),
                 ("alias", {"ws": "w1", "alias": "x"}),
-                ("settings", {"search_ignore": []}),
+                ("settings", {"values": {}}),
                 ("groups", {"nodes": []}),
             ):
                 status, payload = json_call(srv.base, route, body)

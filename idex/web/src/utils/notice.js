@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-24 22:28:38
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:09:22
+ * @LastEditTime: 2026-12-22 22:34:37
  * @FilePath: \idex\web\src\utils\notice.js
  * @Description: 全局通知与进度的公开入口：消息自动写日志，进度任务统一管理取消与收尾。
  */
@@ -45,10 +45,6 @@ export function notify(input, options = {}) {
 
 export function toast(text, color = 'primary', detail = '') {
   return notify({ message: text, level: color, detail })
-}
-
-export function close(id) {
-  useNotificationsStore().close(id)
 }
 
 export const progress = {

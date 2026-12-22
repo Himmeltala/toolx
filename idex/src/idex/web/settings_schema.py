@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 09:40:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-22 21:25:36
+# @LastEditTime: 2026-12-22 22:34:37
 # @FilePath: \idex\src\idex\web\settings_schema.py
 # @Description: 设置登记表：每一项的键、类型、默认值、范围与界面元数据，读写与校验都由它派生。
 
@@ -416,37 +416,6 @@ SETTINGS = (
 )
 SETTINGS_BY_KEY = {item.key: item for item in SETTINGS}
 
-LEGACY_KEYS = {
-    "search.ignore": "explorer.search.ignore",
-    "watch.enabled": "explorer.watch.enabled",
-    "watch.interval": "explorer.watch.interval",
-    "watch.max_interval": "explorer.watch.max_interval",
-    "watch.ignore": "explorer.watch.ignore",
-    "watch.max_entries": "explorer.watch.max_entries",
-    "watch.max_dirs": "explorer.watch.max_dirs",
-    "view.preview_max_kb": "explorer.view.preview_max_kb",
-    "view.diff_max_kb": "explorer.view.diff_max_kb",
-    "view.wide_line": "explorer.view.wide_line",
-    "animation.preset": "ui.animation.preset",
-    "animation.speed": "ui.animation.speed",
-    "log.line_style": "ui.log.line_style",
-    "log.line_curve": "ui.log.line_curve",
-}
-
-
-def migrate_stored(stored):
-    """旧键搬到新键；新键已经存在时以新键为准，旧键不再保留。"""
-    if not isinstance(stored, dict):
-        return {}
-    out = {}
-    for key, value in stored.items():
-        mapped = LEGACY_KEYS.get(key)
-        if mapped:
-            if mapped not in stored and mapped not in out:
-                out[mapped] = value
-            continue
-        out[key] = value
-    return out
 
 
 def _copy(value):
@@ -523,7 +492,7 @@ def clean_extension_value(value):
 
 def values_flat(document):
     """从存储取出扁平值：登记过的键一个不少，缺的与写坏的都按默认；插件键原样带回。"""
-    stored = migrate_stored(_stored(document))
+    stored = _stored(document)
     out = {}
     for setting in SETTINGS:
         raw = stored.get(setting.key)

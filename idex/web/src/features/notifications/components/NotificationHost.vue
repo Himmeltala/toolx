@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-22 22:06:36
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:09:22
+ * @LastEditTime: 2026-12-22 22:34:37
  * @FilePath: \idex\web\src\features\notifications\components\NotificationHost.vue
  * @Description: 右下角统一通知栈：完成提示与可取消的进度任务共用同一套样式。
 -->
@@ -13,7 +13,7 @@
         v-for="item in store.items"
         :key="item.id"
         class="notice"
-        :class="[`level-${item.level}`, { progress: item.kind === 'progress', active: isActive(item) }]"
+        :class="`level-${item.level}`"
         role="status"
       >
         <v-icon size="18" class="notice-icon">{{ iconOf(item) }}</v-icon>
