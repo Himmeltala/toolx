@@ -39,6 +39,7 @@ idex/web/dist/
 
 # Node 依赖、日志与构建缓存
 node_modules/
+package-lock.json
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
