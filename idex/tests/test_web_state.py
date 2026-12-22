@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-17 00:00:00
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\tests\test_web_state.py
 # @Description: 网页 SSE 的回归测试：登记表一变就推一份，外面提交或更新后推一条 head。
 
@@ -216,9 +216,9 @@ class FilesWatchConfigTest(unittest.TestCase):
             settings = web.Settings(str(Path(td) / "settings.json"))
             settings.update({
                 "values": {
-                    "watch.interval": 200,
-                    "watch.max_interval": 200,
-                    "watch.ignore": ["sub"],
+                    "explorer.watch.interval": 200,
+                    "explorer.watch.max_interval": 200,
+                    "explorer.watch.ignore": ["sub"],
                 }
             })
             watch = file_watch.FileWatch()
@@ -230,7 +230,7 @@ class FilesWatchConfigTest(unittest.TestCase):
                 time.sleep(0.5)
                 self.assertTrue(box.empty())
 
-                settings.update({"values": {"watch.ignore": []}})
+                settings.update({"values": {"explorer.watch.ignore": []}})
                 event = box.get(timeout=3)
                 self.assertEqual(event["paths"], ["sub"])
             finally:
@@ -243,9 +243,9 @@ class FilesWatchConfigTest(unittest.TestCase):
             settings = web.Settings(str(Path(td) / "settings.json"))
             settings.update({
                 "values": {
-                    "watch.enabled": False,
-                    "watch.interval": 200,
-                    "watch.max_interval": 200,
+                    "explorer.watch.enabled": False,
+                    "explorer.watch.interval": 200,
+                    "explorer.watch.max_interval": 200,
                 }
             })
             watch = file_watch.FileWatch()
@@ -255,7 +255,7 @@ class FilesWatchConfigTest(unittest.TestCase):
                 time.sleep(0.4)
                 self.assertTrue(box.empty())
 
-                settings.update({"values": {"watch.enabled": True}})
+                settings.update({"values": {"explorer.watch.enabled": True}})
                 self.assertEqual(box.get(timeout=3)["paths"], [])
                 time.sleep(0.4)
                 (root / "b.txt").write_text("two\n", "utf-8")

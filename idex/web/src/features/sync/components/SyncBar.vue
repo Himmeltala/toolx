@@ -2,44 +2,32 @@
  * @Author: Himmeltala
  * @Date: 2026-11-24 22:08:05
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-14 00:00:00
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \idex\web\src\features\sync\components\SyncBar.vue
  * @Description: 源代码管理顶部的分支、拉取、推送与提交条，操作输出放在弹窗里。
 -->
 <template>
   <div class="syncbar">
     <div class="row head">
-      <template v-if="caps.branches">
+      <div ref="branchGroupRef" class="branch-group">
         <button
+          v-if="branchFull"
           type="button"
           class="branch-switch"
-          title="切换分支"
-          :disabled="busy || !writable"
-          @click="openBranch"
+          :title="caps.branches ? '切换分支' : '查看 SVN 信息'"
+          :disabled="caps.branches && (busy || !writable)"
+          @click="openBranchOrInfo"
         >
           <v-icon size="16">mdi-source-branch</v-icon>
-          <span class="mono branch">{{ info.upstream || branchText }}</span>
+          <span class="mono branch" :title="branchFull">{{ branchLabel }}</span>
         </button>
-        <span v-if="info.ahead" class="ab" title="本地分支比远端多出的提交">
+        <span v-if="caps.branches && info.ahead" ref="aheadRef" class="ab" title="本地分支比远端多出的提交">
           <v-icon size="12">mdi-arrow-up-bold</v-icon>{{ info.ahead }}
         </span>
-        <span v-if="info.behind" class="ab" title="远端比本地分支多出的提交">
+        <span v-if="caps.branches && info.behind" ref="behindRef" class="ab" title="远端比本地分支多出的提交">
           <v-icon size="12">mdi-arrow-down-bold</v-icon>{{ info.behind }}
         </span>
-      </template>
-      <template v-else>
-        <button
-          v-if="info.revision"
-          type="button"
-          class="branch-switch"
-          title="查看 SVN 信息"
-          @click="svnInfoOn = true"
-        >
-          <v-icon size="16">mdi-source-branch</v-icon>
-          <span class="mono branch">r{{ info.revision }}</span>
-        </button>
-      </template>
-      <v-spacer />
+      </div>
       <v-menu location="bottom end">
         <template #activator="{ props: menuProps }">
           <v-btn
@@ -206,11 +194,12 @@
         <v-btn variant="text" @click="svnInfoOn = false">关闭</v-btn>
       </template>
     </FloatingDialog>
+    <span ref="measureRef" class="branch-measure mono branch" aria-hidden="true">{{ branchFull }}</span>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { FloatingDialog } from '@toolx/web-shared/feedbacks'
 import { api } from '../../../utils/api'
 import { capabilitiesOf } from '../../../utils/vcs'
@@ -219,6 +208,7 @@ import { useSyncJob } from '../composables/useSyncJob'
 import { useShortcutBindings } from '../../settings/composables/useSettings'
 import { matchesBinding } from '../../settings/lib/shortcuts'
 import {
+  clipBranchLabel,
   commitDisabledOf,
   committableOf,
   confirmTextOf,
@@ -265,6 +255,39 @@ const branchText = computed(() => {
   if (info.value.detached) return info.value.has_head ? '（游离 HEAD）' : '（还没有提交）'
   return info.value.branch || '—'
 })
+const branchFull = computed(() =>
+  caps.value.branches
+    ? info.value.upstream || branchText.value
+    : info.value.revision
+      ? `r${info.value.revision}`
+      : '',
+)
+const branchTruncated = ref(false)
+const branchLabel = computed(() =>
+  branchTruncated.value ? clipBranchLabel(branchFull.value) : branchFull.value,
+)
+const branchGroupRef = ref(null)
+const aheadRef = ref(null)
+const behindRef = ref(null)
+const measureRef = ref(null)
+const BRANCH_CHROME = 32
+const BRANCH_GAP = 8
+let branchObserver = null
+
+function measureBranch() {
+  const group = branchGroupRef.value
+  const full = branchFull.value
+  if (!group || !full) {
+    branchTruncated.value = false
+    return
+  }
+  const fullWidth = measureRef.value ? measureRef.value.getBoundingClientRect().width : 0
+  const indicators = [aheadRef.value, behindRef.value].filter(Boolean)
+  const used =
+    indicators.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0) +
+    indicators.length * BRANCH_GAP
+  branchTruncated.value = fullWidth > group.clientWidth - used - BRANCH_CHROME
+}
 const branchReady = computed(() => !!(branch.name.trim() || branch.pick))
 const svnInfoRows = computed(() => [
   { label: '版本号', value: info.value.revision ? `r${info.value.revision}` : '' },
@@ -368,6 +391,11 @@ async function runPending() {
   await runAction(action)
 }
 
+function openBranchOrInfo() {
+  if (caps.value.branches) openBranch()
+  else svnInfoOn.value = true
+}
+
 function openBranch() {
   // 默认选中当前分支，免得每次都要重新挑。
   const current = (info.value.branches || []).find(
@@ -396,8 +424,28 @@ watch(committable, (list) => {
   if (!caps.value.stagingArea) picked.value = list.map((item) => item.path)
 })
 
-onMounted(loadInfo)
-onBeforeUnmount(dispose)
+watch(
+  [branchFull, () => info.value.ahead, () => info.value.behind],
+  () => nextTick(measureBranch),
+  { flush: 'post' },
+)
+
+onMounted(() => {
+  loadInfo()
+  nextTick(() => {
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measureBranch)
+      return
+    }
+    branchObserver = new ResizeObserver(measureBranch)
+    if (branchGroupRef.value) branchObserver.observe(branchGroupRef.value)
+  })
+})
+onBeforeUnmount(() => {
+  dispose()
+  if (branchObserver) branchObserver.disconnect()
+  else window.removeEventListener('resize', measureBranch)
+})
 </script>
 
 <style scoped>
@@ -424,16 +472,36 @@ onBeforeUnmount(dispose)
   padding-bottom: 0;
 }
 .head {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+.branch-group {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .branch {
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.branch-measure {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .branch-switch {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 2px 4px;
   border: 0;
   border-radius: 4px;

@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\src\idex\web\server_common.py
 # @Description: 网页服务各路由共用的东西：文件大小上限、工作副本路径校验与写操作锁。
 
@@ -13,8 +13,8 @@ from web import ApiError
 from pathutil import PathError, safe_relative, within
 from settings_schema import VIEW_DEFAULTS
 
-# 单个文件的读取上限默认值：超过它的文件不给看，只给下载；实际读取设置 view.preview_max_kb。
-MAX_FILE = VIEW_DEFAULTS["view.preview_max_kb"] * 1024
+# 单个文件的读取上限默认值：超过它的文件不给看，只给下载；实际读取设置 explorer.view.preview_max_kb。
+MAX_FILE = VIEW_DEFAULTS["explorer.view.preview_max_kb"] * 1024
 
 
 def view_options(settings=None):
@@ -25,9 +25,9 @@ def view_options(settings=None):
         return values.get(key, VIEW_DEFAULTS[key])
 
     return {
-        "preview_bytes": int(pick("view.preview_max_kb")) * 1024,
-        "diff_chars": int(pick("view.diff_max_kb")) * 1024,
-        "wide_line": int(pick("view.wide_line")),
+        "preview_bytes": int(pick("explorer.view.preview_max_kb")) * 1024,
+        "diff_chars": int(pick("explorer.view.diff_max_kb")) * 1024,
+        "wide_line": int(pick("explorer.view.wide_line")),
     }
 
 # 同一个工作副本同时只跑一个写操作，避免两次提交或一次更新与一次提交撞在一起。

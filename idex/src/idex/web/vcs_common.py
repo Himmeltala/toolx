@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-18 00:00:00
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\src\idex\web\vcs_common.py
 # @Description: 版本控制共用的常量与小工具：路径校验、文本截断、宽行判断与有界缓存。
 
@@ -50,7 +50,7 @@ LOG_MAX = 200
 LOG_SKIP_MAX = 1000
 
 
-MAX_TEXT = VIEW_DEFAULTS["view.diff_max_kb"] * 1024
+MAX_TEXT = VIEW_DEFAULTS["explorer.view.diff_max_kb"] * 1024
 
 
 STATUS_ORDER = {
@@ -72,7 +72,7 @@ STATUS_ORDER = {
 UNVERSIONED_MAX = 200
 
 
-WIDE_LINE = VIEW_DEFAULTS["view.wide_line"]
+WIDE_LINE = VIEW_DEFAULTS["explorer.view.wide_line"]
 
 
 COMMIT_MESSAGE_MAX = 8000

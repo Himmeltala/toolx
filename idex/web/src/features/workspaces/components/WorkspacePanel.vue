@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-23 23:09:19
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-17 00:00:00
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \idex\web\src\features\workspaces\components\WorkspacePanel.vue
  * @Description: 工作区右侧的页签容器：按版本库与引擎能力切换变更、日志、同步、浏览与引擎页面。
 -->
@@ -297,12 +297,11 @@ onBeforeUnmount(() => {
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  background: rgb(var(--v-theme-surface));
 }
 .tabsbar {
   flex: 0 0 auto;
-  margin: 8px 0 0;
-  border-radius: 10px;
-  background: rgb(var(--v-theme-surface));
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.1);
   overflow: hidden;
 }
 .badge {
@@ -313,9 +312,6 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  margin: 8px 0 0;
-  border-radius: 10px;
-  background: rgb(var(--v-theme-surface));
   overflow: hidden;
 }
 </style>

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-28 10:12:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 20:56:49
+ * @LastEditTime: 2026-12-22 21:25:36
  * @FilePath: \idex\web\src\features\settings\composables\useSettings.js
  * @Description: 设置的领域投影：把扁平键组装成组件要的形状，组件不拼键、不合并默认值。
  */
@@ -74,16 +74,16 @@ export function useExplorerSettings() {
 export function useViewSettings() {
   const settings = useSettingsStore()
   return computed(() => ({
-    previewMax: Number(valueOf(settings, 'view.preview_max_kb', 512)) * 1024,
-    wideLine: Number(valueOf(settings, 'view.wide_line', 2000)),
+    previewMax: Number(valueOf(settings, 'explorer.view.preview_max_kb', 512)) * 1024,
+    wideLine: Number(valueOf(settings, 'explorer.view.wide_line', 2000)),
   }))
 }
 
 export function useLogSettings() {
   const settings = useSettingsStore()
   return computed(() => ({
-    lineStyle: valueOf(settings, 'log.line_style', 'default'),
-    lineCurve: valueOf(settings, 'log.line_curve', CURVE),
+    lineStyle: valueOf(settings, 'ui.log.line_style', 'default'),
+    lineCurve: valueOf(settings, 'ui.log.line_curve', CURVE),
   }))
 }
 
@@ -110,7 +110,7 @@ export function useHeaderSettings() {
 export function useAnimationSettings() {
   const settings = useSettingsStore()
   return computed(() => ({
-    preset: valueOf(settings, 'animation.preset', ANIMATION_DEFAULTS.preset),
-    speed: valueOf(settings, 'animation.speed', ANIMATION_DEFAULTS.speed),
+    preset: valueOf(settings, 'ui.animation.preset', ANIMATION_DEFAULTS.preset),
+    speed: valueOf(settings, 'ui.animation.speed', ANIMATION_DEFAULTS.speed),
   }))
 }

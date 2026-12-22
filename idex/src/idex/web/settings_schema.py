@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-28 09:40:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-22 20:56:49
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\src\idex\web\settings_schema.py
 # @Description: 设置登记表：每一项的键、类型、默认值、范围与界面元数据，读写与校验都由它派生。
 
@@ -15,19 +15,19 @@ DIR_LIST_LEN = 80
 # 资源管理器文件变动监听：轮询展开目录的快照，不占内核 watch。
 # 默认跳过依赖、缓存与构建产物；版本库目录要留着，用它的元数据叫醒版本核对。
 WATCH_DEFAULTS = {
-    "watch.enabled": True,
-    "watch.interval": 1000,
-    "watch.max_interval": 5000,
-    "watch.max_entries": 20000,
-    "watch.max_dirs": 2000,
-    "watch.ignore": ["node_modules", "__pycache__", "dist", "build", "target"],
+    "explorer.watch.enabled": True,
+    "explorer.watch.interval": 1000,
+    "explorer.watch.max_interval": 5000,
+    "explorer.watch.max_entries": 20000,
+    "explorer.watch.max_dirs": 2000,
+    "explorer.watch.ignore": ["node_modules", "__pycache__", "dist", "build", "target"],
 }
 
 # 查看限制：超过上限的文件或文本默认不直接打开，页面只给下载或截断提示。
 VIEW_DEFAULTS = {
-    "view.preview_max_kb": 512,
-    "view.diff_max_kb": 2048,
-    "view.wide_line": 2000,
+    "explorer.view.preview_max_kb": 512,
+    "explorer.view.diff_max_kb": 2048,
+    "explorer.view.wide_line": 2000,
 }
 
 # 快捷键：空串表示停用。
@@ -85,19 +85,11 @@ ANIMATION_PRESET_LABELS = (
     ("spring", "弹性"),
     ("soft", "柔和"),
 )
-ANIMATION_DEFAULTS = {"preset": "standard", "speed": 1}
 
 # 顶栏各块的显示开关：五个指标各自一个，运行服务、深浅色各一个。
 # runs 只筛顶栏运行服务菜单里的动作类型，默认三类都显示。
 HEADER_METRICS = ("cpu", "memory", "disk", "download", "upload")
 HEADER_RUN_TYPES = ("start", "package", "install")
-HEADER_DEFAULTS = {
-    "metrics": {name: True for name in HEADER_METRICS},
-    "runs": {name: True for name in HEADER_RUN_TYPES},
-    "services": True,
-    "recent": True,
-    "theme": True,
-}
 
 # 指标与动作类型的中文名，界面与设置页共用。
 HEADER_METRIC_LABELS = {
@@ -273,160 +265,188 @@ def _setting(key, type_, default, label, **kwargs):
 
 
 SETTINGS = (
-    # 搜索
-    _setting("search.ignore", "dir_list", list(SEARCH_IGNORE_DEFAULTS), "跳过的目录",
-             description="一行一个目录名，按名字匹配任意层级；留空则不跳过。",
-             group="搜索", order=10, clean=_clean_dir_list),
-    # 编辑器
-    _setting("editor.font_family", "str", EDITOR_FONT_DEFAULTS["font_family"], "字体",
-             description="跟 CSS 的 font-family 一样，逗号分隔字体名；只影响编辑器，不影响终端。",
-             group="编辑器", section="字体", order=20, max_length=300),
-    _setting("editor.font_size", "float", 14, "字号", description="像素值，任意数字。",
-             group="编辑器", section="字体", order=21,
-             minimum=4, maximum=48, decimals=1, zero_as_default=True),
-    _setting("editor.line_height", "float", 1.6, "行高", description="倍数，例如 1.6。",
-             group="编辑器", section="字体", order=22,
-             minimum=1.0, maximum=3.0, decimals=2, step=0.05),
-    _setting("editor.font_weight", "enum", "normal", "字重",
-             group="编辑器", section="字体", order=23, choices=WEIGHT_LABELS),
-    _setting("editor.letter_spacing", "float", 0, "字间距",
-             description="像素，可为负数；中文与符号挤在一起时加一点。",
-             group="编辑器", section="字体", order=24,
-             minimum=-2, maximum=5, decimals=2, step=0.5),
+    # 界面
     _setting("ui.theme", "enum", "idex", "界面主题",
              description="整套界面主题，白昼与黑夜各用主题对应的界面、代码配色与样式；候选来自已启用的主题插件。",
-             group="编辑器", section="外观", order=29, choices=app_theme_choices,
+             group="界面", section="外观", order=10, choices=app_theme_choices,
              clean=_clean_app_theme),
     _setting("ui.layout", "enum", "default", "界面布局",
              description="整套界面布局，决定顶栏、侧栏、正文与 Dock 如何排布；候选来自已启用的布局插件。",
-             group="编辑器", section="外观", order=30, choices=layout_choices,
+             group="界面", section="外观", order=11, choices=layout_choices,
              clean=_clean_app_layout),
+    _setting("ui.icon_theme", "enum", "icons", "文件图标主题",
+             description="资源管理器与变更面板的图标主题；候选来自已启用的图标插件。",
+             group="界面", section="外观", order=12, choices=icon_theme_choices),
+    _setting("ui.animation.preset", "enum", "standard", "动画方案",
+             description="面板、对话框、提示条与右键菜单都按这一套走。",
+             group="界面", section="动画", order=20, choices=ANIMATION_PRESET_LABELS,
+             renderer="animation-preview"),
+    _setting("ui.animation.speed", "float", 1, "速度", description="0.5 慢一半，2 快一倍。",
+             group="界面", section="动画", order=21, minimum=0.5, maximum=2, decimals=2, step=0.1),
+    _setting("ui.log.line_style", "enum", "default", "时间线线条",
+             description="提交记录里分叉处的连线画法：平滑用曲线收口，默认画直线。",
+             group="界面", section="提交记录", order=30, choices=(("default", "默认"), ("smooth", "平滑"))),
+    _setting("ui.log.line_curve", "int", 16, "圆润程度",
+             description="平滑模式下分叉曲线占用的高度，单位像素；只在平滑时生效。",
+             group="界面", section="提交记录", order=31, minimum=4, maximum=24),
+    # 编辑器
+    _setting("editor.font_family", "str", EDITOR_FONT_DEFAULTS["font_family"], "字体",
+             description="跟 CSS 的 font-family 一样，逗号分隔字体名；只影响编辑器，不影响终端。",
+             group="编辑器", section="字体", order=40, max_length=300),
+    _setting("editor.font_size", "float", 14, "字号", description="像素值，任意数字。",
+             group="编辑器", section="字体", order=41,
+             minimum=4, maximum=48, decimals=1, zero_as_default=True),
+    _setting("editor.line_height", "float", 1.6, "行高", description="倍数，例如 1.6。",
+             group="编辑器", section="字体", order=42,
+             minimum=1.0, maximum=3.0, decimals=2, step=0.05),
+    _setting("editor.font_weight", "enum", "normal", "字重",
+             group="编辑器", section="字体", order=43, choices=WEIGHT_LABELS),
+    _setting("editor.letter_spacing", "float", 0, "字间距",
+             description="像素，可为负数；中文与符号挤在一起时加一点。",
+             group="编辑器", section="字体", order=44,
+             minimum=-2, maximum=5, decimals=2, step=0.5),
     _setting("editor.minimap", "bool", False, "代码地图",
              description="在编辑器右侧显示当前文件的缩略图，点击可快速跳转。",
-             group="编辑器", section="外观", order=31),
+             group="编辑器", section="代码地图", order=50),
     _setting("editor.minimap_opacity", "int", 100, "代码地图背景透明度",
              description="百分比：0 全透明，100 为原来的不透明底色；只在开着代码地图时生效。",
-             group="编辑器", section="外观", order=32,
+             group="编辑器", section="代码地图", order=51,
              minimum=0, maximum=100),
     _setting("editor.minimap_width", "int", 72, "代码地图宽度",
              description="像素：只在开着代码地图时生效。",
-             group="编辑器", section="外观", order=33,
+             group="编辑器", section="代码地图", order=52,
              minimum=40, maximum=200),
     _setting("editor.minimap_text_opacity", "int", 100, "代码地图文字透明度",
              description="百分比：0 完全看不见文字，100 为正常着色；只在开着代码地图时生效。",
-             group="编辑器", section="外观", order=34,
+             group="编辑器", section="代码地图", order=53,
              minimum=0, maximum=100),
     _setting("editor.minimap_row", "int", 3, "代码地图行高",
              description="每行文字压成几像素；越大缩略图越长，只在开着代码地图时生效。",
-             group="编辑器", section="外观", order=35,
+             group="编辑器", section="代码地图", order=54,
              minimum=1, maximum=8),
     _setting("editor.minimap_syntax", "bool", True, "代码地图语法着色",
              description="按编辑器主题给缩略图文字上色；关掉只画单色轮廓。",
-             group="编辑器", section="外观", order=36),
-    _setting("ui.icon_theme", "enum", "icons", "文件图标主题",
-             description="资源管理器与变更面板的图标主题；候选来自已启用的图标插件。",
-             group="编辑器", section="外观", order=37, choices=icon_theme_choices),
-    # 提交记录
-    _setting("log.line_style", "enum", "default", "时间线线条",
-             description="提交记录里分叉处的连线画法：平滑用曲线收口，默认画直线。",
-             group="提交记录", order=38, choices=(("default", "默认"), ("smooth", "平滑"))),
-    _setting("log.line_curve", "int", 16, "圆润程度",
-             description="平滑模式下分叉曲线占用的高度，单位像素；只在平滑时生效。",
-             group="提交记录", order=39, minimum=4, maximum=24),
+             group="编辑器", section="代码地图", order=55),
     # 终端
     _setting("terminal.font_family", "str", TERMINAL_DEFAULTS["font_family"], "字体",
              description="跟 CSS 的 font-family 一样，逗号分隔字体名；留空用应用默认等宽字体。",
-             group="终端", section="字体", order=40, max_length=300),
+             group="终端", section="字体", order=60, max_length=300),
     _setting("terminal.font_size", "float", 14, "字号", description="像素值，任意数字。",
-             group="终端", section="字体", order=41,
+             group="终端", section="字体", order=61,
              minimum=4, maximum=48, decimals=1, zero_as_default=True),
     _setting("terminal.line_height", "float", 1.15, "行高", description="倍数，例如 1.15。",
-             group="终端", section="字体", order=42,
+             group="终端", section="字体", order=62,
              minimum=0.8, maximum=2.0, decimals=2, step=0.05),
     _setting("terminal.font_weight", "enum", "normal", "字重",
-             group="终端", section="字体", order=43, choices=WEIGHT_LABELS),
+             group="终端", section="字体", order=63, choices=WEIGHT_LABELS),
     _setting("terminal.letter_spacing", "float", 0, "字间距",
              description="像素，可为负数；中文与符号挤在一起时加一点。",
-             group="终端", section="字体", order=44,
+             group="终端", section="字体", order=64,
              minimum=-2, maximum=5, decimals=2, step=0.5),
     _setting("terminal.cursor_style", "enum", "block", "光标样式",
-             group="终端", section="光标", order=50, choices=CURSOR_LABELS),
+             group="终端", section="光标", order=70, choices=CURSOR_LABELS),
     _setting("terminal.cursor_blink", "bool", True, "光标闪烁",
-             group="终端", section="光标", order=51),
+             group="终端", section="光标", order=71),
     _setting("terminal.scrollback", "int", 5000, "回滚行数",
              description="终端能往回翻多少行，范围 1000–100000。",
-             group="终端", section="输出", order=60, minimum=1000, maximum=100000),
-    # 动画
-    _setting("animation.preset", "enum", "standard", "动画方案",
-             description="面板、对话框、提示条与右键菜单都按这一套走。",
-             group="动画", order=70, choices=ANIMATION_PRESET_LABELS,
-             renderer="animation-preview"),
-    _setting("animation.speed", "float", 1, "速度", description="0.5 慢一半，2 快一倍。",
-             group="动画", order=71, minimum=0.5, maximum=2, decimals=2, step=0.1),
+             group="终端", section="输出", order=80, minimum=1000, maximum=100000),
     # 顶栏
     *(
         _setting(f"header.metrics.{name}", "bool", True, HEADER_METRIC_LABELS[name],
-                 group="顶栏", section="指标", order=80 + index)
+                 group="顶栏", section="指标", order=90 + index)
         for index, name in enumerate(HEADER_METRICS)
     ),
     *(
         _setting(f"header.runs.{name}", "bool", True, HEADER_RUN_LABELS[name],
                  description="只在顶栏的运行服务菜单里筛选，不影响引擎页签的表格。",
-                 group="顶栏", section="服务类型", order=90 + index)
+                 group="顶栏", section="服务类型", order=100 + index)
         for index, name in enumerate(HEADER_RUN_TYPES)
     ),
     _setting("header.services", "bool", True, "运行服务",
              description="顶栏的运行中服务列表，点开可启动、停止服务。",
-             group="顶栏", section="入口", order=100),
+             group="顶栏", section="入口", order=110),
     _setting("header.theme", "bool", True, "深浅色切换",
              description="顶栏右侧的明暗主题按钮。",
-             group="顶栏", section="入口", order=102),
+             group="顶栏", section="入口", order=111),
     # 资源管理器
-    _setting("watch.enabled", "bool", WATCH_DEFAULTS["watch.enabled"], "自动监听文件变动",
-             description="关闭后不再轮询比对目录，目录树只在重新进入或刷新时读取。",
-             group="资源管理器", section="文件变动", order=103),
-    _setting("watch.interval", "int", WATCH_DEFAULTS["watch.interval"], "监听间隔",
-             description="两次目录快照比对的间隔，单位毫秒；越小越及时，也越耗 CPU。",
-             group="资源管理器", section="文件变动", order=104,
-             minimum=200, maximum=10000, step=100),
-    _setting("watch.max_interval", "int", WATCH_DEFAULTS["watch.max_interval"], "最大退避间隔",
-             description="单轮扫描较慢时按耗时拉长间隔，最多到这个值，单位毫秒；比监听间隔小时按监听间隔算。",
-             group="资源管理器", section="文件变动", order=105,
-             minimum=200, maximum=60000, step=100),
-    _setting("watch.ignore", "dir_list", list(WATCH_DEFAULTS["watch.ignore"]), "忽略的目录",
-             description="一行一个目录名，按名字匹配任意层级；这些目录不参与变动比对，目录树仍可展开查看。",
-             group="资源管理器", section="文件变动", order=106, clean=_clean_dir_list),
-    _setting("watch.max_entries", "int", WATCH_DEFAULTS["watch.max_entries"], "单轮扫描条目上限",
-             description="一轮最多比对的子项数；超过就当作不知道具体位置，让页面整棵展开树重读一次。",
-             group="资源管理器", section="文件变动", order=107,
-             minimum=1000, maximum=200000, step=1000),
-    _setting("watch.max_dirs", "int", WATCH_DEFAULTS["watch.max_dirs"], "最多比对目录层数",
-             description="一个工作区最多登记多少层展开过的目录参与比对；最早登记的层超出后不再自动刷新。",
-             group="资源管理器", section="文件变动", order=108,
-             minimum=100, maximum=20000, step=100),
     _setting("explorer.auto_reveal", "bool", True, "自动定位当前文件",
              description="打开或切换文件时，左侧资源管理器自动展开所在目录并滚动到当前激活的文件；关掉后只高亮，不自动定位。",
-             group="资源管理器", section="导航", order=109),
-    # 查看限制：浏览、搜索、代码索引与差异查看共用的几个阈值。
-    _setting("view.preview_max_kb", "int", VIEW_DEFAULTS["view.preview_max_kb"], "预览文件大小上限",
+             group="资源管理器", section="导航", order=120),
+    _setting("explorer.watch.enabled", "bool", WATCH_DEFAULTS["explorer.watch.enabled"], "自动监听文件变动",
+             description="关闭后不再轮询比对目录，目录树只在重新进入或刷新时读取。",
+             group="资源管理器", section="文件变动", order=130),
+    _setting("explorer.watch.interval", "int", WATCH_DEFAULTS["explorer.watch.interval"], "监听间隔",
+             description="两次目录快照比对的间隔，单位毫秒；越小越及时，也越耗 CPU。",
+             group="资源管理器", section="文件变动", order=131,
+             minimum=200, maximum=10000, step=100),
+    _setting("explorer.watch.max_interval", "int", WATCH_DEFAULTS["explorer.watch.max_interval"], "最大退避间隔",
+             description="单轮扫描较慢时按耗时拉长间隔，最多到这个值，单位毫秒；比监听间隔小时按监听间隔算。",
+             group="资源管理器", section="文件变动", order=132,
+             minimum=200, maximum=60000, step=100),
+    _setting("explorer.watch.ignore", "dir_list", list(WATCH_DEFAULTS["explorer.watch.ignore"]), "忽略的目录",
+             description="一行一个目录名，按名字匹配任意层级；这些目录不参与变动比对，目录树仍可展开查看。",
+             group="资源管理器", section="文件变动", order=133, clean=_clean_dir_list),
+    _setting("explorer.watch.max_entries", "int", WATCH_DEFAULTS["explorer.watch.max_entries"], "单轮扫描条目上限",
+             description="一轮最多比对的子项数；超过就当作不知道具体位置，让页面整棵展开树重读一次。",
+             group="资源管理器", section="文件变动", order=134,
+             minimum=1000, maximum=200000, step=1000),
+    _setting("explorer.watch.max_dirs", "int", WATCH_DEFAULTS["explorer.watch.max_dirs"], "最多比对目录层数",
+             description="一个工作区最多登记多少层展开过的目录参与比对；最早登记的层超出后不再自动刷新。",
+             group="资源管理器", section="文件变动", order=135,
+             minimum=100, maximum=20000, step=100),
+    _setting("explorer.search.ignore", "dir_list", list(SEARCH_IGNORE_DEFAULTS), "跳过的目录",
+             description="一行一个目录名，按名字匹配任意层级；留空则不跳过。",
+             group="资源管理器", section="搜索", order=140, clean=_clean_dir_list),
+    _setting("explorer.view.preview_max_kb", "int", VIEW_DEFAULTS["explorer.view.preview_max_kb"], "预览文件大小上限",
              description="超过这个大小的文件不打开预览，内容搜索与代码索引也跳过，单位 KB。",
-             group="查看限制", order=110,
+             group="资源管理器", section="查看限制", order=150,
              minimum=1, maximum=1024 * 1024, step=16),
-    _setting("view.diff_max_kb", "int", VIEW_DEFAULTS["view.diff_max_kb"], "差异文本上限",
+    _setting("explorer.view.diff_max_kb", "int", VIEW_DEFAULTS["explorer.view.diff_max_kb"], "差异文本上限",
              description="差异与原始版本超过这个长度只显示前面部分，单位 KB。",
-             group="查看限制", order=111,
+             group="资源管理器", section="查看限制", order=151,
              minimum=1, maximum=1024 * 1024, step=64),
-    _setting("view.wide_line", "int", VIEW_DEFAULTS["view.wide_line"], "差异单行长度上限",
+    _setting("explorer.view.wide_line", "int", VIEW_DEFAULTS["explorer.view.wide_line"], "差异单行长度上限",
              description="单行超过这个字符数的文件默认不加载差异，点“加载差异”仍可查看。",
-             group="查看限制", order=112,
+             group="资源管理器", section="查看限制", order=152,
              minimum=1, maximum=1024 * 1024, step=100),
     # 快捷键：整组一个控件，保存时整份校验。
     _setting("shortcuts", "json", dict(SHORTCUT_DEFAULTS), "快捷键",
              description="点一下再按新组合；Esc 取消，Backspace 清除。",
-             group="快捷键", order=120, renderer="shortcuts", clean=_clean_shortcuts),
+             group="快捷键", order=160, renderer="shortcuts", clean=_clean_shortcuts),
 )
-
 SETTINGS_BY_KEY = {item.key: item for item in SETTINGS}
+
+LEGACY_KEYS = {
+    "search.ignore": "explorer.search.ignore",
+    "watch.enabled": "explorer.watch.enabled",
+    "watch.interval": "explorer.watch.interval",
+    "watch.max_interval": "explorer.watch.max_interval",
+    "watch.ignore": "explorer.watch.ignore",
+    "watch.max_entries": "explorer.watch.max_entries",
+    "watch.max_dirs": "explorer.watch.max_dirs",
+    "view.preview_max_kb": "explorer.view.preview_max_kb",
+    "view.diff_max_kb": "explorer.view.diff_max_kb",
+    "view.wide_line": "explorer.view.wide_line",
+    "animation.preset": "ui.animation.preset",
+    "animation.speed": "ui.animation.speed",
+    "log.line_style": "ui.log.line_style",
+    "log.line_curve": "ui.log.line_curve",
+}
+
+
+def migrate_stored(stored):
+    """旧键搬到新键；新键已经存在时以新键为准，旧键不再保留。"""
+    if not isinstance(stored, dict):
+        return {}
+    out = {}
+    for key, value in stored.items():
+        mapped = LEGACY_KEYS.get(key)
+        if mapped:
+            if mapped not in stored and mapped not in out:
+                out[mapped] = value
+            continue
+        out[key] = value
+    return out
 
 
 def _copy(value):
@@ -503,7 +523,7 @@ def clean_extension_value(value):
 
 def values_flat(document):
     """从存储取出扁平值：登记过的键一个不少，缺的与写坏的都按默认；插件键原样带回。"""
-    stored = _stored(document)
+    stored = migrate_stored(_stored(document))
     out = {}
     for setting in SETTINGS:
         raw = stored.get(setting.key)

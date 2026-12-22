@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-17 00:00:00
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\src\idex\web\routes_browse.py
 # @Description: 浏览目录的网页接口：目录树、取文件、下载、搜索与增删改。
 
@@ -29,8 +29,7 @@ from extension_host import EXTENSION_HOST
 from file_watch import FILE_WATCH
 from search import browse_search
 from server_common import inside, view_options
-
-SEARCH_IGNORE_DEFAULTS = (".git", ".svn", ".hg", "node_modules", "__pycache__", "dist", "build", "target")
+from settings_schema import SEARCH_IGNORE_DEFAULTS
 # 每个工作区最近一次搜索的代次；新请求换了代，旧的那个扫到一半就停。
 SEARCH_TOKENS = {}
 # 大目录打包可能很久，给个上限；超时当失败回给页面。
@@ -380,7 +379,7 @@ class BrowseRoutes:
         text = (query.get("q") or [""])[0]
         mode = (query.get("mode") or ["name"])[0]
         ignore = (
-            self.settings.values().get("search.ignore") or []
+            self.settings.values().get("explorer.search.ignore") or []
             if self.settings is not None
             else list(SEARCH_IGNORE_DEFAULTS)
         )
@@ -400,7 +399,7 @@ class BrowseRoutes:
     def _files(self, query):
         ws = self._ws(query)
         ignore = (
-            self.settings.values().get("search.ignore") or []
+            self.settings.values().get("explorer.search.ignore") or []
             if self.settings is not None
             else list(SEARCH_IGNORE_DEFAULTS)
         )

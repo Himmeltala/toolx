@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \lib\exts\idex\workbench-layout-ext\src\Layout.vue
  * @Description: 工作台布局：左侧工作副本、中间正文与右侧内嵌 Dock。
 -->
@@ -71,7 +71,6 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 12px 10px 4px;
 }
 .workbench-dock {
   flex: 0 0 auto;
@@ -82,7 +81,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border-left: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   background: rgb(var(--v-theme-surface));
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.045);
   transition: width var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
 .workbench-dock.open {

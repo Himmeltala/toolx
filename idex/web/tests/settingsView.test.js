@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-28 10:50:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-22 21:25:36
  * @FilePath: \idex\web\tests\settingsView.test.js
  * @Description: 设置弹窗视图逻辑的回归测试：搜索、只看已修改与分组。
 */
@@ -22,7 +22,7 @@ import { runTypeVisible } from '../src/features/settings/lib/runTypes.js'
 const SCHEMA = [
   { key: 'terminal.font_size', label: '字号', description: '像素值', group: '终端', section: '字体' },
   { key: 'terminal.line_height', label: '行高', description: '倍数', group: '终端', section: '字体' },
-  { key: 'editor.minimap', label: '代码地图', description: '', group: '编辑器', section: '外观' },
+  { key: 'editor.minimap', label: '代码地图', description: '', group: '编辑器', section: '代码地图' },
   { key: 'header.metrics.cpu', label: 'CPU', description: '', group: '顶栏', section: '指标' },
 ]
 

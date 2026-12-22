@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \lib\exts\idex\focus-layout-ext\src\Layout.vue
  * @Description: 专注布局：正文在左，工作副本栏右置，浮动 Dock。
 -->
@@ -48,7 +48,6 @@ defineProps({
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 4px 10px 12px;
 }
 .focus-side {
   flex: 0 0 auto;

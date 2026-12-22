@@ -2,7 +2,7 @@
 # @Author: Himmeltala
 # @Date: 2026-12-06 14:40:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-06 14:40:00
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\tests\test_browse_info.py
 # @Description: 文件信息里的换行风格：LF 与 CRLF 各报各的，内容本身不被改写。
 
@@ -42,9 +42,9 @@ class BrowseFileInfoTest(unittest.TestCase):
         class FakeSettings:
             def values(self):
                 return {
-                    "view.preview_max_kb": 16,
-                    "view.diff_max_kb": 32,
-                    "view.wide_line": 400,
+                    "explorer.view.preview_max_kb": 16,
+                    "explorer.view.diff_max_kb": 32,
+                    "explorer.view.wide_line": 400,
                 }
 
         self.assertEqual(

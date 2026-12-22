@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 21:19:21
  * @FilePath: \idex\web\src\features\shell\components\SidebarBlock.vue
  * @Description: 工作副本侧栏积木：展开收起、拖动改宽与工作副本列表操作。
 -->
@@ -11,7 +11,7 @@
     ref="rootRef"
     class="sidebar-block"
     :class="{ folded: !shell.sideOpen, 'handle-left': handleSide === 'left', resizing }"
-    :style="{ width: shell.sideOpen ? `${sideWidth + HANDLE_WIDTH}px` : '0px' }"
+    :style="{ width: shell.sideOpen ? `${sideWidth}px` : '0px' }"
   >
     <aside class="side">
       <WorkspaceList
@@ -61,10 +61,8 @@ import { useShellStore } from '../../../stores/shell'
 import { useWorkspacesStore } from '../../../stores/workspaces'
 import { useSidebarResize } from '../composables/useSidebarResize.js'
 
-// 与 SplitHandle 的宽度一致；侧栏宽度之外再把拖动条算进去。
-const HANDLE_WIDTH = 7
 const wsTexts = {
-  headTitle: '工作副本',
+  headTitle: '',
   empty: '还没有添加过工作副本',
   forgetTitle: '移出列表',
   addTitle: '添加工作副本',
@@ -144,7 +142,7 @@ function notice(event) {
   display: flex;
   height: 100%;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   transition: width 0.18s ease, opacity 0.14s ease;
 }
 .sidebar-block.resizing {
@@ -154,8 +152,20 @@ function notice(event) {
   opacity: 0;
   pointer-events: none;
 }
-.sidebar-block.handle-left .handle {
-  order: -1;
+.sidebar-block :deep(.handle) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  z-index: 3;
+  width: 7px;
+  transform: translateX(-3px);
+}
+.sidebar-block.handle-left :deep(.handle) {
+  left: 0;
+}
+.sidebar-block :deep(.handle.x::after) {
+  left: 3px;
 }
 .side {
   flex: 1 1 auto;

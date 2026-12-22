@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-26 10:26:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-22 21:17:08
  * @FilePath: \idex\web\src\features\terminal\components\TerminalGroups.vue
  * @Description: Dock 与独立窗口标题栏的终端导航：每个终端组后面跟它自己的终端，整行横向滚动。
 -->
@@ -27,7 +27,8 @@
           @click="selectGroup(row.groupId)"
           @contextmenu.prevent.stop="openGroupMenu(row, $event)"
         >
-          {{ row.name }}
+          <v-icon size="14" class="group-icon">mdi-folder-outline</v-icon>
+          <span class="group-name">{{ row.name }}</span>
           <span class="count">{{ row.count }}</span>
         </button>
         <button
@@ -485,6 +486,7 @@ async function closeTerminal() {
 .nav {
   flex: 1 1 auto;
   min-width: 0;
+  align-self: stretch;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -504,9 +506,9 @@ async function closeTerminal() {
 .groups {
   flex: 1 1 auto;
   min-width: 0;
+  height: 100%;
   display: flex;
-  align-items: center;
-  gap: 2px;
+  align-items: stretch;
   overflow-x: auto;
   overflow-y: hidden;
   white-space: nowrap;
@@ -518,24 +520,22 @@ async function closeTerminal() {
 .group-block {
   position: relative;
   flex: 0 0 auto;
+  height: 100%;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 2px;
-  border-radius: 6px;
-  transition:
-    box-shadow var(--toolx-anim-dur-fast) var(--toolx-anim-ease),
-    opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
+  gap: 4px;
+  padding: 0 10px;
+  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
 }
-.group-block + .group-block {
-  margin-left: 14px;
+.group-block:first-child {
+  padding-left: 4px;
 }
 .group-block + .group-block::before {
   content: '';
   position: absolute;
-  left: -8px;
-  top: 4px;
-  bottom: 4px;
+  left: 0;
+  top: 0;
+  bottom: 0;
   width: 1px;
   background: rgba(var(--v-theme-on-surface), 0.16);
 }
@@ -549,19 +549,20 @@ async function closeTerminal() {
   box-shadow: inset -2px 0 0 rgb(var(--v-theme-primary));
 }
 .group {
+  position: relative;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 8px;
+  gap: 5px;
+  height: 100%;
+  padding: 0 4px;
   border: 0;
-  border-radius: 6px;
-  background: rgba(var(--v-theme-on-surface), 0.06);
+  border-radius: 0;
+  background: transparent;
   color: rgb(var(--v-theme-on-surface));
   font: inherit;
-  font-size: 0.74rem;
-  font-weight: 600;
+  font-size: 0.76rem;
+  font-weight: 700;
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
@@ -570,13 +571,40 @@ async function closeTerminal() {
 .group:active {
   cursor: grabbing;
 }
+.group-icon {
+  flex: 0 0 auto;
+  opacity: 0.55;
+}
+.group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .group.active {
-  background: rgba(var(--v-theme-primary), 0.14);
   color: rgb(var(--v-theme-primary));
 }
+.group.active .group-icon {
+  opacity: 0.85;
+}
+.group.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgb(var(--v-theme-primary));
+}
 .count {
-  font-weight: 400;
-  opacity: 0.7;
+  flex: 0 0 auto;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: rgb(var(--v-theme-on-surface-variant));
+  opacity: 0.8;
+}
+.group.active .count {
+  color: inherit;
 }
 .term {
   flex: 0 0 auto;

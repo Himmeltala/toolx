@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-12-12 00:00:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-17 00:00:00
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\src\idex\web\file_watch.py
 # @Description: 浏览页的文件系统推送：按设置轮询比对展开目录的快照，直接给变动路径，不占内核 watch。
 
@@ -30,15 +30,15 @@ def _options(settings):
     def pick(key):
         return values.get(key, WATCH_DEFAULTS[key])
 
-    interval = pick("watch.interval") / 1000.0
-    max_interval = pick("watch.max_interval") / 1000.0
+    interval = pick("explorer.watch.interval") / 1000.0
+    max_interval = pick("explorer.watch.max_interval") / 1000.0
     return {
-        "enabled": bool(pick("watch.enabled")),
+        "enabled": bool(pick("explorer.watch.enabled")),
         "interval": interval,
         "max_interval": max(interval, max_interval),
-        "max_entries": pick("watch.max_entries"),
-        "max_dirs": pick("watch.max_dirs"),
-        "ignore": tuple(pick("watch.ignore")),
+        "max_entries": pick("explorer.watch.max_entries"),
+        "max_dirs": pick("explorer.watch.max_dirs"),
+        "ignore": tuple(pick("explorer.watch.ignore")),
     }
 
 

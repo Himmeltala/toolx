@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \lib\exts\idex\floating-dock-layout-ext\src\Layout.vue
  * @Description: 浮窗布局：Dock 以圆角浮窗停在右下角。
 -->
@@ -72,7 +72,6 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 12px 10px 4px;
 }
 .floating-dock {
   position: absolute;

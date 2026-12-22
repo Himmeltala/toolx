@@ -2,7 +2,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-22 20:56:49
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\tests\test_git.py
 # @Description: idex 回归：临时 Git 仓库上的状态解析、差异、日志与网页接口。
 
@@ -1458,17 +1458,17 @@ class SearchSettings(unittest.TestCase):
         path = self.base / "settings.json"
         store = gitmod.Settings(str(path))
         values = store.values()
-        self.assertEqual(values["search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
+        self.assertEqual(values["explorer.search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
         self.assertEqual(values["ui.theme"], "idex")
         self.assertFalse(values["editor.minimap"])
 
         # 只收目录名：去空白、去重，带路径分隔符的丢掉。
-        store.update({"values": {"search.ignore": [" node_modules ", "node_modules", "/etc", "dist/", "", ".."]}})
-        self.assertEqual(gitmod.Settings(str(path)).values()["search.ignore"], ["node_modules"])
+        store.update({"values": {"explorer.search.ignore": [" node_modules ", "node_modules", "/etc", "dist/", "", ".."]}})
+        self.assertEqual(gitmod.Settings(str(path)).values()["explorer.search.ignore"], ["node_modules"])
 
         # 存一份空名单就是不跳过任何目录，不会退回默认。
-        store.update({"values": {"search.ignore": []}})
-        self.assertEqual(gitmod.Settings(str(path)).values()["search.ignore"], [])
+        store.update({"values": {"explorer.search.ignore": []}})
+        self.assertEqual(gitmod.Settings(str(path)).values()["explorer.search.ignore"], [])
 
         # 编辑器设置按字段更新，没提到的字段不动；非法界面主题回 idex。
         store.update({"values": {"ui.theme": "idex", "editor.minimap": True}})
@@ -1478,6 +1478,35 @@ class SearchSettings(unittest.TestCase):
         again.update({"values": {"ui.theme": "不存在"}})
         self.assertEqual(gitmod.Settings(str(path)).values()["ui.theme"], "idex")
         self.assertTrue(gitmod.Settings(str(path)).values()["editor.minimap"])
+
+    def test_legacy_setting_keys_migrate_to_new_names(self):
+        path = self.base / "settings.json"
+        path.write_text(json.dumps({
+            "version": 2,
+            "values": {
+                "search.ignore": ["vendor"],
+                "watch.enabled": False,
+                "view.preview_max_kb": 16,
+                "animation.preset": "spring",
+                "log.line_style": "smooth",
+                "header.recent": False,
+            },
+        }), "utf-8")
+        store = gitmod.Settings(str(path))
+        got = store.values()
+        self.assertEqual(got["explorer.search.ignore"], ["vendor"])
+        self.assertFalse(got["explorer.watch.enabled"])
+        self.assertEqual(got["explorer.view.preview_max_kb"], 16)
+        self.assertEqual(got["ui.animation.preset"], "spring")
+        self.assertEqual(got["ui.log.line_style"], "smooth")
+        self.assertNotIn("search.ignore", got)
+
+        # 保存时把旧键清掉，只留新键与已知键。
+        store.update({"values": {"explorer.auto_reveal": False}})
+        stored = json.loads(path.read_text("utf-8"))["values"]
+        self.assertEqual(stored["explorer.search.ignore"], ["vendor"])
+        self.assertNotIn("search.ignore", stored)
+        self.assertNotIn("header.recent", stored)
 
     def test_extension_settings_persist_and_unknown_keys_rejected(self):
         path = self.base / "settings.json"
@@ -1567,52 +1596,52 @@ class SearchSettings(unittest.TestCase):
         path = self.base / "settings.json"
         store = gitmod.Settings(str(path))
         got = store.values()
-        self.assertTrue(got["watch.enabled"])
-        self.assertEqual(got["watch.interval"], 1000)
-        self.assertEqual(got["watch.max_interval"], 5000)
-        self.assertEqual(got["watch.ignore"], list(gitmod.WATCH_DEFAULTS["watch.ignore"]))
-        self.assertEqual(got["watch.max_entries"], 20000)
-        self.assertEqual(got["watch.max_dirs"], 2000)
+        self.assertTrue(got["explorer.watch.enabled"])
+        self.assertEqual(got["explorer.watch.interval"], 1000)
+        self.assertEqual(got["explorer.watch.max_interval"], 5000)
+        self.assertEqual(got["explorer.watch.ignore"], list(gitmod.WATCH_DEFAULTS["explorer.watch.ignore"]))
+        self.assertEqual(got["explorer.watch.max_entries"], 20000)
+        self.assertEqual(got["explorer.watch.max_dirs"], 2000)
 
         # 频率越界钳位，忽略名单按目录名清洗。
         store.update({"values": {
-            "watch.enabled": False,
-            "watch.interval": 10,
-            "watch.max_interval": 999999,
-            "watch.ignore": [" dist ", "dist", "a/b", ""],
-            "watch.max_entries": 1,
-            "watch.max_dirs": 999999,
+            "explorer.watch.enabled": False,
+            "explorer.watch.interval": 10,
+            "explorer.watch.max_interval": 999999,
+            "explorer.watch.ignore": [" dist ", "dist", "a/b", ""],
+            "explorer.watch.max_entries": 1,
+            "explorer.watch.max_dirs": 999999,
         }})
         got = gitmod.Settings(str(path)).values()
-        self.assertFalse(got["watch.enabled"])
-        self.assertEqual(got["watch.interval"], 200)
-        self.assertEqual(got["watch.max_interval"], 60000)
-        self.assertEqual(got["watch.ignore"], ["dist"])
-        self.assertEqual(got["watch.max_entries"], 1000)
-        self.assertEqual(got["watch.max_dirs"], 20000)
+        self.assertFalse(got["explorer.watch.enabled"])
+        self.assertEqual(got["explorer.watch.interval"], 200)
+        self.assertEqual(got["explorer.watch.max_interval"], 60000)
+        self.assertEqual(got["explorer.watch.ignore"], ["dist"])
+        self.assertEqual(got["explorer.watch.max_entries"], 1000)
+        self.assertEqual(got["explorer.watch.max_dirs"], 20000)
 
         # 其余设置不受影响。
-        self.assertEqual(got["search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
+        self.assertEqual(got["explorer.search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
 
     def test_animation_settings_defaults_and_clamp(self):
         path = self.base / "settings.json"
         store = gitmod.Settings(str(path))
         got = store.values()
-        self.assertEqual(got["animation.preset"], "standard")
-        self.assertEqual(got["animation.speed"], 1)
+        self.assertEqual(got["ui.animation.preset"], "standard")
+        self.assertEqual(got["ui.animation.speed"], 1)
 
-        store.update({"values": {"animation.preset": "spring", "animation.speed": 1.5}})
+        store.update({"values": {"ui.animation.preset": "spring", "ui.animation.speed": 1.5}})
         got = gitmod.Settings(str(path)).values()
-        self.assertEqual(got["animation.preset"], "spring")
-        self.assertEqual(got["animation.speed"], 1.5)
+        self.assertEqual(got["ui.animation.preset"], "spring")
+        self.assertEqual(got["ui.animation.speed"], 1.5)
 
         # 未知预设退回标准，速度越界钳位。
-        store.update({"values": {"animation.preset": "乱填", "animation.speed": 9}})
+        store.update({"values": {"ui.animation.preset": "乱填", "ui.animation.speed": 9}})
         got = gitmod.Settings(str(path)).values()
-        self.assertEqual(got["animation.preset"], "standard")
-        self.assertEqual(got["animation.speed"], 2)
-        store.update({"values": {"animation.speed": 0.1}})
-        self.assertEqual(gitmod.Settings(str(path)).values()["animation.speed"], 0.5)
+        self.assertEqual(got["ui.animation.preset"], "standard")
+        self.assertEqual(got["ui.animation.speed"], 2)
+        store.update({"values": {"ui.animation.speed": 0.1}})
+        self.assertEqual(gitmod.Settings(str(path)).values()["ui.animation.speed"], 0.5)
 
     def test_header_settings_and_booleans(self):
         path = self.base / "settings.json"
@@ -1696,7 +1725,7 @@ class SearchSettingsApi(unittest.TestCase):
     def test_settings_roundtrip_and_search(self):
         code, data = self.call("/settings")
         self.assertEqual(code, 200, data)
-        self.assertEqual(data["values"]["search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
+        self.assertEqual(data["values"]["explorer.search.ignore"], list(gitmod.SEARCH_IGNORE_DEFAULTS))
         self.assertEqual(data["defaults"]["ui.theme"], "idex")
         self.assertFalse(data["defaults"]["editor.minimap"])
 
@@ -1704,9 +1733,9 @@ class SearchSettingsApi(unittest.TestCase):
         self.assertEqual(code, 200, data)
         self.assertEqual([m["path"] for m in data["matches"]], ["vendor/x.txt"])
 
-        code, data = self.call("/settings", {"values": {"search.ignore": ["vendor"]}})
+        code, data = self.call("/settings", {"values": {"explorer.search.ignore": ["vendor"]}})
         self.assertEqual(code, 200, data)
-        self.assertEqual(data["values"]["search.ignore"], ["vendor"])
+        self.assertEqual(data["values"]["explorer.search.ignore"], ["vendor"])
 
         code, data = self.call("/search?ws=%s&q=x.txt&mode=name" % self.ws)
         self.assertEqual(code, 200, data)
@@ -1714,9 +1743,9 @@ class SearchSettingsApi(unittest.TestCase):
 
         # 带斜杠的、重复的都清掉。
         code, data = self.call(
-            "/settings", {"values": {"search.ignore": [" /tmp ", "dist", "node_modules", "dist"]}}
+            "/settings", {"values": {"explorer.search.ignore": [" /tmp ", "dist", "node_modules", "dist"]}}
         )
-        self.assertEqual(data["values"]["search.ignore"], ["dist", "node_modules"])
+        self.assertEqual(data["values"]["explorer.search.ignore"], ["dist", "node_modules"])
 
         # 编辑器设置与服务端持久化；只改提到的键，其余保留。
         code, data = self.call(
@@ -1725,7 +1754,7 @@ class SearchSettingsApi(unittest.TestCase):
         self.assertEqual(code, 200, data)
         self.assertEqual(data["values"]["editor.minimap_width"], 90)
         self.assertTrue(data["values"]["editor.minimap"])
-        code, data = self.call("/settings", {"values": {"search.ignore": ["vendor"]}})
+        code, data = self.call("/settings", {"values": {"explorer.search.ignore": ["vendor"]}})
         self.assertEqual(data["values"]["editor.minimap_width"], 90)
         self.assertTrue(data["values"]["editor.minimap"])
         code, data = self.call("/settings")
@@ -1735,20 +1764,20 @@ class SearchSettingsApi(unittest.TestCase):
         (self.repo / "big.txt").write_text("x" * 2000, "utf-8")
         code, data = self.call("/file?ws=%s&path=big.txt" % self.ws)
         self.assertEqual(code, 200, data)
-        code, data = self.call("/settings", {"values": {"view.preview_max_kb": 1}})
+        code, data = self.call("/settings", {"values": {"explorer.view.preview_max_kb": 1}})
         self.assertEqual(code, 200, data)
-        self.assertEqual(data["values"]["view.preview_max_kb"], 1)
+        self.assertEqual(data["values"]["explorer.view.preview_max_kb"], 1)
         code, data = self.call("/file?ws=%s&path=big.txt" % self.ws)
         self.assertEqual(code, 413, data)
-        code, data = self.call("/settings", {"values": {"view.preview_max_kb": 4}})
+        code, data = self.call("/settings", {"values": {"explorer.view.preview_max_kb": 4}})
         self.assertEqual(code, 200, data)
         code, data = self.call("/file?ws=%s&path=big.txt" % self.ws)
         self.assertEqual(code, 200, data)
         self.assertEqual(data["text"], "x" * 2000)
         # 越界值按范围收。
-        code, data = self.call("/settings", {"values": {"view.wide_line": 0}})
+        code, data = self.call("/settings", {"values": {"explorer.view.wide_line": 0}})
         self.assertEqual(code, 200, data)
-        self.assertEqual(data["values"]["view.wide_line"], 1)
+        self.assertEqual(data["values"]["explorer.view.wide_line"], 1)
 
     def test_settings_values_patch(self):
         code, data = self.call("/settings")

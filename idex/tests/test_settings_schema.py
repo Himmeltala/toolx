@@ -2,7 +2,7 @@
 # @Author: Himmeltala
 # @Date: 2026-12-06 01:00:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-06 01:00:00
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\tests\test_settings_schema.py
 # @Description: 设置登记表：候选由函数给出的枚举项也要能校验保存值。
 
@@ -13,10 +13,22 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src" / "idex" / "web"))
 
-from settings_schema import SETTINGS_BY_KEY, Setting, clean_value
+from settings_schema import SETTINGS, SETTINGS_BY_KEY, Setting, clean_value
 
 
 class SettingsSchemaTest(unittest.TestCase):
+    def test_system_groups_use_matching_key_namespaces(self):
+        groups = {}
+        for row in SETTINGS:
+            groups.setdefault(row.group, set()).add(row.key.split(".")[0])
+        self.assertEqual(list(groups), ["界面", "编辑器", "终端", "顶栏", "资源管理器", "快捷键"])
+        self.assertEqual(groups["界面"], {"ui"})
+        self.assertEqual(groups["编辑器"], {"editor"})
+        self.assertEqual(groups["终端"], {"terminal"})
+        self.assertEqual(groups["顶栏"], {"header"})
+        self.assertEqual(groups["资源管理器"], {"explorer"})
+        self.assertEqual(groups["快捷键"], {"shortcuts"})
+
     def test_enum_choices_can_be_callable(self):
         setting = Setting(
             key="demo",
@@ -52,30 +64,32 @@ class SettingsSchemaTest(unittest.TestCase):
 
     def test_view_settings_are_registered(self):
         expected = {
-            "view.preview_max_kb": 512,
-            "view.diff_max_kb": 2048,
-            "view.wide_line": 2000,
+            "explorer.view.preview_max_kb": 512,
+            "explorer.view.diff_max_kb": 2048,
+            "explorer.view.wide_line": 2000,
         }
         for key, default in expected.items():
             row = SETTINGS_BY_KEY[key]
             self.assertEqual(row.type, "int")
             self.assertEqual(row.default, default)
-            self.assertEqual(row.group, "查看限制")
+            self.assertEqual(row.group, "资源管理器")
+            self.assertEqual(row.section, "查看限制")
 
     def test_watch_settings_are_registered(self):
         expected = {
-            "watch.enabled": ("bool", True),
-            "watch.interval": ("int", 1000),
-            "watch.max_interval": ("int", 5000),
-            "watch.ignore": ("dir_list", ["node_modules", "__pycache__", "dist", "build", "target"]),
-            "watch.max_entries": ("int", 20000),
-            "watch.max_dirs": ("int", 2000),
+            "explorer.watch.enabled": ("bool", True),
+            "explorer.watch.interval": ("int", 1000),
+            "explorer.watch.max_interval": ("int", 5000),
+            "explorer.watch.ignore": ("dir_list", ["node_modules", "__pycache__", "dist", "build", "target"]),
+            "explorer.watch.max_entries": ("int", 20000),
+            "explorer.watch.max_dirs": ("int", 2000),
         }
         for key, (kind, default) in expected.items():
             row = SETTINGS_BY_KEY[key]
             self.assertEqual(row.type, kind)
             self.assertEqual(row.default, default)
             self.assertEqual(row.group, "资源管理器")
+            self.assertEqual(row.section, "文件变动")
 
 
 if __name__ == "__main__":

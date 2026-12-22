@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \lib\exts\idex\left-dock-layout-ext\src\Layout.vue
  * @Description: 左侧面板布局：左侧活动栏展开 Dock 视图。
 -->
@@ -84,6 +84,5 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 12px 10px 4px;
 }
 </style>

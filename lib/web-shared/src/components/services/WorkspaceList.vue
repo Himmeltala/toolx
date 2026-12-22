@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-11 18:40:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-14 00:00:00
+ * @LastEditTime: 2026-12-22 21:19:21
  * @FilePath: \lib\web-shared\src\components\services\WorkspaceList.vue
  * @Description: 
 -->
@@ -10,7 +10,7 @@
 <template>
   <div class="list" @contextmenu.prevent.stop="blankMenu">
     <div class="head">
-      <span class="head-title">{{ labels.headTitle }}</span>
+      <span v-if="labels.headTitle" class="head-title">{{ labels.headTitle }}</span>
       <div class="head-actions">
         <v-btn
           v-if="groupCount"
@@ -923,6 +923,7 @@ function drop() {
   display: flex;
   align-items: center;
   gap: 2px;
+  margin-left: auto;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);

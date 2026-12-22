@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-22 21:25:36
 # @FilePath: \idex\src\idex\web\lsp\protocol.py
 # @Description: LSP 的帧与结果换算：Content-Length 帧、URI、位置、诊断、符号与文本编辑。
 
@@ -347,7 +347,7 @@ def apply_workspace_edit(root, plan, max_file=None):
     from fileio import copy_file_metadata
 
     if max_file is None:
-        max_file = VIEW_DEFAULTS["view.preview_max_kb"] * 1024
+        max_file = VIEW_DEFAULTS["explorer.view.preview_max_kb"] * 1024
     prepared = []
     summary = []
     for item in plan:

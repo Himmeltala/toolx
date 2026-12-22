@@ -2,13 +2,14 @@
  * @Author: Himmeltala
  * @Date: 2026-11-20 01:25:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \idex\web\tests\syncView.test.js
  * @Description: 同步页的提交门槛、分支下拉与确认文案。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  clipBranchLabel,
   commitDisabledOf,
   committableOf,
   confirmTextOf,
@@ -91,6 +92,13 @@ test('切换分支的参数用本地分支名，远端全名只当起点', () =>
   // 什么都没选就别发请求。
   assert.equal(gitCheckoutBodyOf(branches, '', ''), null)
   assert.equal(gitCheckoutBodyOf(branches, 'local:none', ''), null)
+})
+
+test('分支与版本号过长时只留前三个字符加省略号', () => {
+  assert.equal(clipBranchLabel('feature/V1.1.0-aqsj'), 'fea…')
+  assert.equal(clipBranchLabel('r123456'), 'r12…')
+  assert.equal(clipBranchLabel('dev'), 'dev')
+  assert.equal(clipBranchLabel(''), '')
 })
 
 test('标题与确认文案按动作给', () => {

@@ -2,11 +2,19 @@
  * @Author: Himmeltala
  * @Date: 2026-11-20 01:20:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-24 21:41:59
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \idex\web\src\features\sync\lib\syncView.js
  * @Description: 同步页的提交门槛、分支下拉与确认文案，纯函数。
  */
 import { statusOf } from '../../../utils/format.js'
+
+export const BRANCH_LABEL_KEEP = 3
+
+export function clipBranchLabel(text) {
+  const value = String(text || '')
+  if (value.length <= BRANCH_LABEL_KEEP) return value
+  return `${value.slice(0, BRANCH_LABEL_KEEP)}…`
+}
 
 // 有暂存区时未纳管文件可以暂存后提交；没有暂存区时未纳管、缺失与冲突都不能提交。
 export function blockedItemsOf(caps) {

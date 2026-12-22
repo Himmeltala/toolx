@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-21 00:00:00
+ * @LastEditTime: 2026-12-22 21:16:09
  * @FilePath: \lib\exts\idex\bottom-dock-layout-ext\src\Layout.vue
  * @Description: 底部面板布局：左侧工作副本、上方正文与底部内嵌 Dock。
 -->
@@ -72,7 +72,6 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 12px 8px 4px;
 }
 .bottom-tray {
   flex: 0 0 auto;
@@ -80,7 +79,6 @@ onBeforeUnmount(() => {
   display: flex;
   border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.045);
 }
 .bottom-tray :deep(.dock-inline) {
   width: 100%;
