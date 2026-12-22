@@ -255,10 +255,8 @@ def make_entry(root, rel, name, kind):
     return {"path": join_rel(parent_rel, name), "name": name, "type": kind}
 
 
-# 上传按块从连接里读，边收边写，多大都不占内存。
+# 上传按块从连接里读，边收边写，多大都不占内存；单个文件不设大小上限。
 UPLOAD_CHUNK = 64 * 1024
-# 单个文件上传上限；超过直接拒绝，别把磁盘写满。
-UPLOAD_MAX = 512 * 1024 * 1024
 
 
 def _owner_name(uid):
@@ -319,8 +317,10 @@ def save_upload(root, rel, name, stream, length, overwrite=False):
         raise ApiError(409, "已经有同名的文件或目录：%s" % name)
     if length <= 0:
         raise ApiError(400, "上传内容为空")
-    if length > UPLOAD_MAX:
-        raise ApiError(413, "文件太大：%d MB，上限 %d MB" % (length // (1024 * 1024), UPLOAD_MAX // (1024 * 1024)))
+    # 大小不限；只在目标盘真放不下时才拒绝——写满盘会把这台机器上的别的东西一起拖死。
+    free = shutil.disk_usage(parent).free
+    if length > free:
+        raise ApiError(413, "目标盘放不下：%s，只剩 %d MB" % (join_rel(parent_rel, name), free // (1024 * 1024)))
     try:
         total = write_stream_atomic(
             target,

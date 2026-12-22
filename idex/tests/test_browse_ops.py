@@ -132,13 +132,29 @@ class PlainDirOps(unittest.TestCase):
         self.assertEqual(status, 200, data)
         self.assertEqual((self.root / "existing.txt").read_text("utf-8"), "new")
 
-    def test_upload_rejects_oversize_before_writing(self):
-        from browse_fs import UPLOAD_MAX, save_upload
+    def test_upload_has_no_size_cap(self):
+        # 曾经有 512 MB 的硬上限，现在不设；超过旧上限的长度照样往下读，
+        # 只会因为流里没那么多字节而中断，不再被大小挡回来。
+        from browse_fs import save_upload
         import io
 
         with self.assertRaises(web.ApiError) as caught:
-            save_upload(str(self.root), "", "big.bin", io.BytesIO(b"x"), UPLOAD_MAX + 1)
+            save_upload(str(self.root), "", "big.bin", io.BytesIO(b""), 600 * 1024 * 1024)
+        self.assertEqual(caught.exception.status, 400)
+        self.assertIn("上传中断", caught.exception.message)
+        self.assertFalse((self.root / "big.bin").exists())
+
+    def test_upload_rejects_when_disk_cannot_hold_file(self):
+        # 唯一的拦截条件换成"目标盘放不下"，避免把盘写满。
+        from browse_fs import save_upload
+        import io
+        from unittest import mock
+
+        with mock.patch("browse_fs.shutil.disk_usage", return_value=mock.Mock(free=1024)):
+            with self.assertRaises(web.ApiError) as caught:
+                save_upload(str(self.root), "", "big.bin", io.BytesIO(b"x"), 4096)
         self.assertEqual(caught.exception.status, 413)
+        self.assertIn("放不下", caught.exception.message)
         self.assertFalse((self.root / "big.bin").exists())
 
     def test_upload_rejects_empty_and_bad_names(self):
