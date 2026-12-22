@@ -20,6 +20,7 @@ from git_query import (
     git_remotes,
     git_stage_args,
     git_unstage_args,
+    strip_prefix,
     git_upstream,
     parse_git_status,
 )
@@ -94,8 +95,59 @@ def git_push(root, set_upstream=False):
     return git_op(root, git_push_args(root, set_upstream), "push")
 
 
+def git_local_name_of(root, ref):
+    """远端跟踪分支全名对应的本地分支名：origin/feature/x 对应 feature/x；不是远端跟踪分支返回空串。"""
+    if "/" not in ref:
+        return ""
+    rc, _, _ = git(["rev-parse", "--verify", "--quiet", "refs/remotes/" + ref], cwd=root)
+    return ref.split("/", 1)[1] if rc == 0 else ""
+
+
+def git_switch_blockers(root, target):
+    """切到 target 会被 git 挡下来的路径：工作区有未提交改动，target 上这个路径的内容又和 HEAD 不同。"""
+    if not git_head(root)[0]:
+        return []
+    rc, out, _ = git(["status", "--porcelain", "-z", "-uall", "--", "."], cwd=root)
+    if rc != 0:
+        return []
+    files, _ = parse_git_status(out, git_prefix(root))
+    # 合并、变基还没走完时，git 自己会说清楚卡在哪，这里不抢着把话改成「改动会被覆盖」。
+    if any(item["item"] == "conflicted" for item in files):
+        return []
+    dirty = {item["path"] for item in files}
+    if not dirty:
+        return []
+    # HEAD 到 target 的差异连 target 上新增的路径一起给出，未纳管文件撞上同名文件也算在内。
+    rc, out, _ = git(["diff", "--name-only", "-z", "HEAD", target], cwd=root)
+    if rc != 0:
+        return []
+    # 两条命令给的都是仓库根相对的路径，统一换成工作区相对的再比。
+    prefix = git_prefix(root)
+    changed = {
+        strip_prefix(item, prefix)
+        for item in out.decode("utf-8", "replace").split("\0")
+        if item
+    }
+    return sorted(dirty & changed)
+
+
+def git_switch_guard(root, branch, target):
+    """切过去会覆盖未提交改动就先报错，把路径列清楚；没这个问题返回 None。"""
+    blocked = git_switch_blockers(root, target)
+    if not blocked:
+        return
+    shown = "、".join(blocked[:10])
+    if len(blocked) > 10:
+        shown += " 等"
+    raise ApiError(
+        409,
+        "切到 %s 会覆盖 %d 个有未提交改动的文件：%s。先提交或放弃这些改动，要留着就用 git stash 暂存后再切。"
+        % (branch, len(blocked), shown),
+    )
+
+
 def git_checkout_args(root, body):
-    """切分支参数：本地分支直接切，远端分支建跟踪分支，新建分支从当前提交起；未提交改动会被 switch 拒绝，输出原样带回。"""
+    """切分支参数：本地分支直接切，远端分支建跟踪分支，新建分支从当前提交起；会被覆盖的改动先挡住，其余交给 git 判。"""
     branch = str(body.get("branch", "")).strip()
     if not branch:
         raise ApiError(400, "没给分支名")
@@ -110,12 +162,21 @@ def git_checkout_args(root, body):
         if start:
             if not git_ref_exists(root, start):
                 raise ApiError(400, "没有这个分支：%s" % start)
+            # 远端跟踪分支的全名不能当本地分支名：origin/feature/x 要建成 feature/x，
+            # 不然多出一条 refs/heads/origin/feature/x，分支列表跟着乱。
+            if branch == start:
+                local = git_local_name_of(root, start)
+                if local:
+                    branch = local
+            git_switch_guard(root, branch, start)
             return ["switch", "--track", "-c", branch, start]
         if not git_head(root)[0]:
             raise ApiError(400, "仓库还没有提交，先切到一个已有分支或做一次提交")
+        # 从当前提交起建新分支，工作区的文件一个都不换，不会被改动挡住。
         return ["switch", "-c", branch]
     if not git_ref_exists(root, "refs/heads/" + branch):
         raise ApiError(404, "没有这个本地分支：%s" % branch)
+    git_switch_guard(root, branch, "refs/heads/" + branch)
     return ["switch", branch]
 
 

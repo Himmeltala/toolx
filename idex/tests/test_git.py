@@ -1011,17 +1011,111 @@ class GitOperations(unittest.TestCase):
         # 失败后还留在原分支。
         self.assertEqual(git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=self.work), "main")
 
+    def test_checkout_remote_ref_name_becomes_local_branch(self):
+        # 远端分支的全名不能直接当本地分支名，不然建出来的是 refs/heads/origin/feature。
+        run(["git", "branch", "feature/x", "main"], cwd=self.other)
+        run(["git", "push", "-q", "origin", "feature/x"], cwd=self.other)
+        run(["git", "fetch", "-q", "origin"], cwd=self.work)
+        plan = gitmod.operation_plan(
+            {"id": "x", "root": str(self.work), "vcs": "git"},
+            {
+                "action": "checkout",
+                "branch": "origin/feature/x",
+                "start_point": "origin/feature/x",
+            },
+        )
+        self.assertEqual(
+            plan["commands"][0], ["git", "--no-pager", "switch", "--track", "-c", "feature/x", "origin/feature/x"]
+        )
+        result = self.checkout(branch="origin/feature/x", start_point="origin/feature/x")
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(
+            git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=self.work), "feature/x"
+        )
+        self.assertEqual(
+            git_out("rev-parse", "--abbrev-ref", "@{upstream}", cwd=self.work), "origin/feature/x"
+        )
+
+    def test_checkout_lets_git_carry_changes(self):
+        # 目标分支上没动过的文件，本地改动跟着带过去，不该被挡住；新建分支更不该。
+        run(["git", "branch", "dev", "main"], cwd=self.work)
+        (self.work / "a.txt").write_text("local\n", "utf-8")
+        result = self.checkout(branch="dev")
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=self.work), "dev")
+        self.assertEqual((self.work / "a.txt").read_text("utf-8"), "local\n")
+        (self.work / "a.txt").write_text("more\n", "utf-8")
+        result = self.checkout(branch="topic", create=True)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=self.work), "topic")
+        self.assertEqual((self.work / "a.txt").read_text("utf-8"), "more\n")
+
     def test_checkout_reports_dirty_conflict(self):
-        # dev 上改了 a.txt，切回 main 后在本地再改一份，切回 dev 会被拒绝。
+        # dev 上改了 a.txt，切回 main 后在本地再改一份，切回 dev 会被 git 拒绝；
+        # 现在不等 git 报错就先挡住，哪些文件、怎么处置都写在错误里。
         run(["git", "switch", "-q", "-c", "dev"], cwd=self.work)
         (self.work / "a.txt").write_text("dev\n", "utf-8")
         run(["git", "commit", "-qam", "dev 改动"], cwd=self.work)
         run(["git", "switch", "-q", "main"], cwd=self.work)
         (self.work / "a.txt").write_text("local\n", "utf-8")
-        result = self.checkout(branch="dev")
-        self.assertFalse(result["ok"], result)
-        self.assertIn("a.txt", result["output"])
+        with self.assertRaises(gitmod.ApiError) as caught:
+            self.checkout(branch="dev")
+        self.assertEqual(caught.exception.status, 409)
+        self.assertIn("a.txt", str(caught.exception))
+        # 拦在起命令之前，分支与工作区都没动。
         self.assertEqual(git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=self.work), "main")
+        self.assertEqual((self.work / "a.txt").read_text("utf-8"), "local\n")
+
+    def test_checkout_blocked_by_untracked_collision(self):
+        # 远端分支新增了 b.txt，本地正好有一个同名的未纳管文件：切过去会被覆盖。
+        (self.other / "b.txt").write_text("remote\n", "utf-8")
+        run(["git", "add", "b.txt"], cwd=self.other)
+        run(["git", "commit", "-qm", "远端新增 b.txt"], cwd=self.other)
+        run(["git", "branch", "feature", "main"], cwd=self.other)
+        run(["git", "push", "-q", "origin", "feature"], cwd=self.other)
+        run(["git", "fetch", "-q", "origin"], cwd=self.work)
+        (self.work / "b.txt").write_text("local\n", "utf-8")
+        with self.assertRaises(gitmod.ApiError) as caught:
+            self.checkout(branch="feature", start_point="origin/feature")
+        self.assertEqual(caught.exception.status, 409)
+        self.assertIn("b.txt", str(caught.exception))
+        self.assertEqual(git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=self.work), "main")
+
+    def test_checkout_guard_uses_workspace_paths(self):
+        # 工作区是仓库里的子目录时，报出来的路径要相对工作区，别带仓库根那一截。
+        pkg = self.work / "pkg"
+        pkg.mkdir()
+        (pkg / "keep.txt").write_text("a\n", "utf-8")
+        run(["git", "add", "pkg/keep.txt"], cwd=self.work)
+        run(["git", "commit", "-qm", "pkg 文件"], cwd=self.work)
+        run(["git", "switch", "-q", "-c", "dev"], cwd=self.work)
+        (pkg / "keep.txt").write_text("dev\n", "utf-8")
+        run(["git", "commit", "-qam", "dev 改 pkg"], cwd=self.work)
+        run(["git", "switch", "-q", "main"], cwd=self.work)
+        (pkg / "keep.txt").write_text("local\n", "utf-8")
+        with self.assertRaises(gitmod.ApiError) as caught:
+            gitmod.git_checkout_args(str(pkg), {"branch": "dev"})
+        self.assertEqual(caught.exception.status, 409)
+        self.assertIn("keep.txt", str(caught.exception))
+        self.assertNotIn("pkg/keep.txt", str(caught.exception))
+
+    def test_checkout_keeps_git_wording_mid_merge(self):
+        # 合并停在中途时由 git 自己说清楚，页面照旧拿到原始输出。
+        run(["git", "switch", "-q", "-c", "side"], cwd=self.work)
+        (self.work / "a.txt").write_text("side\n", "utf-8")
+        run(["git", "commit", "-qam", "side 改动"], cwd=self.work)
+        run(["git", "switch", "-q", "main"], cwd=self.work)
+        (self.work / "a.txt").write_text("main\n", "utf-8")
+        run(["git", "commit", "-qam", "main 改动"], cwd=self.work)
+        run(["git", "switch", "-q", "side"], cwd=self.work)
+        merged = subprocess.run(
+            ["git", "merge", "main"], cwd=self.work, capture_output=True, text=True, env=ENV
+        )
+        self.assertNotEqual(merged.returncode, 0)
+        result = self.checkout(branch="main")
+        self.assertFalse(result["ok"], result)
+        self.assertIn("merge", (result["output"] + result["error"]).lower())
+        self.assertEqual(git_out("rev-parse", "--abbrev-ref", "HEAD", cwd=self.work), "side")
 
     def test_commit_detail_keeps_chinese_paths(self):
         # git show --name-status 默认把非 ASCII 路径加 C 风格引号，取出的路径要能直接看差异。

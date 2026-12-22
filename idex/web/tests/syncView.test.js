@@ -16,7 +16,7 @@ import {
   itemLabelOf,
   missingOf,
 } from '../src/features/sync/lib/syncView.js'
-import { findGitBranchOf, gitBranchItemsOf } from '../src/features/sync/lib/gitSync.js'
+import { findGitBranchOf, gitBranchItemsOf, gitCheckoutBodyOf } from '../src/features/sync/lib/gitSync.js'
 import { capabilitiesOf } from '../src/utils/vcs.js'
 
 const GIT = capabilitiesOf('git')
@@ -73,6 +73,24 @@ test('分支下拉区分本地、远端与当前分支', () => {
   assert.equal(findGitBranchOf(branches, 'local:dev').name, 'dev')
   assert.equal(findGitBranchOf(branches, 'remote:origin/feat').remote, true)
   assert.equal(findGitBranchOf(branches, 'local:none'), undefined)
+})
+
+test('切换分支的参数用本地分支名，远端全名只当起点', () => {
+  const branches = [
+    { name: 'main', current: true },
+    { name: 'feature/V1.1.0-aqsj', remote: true, start_point: 'origin/feature/V1.1.0-aqsj' },
+  ]
+  // 选远端分支：本地分支名不能带 origin/ 前缀，否则会建成 refs/heads/origin/...。
+  assert.deepEqual(gitCheckoutBodyOf(branches, 'remote:origin/feature/V1.1.0-aqsj', ''), {
+    branch: 'feature/V1.1.0-aqsj',
+    start_point: 'origin/feature/V1.1.0-aqsj',
+  })
+  assert.deepEqual(gitCheckoutBodyOf(branches, 'local:main', '  '), { branch: 'main' })
+  // 填了名字就新建，前后空格去掉。
+  assert.deepEqual(gitCheckoutBodyOf(branches, '', ' topic '), { branch: 'topic', create: true })
+  // 什么都没选就别发请求。
+  assert.equal(gitCheckoutBodyOf(branches, '', ''), null)
+  assert.equal(gitCheckoutBodyOf(branches, 'local:none', ''), null)
 })
 
 test('标题与确认文案按动作给', () => {

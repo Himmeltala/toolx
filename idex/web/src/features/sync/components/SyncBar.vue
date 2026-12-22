@@ -224,7 +224,7 @@ import {
   confirmTextOf,
   confirmTitleOf,
 } from '../lib/syncView'
-import { GIT_PULL_MODES, findGitBranchOf, gitBranchItemsOf } from '../lib/gitSync'
+import { GIT_PULL_MODES, gitBranchItemsOf, gitCheckoutBodyOf } from '../lib/gitSync'
 
 const shortcuts = useShortcutBindings()
 
@@ -379,16 +379,7 @@ function openBranch() {
 }
 
 async function runBranch() {
-  const name = branch.name.trim()
-  const checkout = name
-    ? { branch: name, create: true }
-    : (() => {
-        const found = findGitBranchOf(info.value.branches, branch.pick)
-        if (!found) return null
-        return found.remote
-          ? { branch: found.start_point, start_point: found.start_point }
-          : { branch: found.name }
-      })()
+  const checkout = gitCheckoutBodyOf(info.value.branches, branch.pick, branch.name)
   if (!checkout) return
   branch.on = false
   checkoutBody.value = checkout
