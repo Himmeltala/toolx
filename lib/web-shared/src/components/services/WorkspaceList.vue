@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-11 18:40:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-24 02:00:00
+ * @LastEditTime: 2026-12-24 02:45:00
  * @FilePath: \lib\web-shared\src\components\services\WorkspaceList.vue
  * @Description: 
 -->
@@ -10,70 +10,62 @@
 <template>
   <div class="list" @contextmenu.prevent.stop="blankMenu">
     <div class="head">
+      <span v-if="labels.headTitle" class="head-title">{{ labels.headTitle }}</span>
       <v-text-field
-        v-if="searchOpen"
-        ref="searchRef"
         v-model="searchText"
         density="compact"
         variant="solo-filled"
         rounded="lg"
         flat
         hide-details
+        prepend-inner-icon="mdi-magnify"
         :placeholder="labels.searchPlaceholder"
-        append-inner-icon="mdi-close"
         class="search"
-        @click:append-inner="closeSearch"
-        @keydown.esc="closeSearch"
+        @keydown.esc="clearSearch"
       />
-      <template v-else>
-        <v-btn
-          icon="mdi-magnify"
-          size="x-small"
-          variant="text"
-          class="head-btn"
-          :title="labels.searchTitle"
-          @click="openSearch()"
-        />
-        <span v-if="labels.headTitle" class="head-title">{{ labels.headTitle }}</span>
-        <div class="head-actions">
+      <v-menu location="bottom end">
+        <template #activator="{ props: menuProps }">
           <v-btn
-            v-if="groupCount"
+            v-bind="menuProps"
+            icon="mdi-dots-horizontal"
             size="x-small"
-            density="comfortable"
             variant="text"
-            :icon="true"
-            :title="collapsedAll ? labels.expandAll : labels.collapseAll"
-            :disabled="searching"
-            @click="toggleAll"
-          >
-            <v-icon size="16">
-              {{ collapsedAll ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal' }}
-            </v-icon>
-          </v-btn>
-          <v-btn
-            size="x-small"
-            density="comfortable"
-            variant="text"
-            :icon="true"
-            :title="labels.resetOrder"
-            @click="resetOrder"
-          >
-            <v-icon size="16">mdi-sort-variant</v-icon>
-          </v-btn>
-          <v-btn
-            v-if="scan"
-            size="x-small"
-            density="comfortable"
-            variant="text"
-            :icon="true"
-            :title="labels.refreshAll"
-            :disabled="!refreshPaths.length"
-            @click="refreshAll"
-          >
-            <v-icon size="16">mdi-refresh</v-icon>
-          </v-btn>
-        </div>
-      </template>
+            class="head-btn more-btn"
+            title="更多"
+            aria-label="更多"
+          />
+        </template>
+        <v-list density="compact" class="more-menu">
+          <template v-if="groupCount">
+            <v-list-item @click="toggleAll">
+              <template #prepend>
+                <v-icon size="18">
+                  {{ collapsedAll ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal' }}
+                </v-icon>
+              </template>
+              <v-list-item-title>
+                {{ collapsedAll ? labels.expandAll : labels.collapseAll }}
+              </v-list-item-title>
+            </v-list-item>
+            <v-divider />
+          </template>
+          <v-list-item @click="resetOrder">
+            <template #prepend>
+              <v-icon size="18">mdi-sort-variant</v-icon>
+            </template>
+            <v-list-item-title>{{ labels.resetOrder }}</v-list-item-title>
+          </v-list-item>
+          <template v-if="scan">
+            <v-divider />
+            <v-list-item :disabled="!refreshPaths.length" @click="refreshAll">
+              <template #prepend>
+                <v-icon size="18">mdi-refresh</v-icon>
+              </template>
+              <v-list-item-title>{{ labels.refreshAll }}</v-list-item-title>
+            </v-list-item>
+          </template>
+        </v-list>
+      </v-menu>
     </div>
 
     <EmptyState
@@ -308,7 +300,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import ContextMenu from '../../feedbacks/commons/ContextMenu.vue'
 import EmptyState from '../../layouts/commons/EmptyState.vue'
@@ -347,7 +339,6 @@ const DEFAULTS = {
   expandAll: '一键展开分组',
   resetOrder: '恢复默认排序',
   refreshAll: '刷新所有工作副本',
-  searchTitle: '搜索项目',
   searchPlaceholder: '搜索项目',
   searchEmpty: '没有匹配的项目',
   empty: '还没有工作区',
@@ -383,8 +374,6 @@ const collapsedStore = props.storageKey
 const collapsedIds = computed(
   () => new Set(Array.isArray(collapsedStore.value) ? collapsedStore.value : []),
 )
-const searchRef = ref(null)
-const searchOpen = ref(false)
 const searchText = ref('')
 const searching = computed(() => !!searchText.value.trim())
 const dragItem = ref(null)
@@ -437,18 +426,8 @@ function refreshAll() {
   emit('refresh-all', refreshPaths.value)
 }
 
-function openSearch() {
-  searchOpen.value = true
-  nextTick(() => {
-    const field = searchRef.value && searchRef.value.$el
-    const input = field && field.querySelector('input')
-    if (input) input.focus()
-  })
-}
-
-function closeSearch() {
+function clearSearch() {
   searchText.value = ''
-  searchOpen.value = false
 }
 
 function resetOrder() {
@@ -1071,9 +1050,9 @@ function drop() {
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  padding: 4px 12px;
+  min-height: 36px;
+  padding: 2px 8px 2px 12px;
 }
 .head-title {
   flex: 0 0 auto;
@@ -1082,20 +1061,31 @@ function drop() {
   color: rgb(var(--v-theme-on-surface-variant));
 }
 .search {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.search :deep(.v-field) {
+  --v-input-control-height: 32px;
+  min-height: 32px;
+}
+.search :deep(.v-field__input) {
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.78rem;
 }
 .head-btn {
+  flex: 0 0 auto;
   opacity: 0.86;
 }
 .head-btn:hover {
   opacity: 1;
 }
-.head-actions {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 2px;
+.more-btn {
   margin-left: auto;
+}
+.more-menu {
+  min-width: 200px;
 }
 .items :deep(.v-list-item) {
   border-radius: 8px;

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-06 05:30:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 17:25:44
+ * @LastEditTime: 2026-12-24 03:10:00
  * @FilePath: \idex\web\src\features\browse\components\BrowseTree.vue
  * @Description: 左栏目录树：树头、按工作副本或指定目录搜索、结果列表、多选与悬浮信息。
 -->
@@ -16,59 +16,82 @@
     @mouseleave="cancelHover"
   >
     <div ref="headRef" class="tree-head">
-      <div v-if="!searchOpen" class="tree-tools-row">
-        <v-btn
-          icon="mdi-magnify"
-          size="x-small"
-          variant="text"
-          class="head-btn"
-          title="搜索（Ctrl+Shift+E）"
-          @click="openSearch()"
-        />
-        <v-spacer />
-        <v-btn
-          icon="mdi-collapse-all-outline"
-          size="x-small"
-          variant="text"
-          class="head-btn"
-          title="全部收起已展开的目录"
-          @click="collapseAll"
-        />
+      <div class="tree-tools-row">
+        <v-text-field
+          ref="searchRef"
+          v-model="query"
+          density="compact"
+          variant="solo-filled"
+          rounded="lg"
+          flat
+          hide-details
+          :placeholder="scoped ? `在 ${scope} 中搜索` : '搜索文件名或文件内容'"
+          class="search"
+          @keyup.enter="runSearch"
+          @keydown.esc="clearSearch"
+        >
+          <template #prepend-inner>
+            <span
+              class="mode-chip"
+              role="button"
+              :title="
+                mode === 'name'
+                  ? '当前按文件名搜索，点击改为搜索文件内容'
+                  : '当前按文件内容搜索，点击改为按文件名'
+              "
+              @click.stop="toggleMode"
+            >
+              {{ mode === 'name' ? '文件名' : '内容' }}
+            </span>
+          </template>
+        </v-text-field>
+        <v-menu location="bottom end">
+          <template #activator="{ props: menuProps }">
+            <v-btn
+              v-bind="menuProps"
+              icon="mdi-dots-horizontal"
+              size="x-small"
+              variant="text"
+              class="head-btn"
+              title="更多"
+              aria-label="更多"
+            />
+          </template>
+          <v-list density="compact" class="more-menu">
+            <v-list-item @click="refreshTree">
+              <template #prepend>
+                <v-icon size="18">mdi-refresh</v-icon>
+              </template>
+              <v-list-item-title>刷新目录树</v-list-item-title>
+            </v-list-item>
+            <v-list-item :disabled="!activePath" @click="locateActive">
+              <template #prepend>
+                <v-icon size="18">mdi-crosshairs-gps</v-icon>
+              </template>
+              <v-list-item-title>定位当前文件</v-list-item-title>
+            </v-list-item>
+            <template v-if="scoped">
+              <v-divider />
+              <v-list-item @click="clearScope">
+                <template #prepend>
+                  <v-icon size="18">mdi-folder-search-outline</v-icon>
+                </template>
+                <v-list-item-title>清除搜索范围</v-list-item-title>
+              </v-list-item>
+            </template>
+            <v-divider />
+            <v-list-item @click="collapseAll">
+              <template #prepend>
+                <v-icon size="18">mdi-collapse-all-outline</v-icon>
+              </template>
+              <v-list-item-title>全部收起</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
       </div>
-      <v-text-field
-        v-else
-        ref="searchRef"
-        v-model="query"
-        density="compact"
-        variant="solo-filled"
-        rounded="lg"
-        flat
-        hide-details
-        :placeholder="scoped ? `在 ${scope} 中搜索` : '搜索文件名或文件内容'"
-        append-inner-icon="mdi-close"
-        class="search"
-        @click:append-inner="closeSearch()"
-        @keyup.enter="runSearch"
-        @keydown.esc="closeSearch"
-      >
-        <template #prepend-inner>
-          <span
-            class="mode-chip"
-            role="button"
-            :title="
-              mode === 'name'
-                ? '当前按文件名搜索，点击改为搜索文件内容'
-                : '当前按文件内容搜索，点击改为按文件名'
-            "
-            @click.stop="toggleMode"
-          >
-            {{ mode === 'name' ? '文件名' : '内容' }}
-          </span>
-        </template>
-      </v-text-field>
       <!-- 右键「在目录中搜索」后钉住范围；点叉回到整个工作副本重搜。 -->
       <div
-        v-if="searchOpen && scoped"
+        v-if="scoped"
         class="scope-bar"
         :title="`只搜这个目录：${scope}`"
       >
@@ -213,7 +236,6 @@ const headRef = ref(null)
 const searchRef = ref(null)
 const preferences = usePreferencesStore()
 const { searchMode: mode } = storeToRefs(preferences)
-const searchOpen = ref(false)
 const {
   query,
   searching,
@@ -268,7 +290,6 @@ function folderIcon(row) {
 // 不带目录时搜整个工作副本；右键菜单带目录进来就钉住那个范围。
 function openSearch(dir = '') {
   scope.value = String(dir || '')
-  searchOpen.value = true
   nextTick(() => {
     const field = searchRef.value && searchRef.value.$el
     const input = field && field.querySelector('input')
@@ -321,10 +342,9 @@ function toggleMode() {
   })
 }
 
-// 关闭搜索行：清掉查询、回到目录树；Ctrl+F 再打开。
+// 清掉查询并退出范围搜索，回到目录树。
 function closeSearch() {
   clearSearch()
-  searchOpen.value = false
 }
 
 // 全局快捷键投递搜索请求，进入资源管理器后由这里消费。
@@ -372,6 +392,31 @@ function collapseAll() {
   treeRef.value?.collapseAll()
 }
 
+function refreshTree() {
+  treeRef.value?.reloadExpanded()
+}
+
+function parentDir(path) {
+  const text = String(path || '')
+  const at = text.lastIndexOf('/')
+  return at < 0 ? '' : text.slice(0, at)
+}
+
+async function locateActive() {
+  const path = String(props.activePath || '')
+  if (!path) return
+  if (searching.value) clearSearch()
+  await nextTick()
+  await treeRef.value?.reveal(parentDir(path))
+  if (props.activePath !== path) return
+  await nextTick()
+  const inset = (headRef.value?.offsetHeight || 0) + 4
+  if (!treeRef.value?.scrollTo(path, inset)) {
+    await nextTick()
+    treeRef.value?.scrollTo(path, inset)
+  }
+}
+
 onBeforeUnmount(disposeHover)
 
 // 面板沿用原来的 treeRef.xxx() 调用，这里转给内部共用树组件。
@@ -411,24 +456,39 @@ defineExpose({
   flex-direction: column;
   gap: 4px;
   margin: 0 -4px 4px;
-  padding: 8px 8px 4px;
+  padding: 6px 8px 4px;
   background: rgb(var(--v-theme-surface));
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .tree-tools-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 .head-btn {
+  flex: 0 0 auto;
   opacity: 0.86;
 }
 .head-btn:hover {
   opacity: 1;
 }
 .search {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.search :deep(.v-field) {
+  --v-input-control-height: 32px;
+  min-height: 32px;
+}
+.search :deep(.v-field__input) {
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.78rem;
+}
+.more-menu {
+  min-width: 216px;
 }
 .mode-chip {
   display: inline-flex;
