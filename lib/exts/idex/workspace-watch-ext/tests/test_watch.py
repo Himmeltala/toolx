@@ -233,6 +233,7 @@ class CheckRouteTest(unittest.TestCase):
         self.assertEqual([item["id"] for item in result["items"]], ["ok"])
         self.assertEqual([item["id"] for item in result["errors"]], ["gone"])
         self.assertEqual(result["errors"][0]["error"].split("：")[0], "目录不存在")
+        self.assertTrue(result["errors"][0]["missing"])
 
     def test_extension_declares_route(self):
         self.assertEqual(watch.extension["id"], "workspace-watch")

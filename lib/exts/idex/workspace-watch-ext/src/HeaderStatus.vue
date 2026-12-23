@@ -2,12 +2,12 @@
  * @Author: Himmeltala
  * @Date: 2026-12-20 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-20 00:00:00
+ * @LastEditTime: 2026-12-23 22:45:00
  * @FilePath: \lib\exts\idex\workspace-watch-ext\src\HeaderStatus.vue
  * @Description: 顶栏待提交工作副本图标与列表。
 -->
 <template>
-  <v-menu v-if="state.items.length" location="bottom end">
+  <v-menu v-if="hasProblems" location="bottom end" :close-on-content-click="false">
     <template #activator="{ props: menuProps }">
       <v-btn
         v-bind="menuProps"
@@ -16,7 +16,7 @@
         class="activator"
         :title="title"
       >
-        <v-badge :content="state.items.length" color="warning">
+        <v-badge :content="badgeCount" :color="badgeColor">
           <v-icon>mdi-source-branch-sync</v-icon>
         </v-badge>
       </v-btn>
@@ -56,12 +56,30 @@
           <v-list-item-title class="warning-text">{{ errorText }}</v-list-item-title>
         </v-list-item>
       </template>
+      <v-divider />
+      <div class="actions">
+        <v-btn size="small" variant="text" :loading="state.checking" @click="refresh">
+          刷新
+        </v-btn>
+        <v-btn
+          v-if="missingIds.length"
+          size="small"
+          variant="text"
+          color="warning"
+          :loading="cleaning"
+          :disabled="state.checking"
+          @click="cleanMissing"
+        >
+          清理
+        </v-btn>
+      </div>
     </v-list>
   </v-menu>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { refreshNow } from './index.js'
 import { watchState as state } from './watchStore.js'
 
 const props = defineProps({
@@ -85,8 +103,21 @@ function clockOf(timestamp) {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+const cleaning = ref(false)
+const hasProblems = computed(() => state.items.length > 0 || state.errors.length > 0 || !!state.lastError)
+const badgeCount = computed(() => state.items.length || state.errors.length || 1)
+const badgeColor = computed(() => (state.items.length ? 'warning' : 'error'))
+const missingIds = computed(() =>
+  state.errors
+    .filter((item) => item && item.missing && item.id)
+    .map((item) => item.id),
+)
+
 const title = computed(() => {
-  const parts = [`${state.items.length} 个工作副本有待提交改动`]
+  const parts = []
+  if (state.items.length) parts.push(`${state.items.length} 个工作副本有待提交改动`)
+  else if (state.errors.length) parts.push(`${state.errors.length} 个工作副本检查失败`)
+  else if (state.lastError) parts.push('工作副本检查失败')
   if (state.checkedAt) parts.push(`上次检查 ${clockOf(state.checkedAt)}`)
   if (state.nextAt) parts.push(`下次检查 ${clockOf(state.nextAt)}`)
   return parts.join('，')
@@ -116,6 +147,22 @@ function detailOf(item) {
 
 function open(item) {
   props.services?.workspace?.select?.(item.id)
+}
+
+async function refresh() {
+  await refreshNow()
+}
+
+async function cleanMissing() {
+  const removeMany = props.services?.workspace?.removeMany
+  if (!missingIds.value.length || typeof removeMany !== 'function') return
+  cleaning.value = true
+  try {
+    await removeMany(missingIds.value)
+    await refreshNow()
+  } finally {
+    cleaning.value = false
+  }
 }
 </script>
 
@@ -184,6 +231,12 @@ function open(item) {
 .warning-text {
   font-size: 0.74rem;
   color: rgb(var(--v-theme-warning));
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 8px;
 }
 .menu :deep(.v-list-item__content) {
   padding-right: 8px;

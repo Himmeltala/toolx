@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-12-20 00:00:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-20 00:00:00
+# @LastEditTime: 2026-12-23 22:45:00
 # @FilePath: \lib\exts\idex\workspace-watch-ext\backend\workspace_checks.py
 # @Description: 检查 Git 与 SVN 工作副本的未提交改动与未推送提交，应用忽略规则。
 
@@ -20,6 +20,10 @@ COUNT_KEYS = ("added", "modified", "deleted", "renamed", "conflicted", "unversio
 
 
 class CheckError(Exception):
+    pass
+
+
+class MissingError(CheckError):
     pass
 
 
@@ -281,7 +285,7 @@ def _inspect(ws, rules):
         return None
     name = ws.get("alias") or (os.path.basename(os.path.normpath(root)) if root else "") or root
     if not root or not os.path.isdir(root):
-        raise CheckError("目录不存在：%s" % root)
+        raise MissingError("目录不存在：%s" % root)
     if vcs == "git":
         branch = _git_branch(root)
         upstream, unpushed = _git_unpushed(root, branch)
@@ -308,8 +312,12 @@ def _inspect(ws, rules):
 
 
 def _check_one(ws, rules):
+    missing = False
     try:
         return _inspect(ws, rules), None
+    except MissingError as exc:
+        missing = True
+        message = str(exc)
     except CheckError as exc:
         message = str(exc)
     except Exception as exc:
@@ -321,6 +329,7 @@ def _check_one(ws, rules):
         "alias": ws.get("alias") or "",
         "name": ws.get("alias") or os.path.basename(os.path.normpath(root)) or root,
         "error": message,
+        "missing": missing,
     }
 
 
