@@ -150,6 +150,8 @@ export const api = {
   newFile: (ws, dir, name) => call('POST', '/newfile', { ws, dir, name }),
   renameEntry: (ws, path, name) => call('POST', '/rename', { ws, path, name }),
   moveEntry: (ws, path, dir) => call('POST', '/move', { ws, path, dir }),
+  copyEntries: (fromWs, paths, ws, dir) =>
+    call('POST', '/copy', { ws, from_ws: fromWs, paths, dir }),
   deleteEntry: (ws, path) => call('POST', '/delete', { ws, path }),
   // 多选：同一目录下的条目打成一个 zip；下载时单文件直发、其余打包。
   compressSelection: (ws, paths) => call('POST', '/compress-selection', { ws, paths }),

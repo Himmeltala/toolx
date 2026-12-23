@@ -117,6 +117,7 @@ WRITE_ROUTES = {
     "rename": lambda h, m, q, b: h._browse_rename(b),
     "move": lambda h, m, q, b: h._browse_move(b),
     "delete": lambda h, m, q, b: h._browse_delete(b),
+    "copy": lambda h, m, q, b: h._browse_copy(b),
     "compress": lambda h, m, q, b: h._browse_compress(b),
     "extract": lambda h, m, q, b: h._browse_extract(b),
     "compress-selection": lambda h, m, q, b: h._browse_compress_selection(b),

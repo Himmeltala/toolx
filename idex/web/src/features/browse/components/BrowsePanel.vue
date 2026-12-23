@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-12 18:48:07
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:34:37
+ * @LastEditTime: 2026-12-24 04:50:00
  * @FilePath: \idex\web\src\features\browse\components\BrowsePanel.vue
  * @Description: 浏览工作副本目录，预览、编辑、新建、重命名与删除文件。
 -->
@@ -23,6 +23,7 @@
         :selection-menu="selectionMenu"
         :drag-on="dragOn"
         :drop-dir="dropDir"
+        :pasteable="clipboard.has"
         :icon-of="treeIcon"
         :extra-menu="explorerExtraMenu"
         @update:searching="searching = $event"
@@ -240,6 +241,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../../../utils/api'
 import { useBrowseProps } from '../composables/useBrowseProps'
+import { useBrowseClipboardStore } from '../../../stores/browseClipboard'
 import { useBrowseUploads } from '../composables/useBrowseUploads'
 import { useBrowseDiskSync } from '../composables/useBrowseDiskSync'
 import { fileIcon, usePointerDrag } from '@toolx/web-shared'
@@ -788,10 +790,33 @@ const selectionMenu = computed(() => [
   },
   // 下载不受同目录限制：跨目录时按工作区相对路径打进一个包。
   { action: 'selection-download', label: '下载', icon: 'mdi-download' },
+  { action: 'selection-copy-files', label: '复制', icon: 'mdi-content-duplicate' },
   { action: 'selection-copy', label: '复制相对路径', icon: 'mdi-content-copy' },
   { sep: true },
   { action: 'selection-delete', label: '删除', icon: 'mdi-trash-can-outline', danger: true },
 ])
+
+const clipboard = useBrowseClipboardStore()
+
+function copyFiles(paths) {
+  const list = (Array.isArray(paths) ? paths : []).map((path) => String(path || '')).filter(Boolean)
+  if (!list.length) return
+  clipboard.copy(props.ws.id, list)
+  flash(`已复制 ${list.length} 项`)
+}
+
+async function pasteInto(path) {
+  const source = clipboard.source
+  if (!source || !source.paths.length) return
+  const dir = String(path || '')
+  try {
+    const data = await api.copyEntries(source.wsId, source.paths, props.ws.id, dir)
+    flash(`已粘贴 ${data.copied.length} 项`)
+    treeRef.value?.reloadDir(dir)
+  } catch (err) {
+    flash(err && err.message ? err.message : '粘贴失败')
+  }
+}
 
 // 插件往资源管理器右键菜单加的项：节点信息与当前多选一起给。
 function explorerExtraMenu(node, info) {
@@ -1032,6 +1057,18 @@ function onTreeAction(payload) {
   }
   if (payload.action === 'upload') {
     pickUpload(payload.node && payload.node.path)
+    return
+  }
+  if (payload.action === 'copy') {
+    copyFiles([payload.node ? payload.node.path : ''])
+    return
+  }
+  if (payload.action === 'paste') {
+    pasteInto(payload.node ? payload.node.path : '')
+    return
+  }
+  if (payload.action === 'selection-copy-files') {
+    copyFiles(selectedPaths.value)
     return
   }
   if (payload.action === 'compress') {

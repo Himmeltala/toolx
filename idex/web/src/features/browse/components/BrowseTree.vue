@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-06 05:30:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-24 03:10:00
+ * @LastEditTime: 2026-12-24 04:50:00
  * @FilePath: \idex\web\src\features\browse\components\BrowseTree.vue
  * @Description: 左栏目录树：树头、按工作副本或指定目录搜索、结果列表、多选与悬浮信息。
 -->
@@ -182,6 +182,8 @@
       pick-on-row-click
       :texts="treeTexts"
       editable
+      copyable
+      :pasteable="pasteable"
       refreshable
       movable
       @pick="emit('pick', $event)"
@@ -224,6 +226,8 @@ const props = defineProps({
   // 拖拽上传时给落点目录描边。
   dragOn: { type: Boolean, default: false },
   dropDir: { type: String, default: '' },
+  // 剪贴板里有文件时，目录右键菜单提供粘贴。
+  pasteable: { type: Boolean, default: false },
   // 图标解析：文件名 → { icon, color }。
   iconOf: { type: Function, required: true },
   // 插件追加到右键菜单的条目。

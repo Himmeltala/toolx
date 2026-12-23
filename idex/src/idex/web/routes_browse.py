@@ -18,6 +18,7 @@ from browse_fs import (
     browse_files,
     browse_list,
     browse_rel,
+    copy_entries,
     delete_entry,
     entry_stat,
     make_entry,
@@ -357,6 +358,15 @@ class BrowseRoutes:
         ws = self._browse_write_ws(body)
         rel = str(body.get("path", ""))
         return {"workspace": ws, **delete_entry(ws["root"], ws.get("vcs", "none"), rel)}
+
+    def _browse_copy(self, body):
+        target = self._browse_write_ws(body)
+        source = self.store.find(str(body.get("from_ws", "")))
+        if source is None:
+            raise ApiError(404, "没有源工作区")
+        paths = _prune_nested(_selection_paths(body))
+        copied = copy_entries(source["root"], paths, target["root"], str(body.get("dir", "")))
+        return {"ok": True, "copied": copied}
 
     def _browse_compress(self, body):
         return _browse_compress(self, body)

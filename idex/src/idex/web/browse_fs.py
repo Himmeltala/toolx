@@ -403,6 +403,58 @@ def move_entry(root, vcs, rel, dest_dir):
     return {"path": dest_rel, "name": name, "type": entry_kind(dest)}
 
 
+def _remove_copied(path):
+    try:
+        if os.path.islink(path) or not os.path.isdir(path):
+            os.remove(path)
+        else:
+            shutil.rmtree(path)
+    except OSError:
+        pass
+
+
+def copy_entries(from_root, rels, to_root, dest_dir):
+    """把源工作副本里的条目复制到另一份工作副本的目录；目标重名直接拒绝。"""
+    parent_rel, parent = browse_parent(to_root, dest_dir)
+    plan = []
+    names = set()
+    for raw in rels:
+        rel, src = browse_target(from_root, raw)
+        name = os.path.basename(rel)
+        if name in names:
+            raise ApiError(409, "目标目录里会重名：%s" % name)
+        names.add(name)
+        dest_rel = join_rel(parent_rel, name)
+        dest = os.path.join(to_root, dest_rel)
+        if not inside(to_root, dest):
+            raise ApiError(400, "路径要在工作副本里：%s" % dest_rel)
+        if os.path.lexists(dest):
+            raise ApiError(409, "目标目录里已经有同名文件或目录：%s" % name)
+        if os.path.isdir(src) and not os.path.islink(src):
+            real_src = os.path.realpath(src)
+            real_parent = os.path.realpath(parent)
+            if real_parent == real_src or real_parent.startswith(real_src + os.sep):
+                raise ApiError(400, "不能把目录复制到它自己里面")
+        plan.append((src, name, dest_rel, dest))
+    targets = []
+    try:
+        for src, name, dest_rel, dest in plan:
+            targets.append(dest)
+            if os.path.isdir(src) and not os.path.islink(src):
+                shutil.copytree(src, dest, symlinks=True)
+            else:
+                shutil.copy2(src, dest, follow_symlinks=False)
+    except OSError as exc:
+        for path in reversed(targets):
+            if os.path.lexists(path):
+                _remove_copied(path)
+        raise ApiError(403, "复制失败：%s" % exc)
+    return [
+        {"path": dest_rel, "name": name, "type": entry_kind(dest)}
+        for _, name, dest_rel, dest in plan
+    ]
+
+
 def delete_entry(root, vcs, rel):
     """删除文件或整个目录：已纳管的走 git rm / svn rm，未纳管的直接删磁盘。"""
     rel, target = browse_target(root, rel)

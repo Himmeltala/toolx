@@ -367,6 +367,73 @@ class GitOps(unittest.TestCase):
         self.assertIn("?? n.md", self.status())
 
 
+class CopyOps(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        self.src = self.base / "src"
+        self.dst = self.base / "dst"
+        self.src.mkdir()
+        self.dst.mkdir()
+        (self.src / "a.txt").write_text("a\n", "utf-8")
+        (self.src / "dir").mkdir()
+        (self.src / "dir" / "b.txt").write_text("b\n", "utf-8")
+        (self.dst / "out").mkdir()
+        store = web.Workspaces(self.base / "state.json")
+        self.src_ws = store.add(str(self.src))
+        self.dst_ws = store.add(str(self.dst))
+        handler = type(
+            "BrowseCopyHandler",
+            (web.Handler,),
+            {"store": store, "groups": web.LayoutStore(self.base / "groups.json")},
+        )
+        self.server = serve(handler, static=self.tmp.name, api_prefix="/api")
+        self.url = self.server.base
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.tmp.cleanup()
+
+    def copy(self, paths, dir="", from_ws=None, to_ws=None):
+        return json_call(
+            self.url,
+            "/copy",
+            {
+                "ws": (to_ws or self.dst_ws)["id"],
+                "from_ws": (from_ws or self.src_ws)["id"],
+                "paths": paths,
+                "dir": dir,
+            },
+        )
+
+    def test_copy_file_and_directory_across_workspaces(self):
+        status, data = self.copy(["a.txt", "dir"], "out")
+        self.assertEqual(status, 200, data)
+        self.assertEqual([item["path"] for item in data["copied"]], ["out/a.txt", "out/dir"])
+        self.assertEqual((self.dst / "out" / "a.txt").read_text("utf-8"), "a\n")
+        self.assertEqual((self.dst / "out" / "dir" / "b.txt").read_text("utf-8"), "b\n")
+        self.assertTrue((self.src / "a.txt").exists())
+
+    def test_copy_rejects_conflict_and_self_copy(self):
+        status, data = self.copy(["a.txt"], "out")
+        self.assertEqual(status, 200, data)
+        status, data = self.copy(["a.txt"], "out")
+        self.assertEqual(status, 409, data)
+        self.assertEqual((self.dst / "out" / "a.txt").read_text("utf-8"), "a\n")
+
+        (self.src / "dir" / "inner").mkdir()
+        status, data = self.copy(["dir"], "dir/inner", from_ws=self.src_ws, to_ws=self.src_ws)
+        self.assertEqual(status, 400, data)
+        self.assertFalse((self.src / "dir" / "inner" / "dir").exists())
+
+    def test_copy_rejects_missing_source_and_bad_dir(self):
+        status, data = self.copy(["missing.txt"], "out")
+        self.assertEqual(status, 404, data)
+        status, data = self.copy(["a.txt"], "../escape")
+        self.assertEqual(status, 400, data)
+        self.assertFalse((self.base / "escape").exists())
+
+
 @unittest.skipUnless(shutil.which("svn") and shutil.which("svnadmin"), "没装 svn")
 class SvnOps(unittest.TestCase):
     def setUp(self):

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-23 23:09:19
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-26 17:05:00
+ * @LastEditTime: 2026-12-24 04:50:00
  * @FilePath: \lib\web-shared\src\components\commons\FileTree\FileTree.vue
  * @Description: 通用文件树：按节点渲染目录与文件，展开、选择与懒加载交给调用方。
 -->
@@ -125,6 +125,9 @@ const props = defineProps({
   editable: { type: Boolean, default: false },
   // 树读的是磁盘目录时，菜单里加「刷新」，由调用方重读这一层。
   refreshable: { type: Boolean, default: false },
+  // 菜单里提供复制；剪贴板里有内容时目录菜单再提供粘贴，具体动作交给调用方接 action。
+  copyable: { type: Boolean, default: false },
+  pasteable: { type: Boolean, default: false },
   // 长按节点可拖到别的目录，松手后由调用方执行移动。
   movable: { type: Boolean, default: false },
   texts: { type: Object, default: () => ({}) },
@@ -144,6 +147,8 @@ const DEFAULTS = {
   truncated: '这一层文件太多，只列了前面一部分。',
   copyRel: '复制相对路径',
   copyAbs: '复制绝对路径',
+  copy: '复制',
+  paste: '粘贴',
   downloadFile: '下载文件',
   downloadDir: '下载目录',
   copied: '已复制',
@@ -397,6 +402,9 @@ const menuItems = computed(() => {
   }
   const items = []
   const path = relativePath.value
+  if (props.pasteable && isDirNode.value) {
+    items.push({ action: 'paste', label: text.value.paste, icon: 'mdi-content-paste' })
+  }
   if (props.editable) {
     if (isDirNode.value) {
       items.push(
@@ -408,6 +416,9 @@ const menuItems = computed(() => {
     }
     if (!isDirNode.value && props.extractable && props.extractable(menu.node)) {
       items.push({ action: 'extract', label: text.value.extract, icon: 'mdi-folder-zip-outline', disabled: !path })
+    }
+    if (props.copyable) {
+      items.push({ action: 'copy', label: text.value.copy, icon: 'mdi-content-duplicate', disabled: !path })
     }
     items.push(
       { action: 'rename', label: text.value.rename, icon: 'mdi-form-textbox', disabled: !path },
