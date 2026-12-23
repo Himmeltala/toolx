@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-11 18:40:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:34:37
+ * @LastEditTime: 2026-12-24 00:20:00
  * @FilePath: \lib\web-shared\src\components\services\WorkspaceList.vue
  * @Description: 
 -->
@@ -80,19 +80,6 @@
           <v-list-item-subtitle class="path" :title="row.ws.url || row.ws.root">
             {{ row.ws.url || row.ws.root }}
           </v-list-item-subtitle>
-        </template>
-        <template #append>
-          <v-btn
-            v-if="row.kind === 'ws'"
-            :icon="true"
-            size="x-small"
-            variant="text"
-            :title="labels.forgetTitle"
-            class="forget"
-            @click.stop="confirm(row.ws)"
-          >
-            <v-icon size="18">mdi-close</v-icon>
-          </v-btn>
         </template>
       </v-list-item>
     </v-list>
@@ -236,6 +223,23 @@
         <v-spacer />
         <v-btn variant="text" @click="batchGroupAsking = false">取消</v-btn>
         <v-btn color="error" variant="flat" @click="dropGroups">删除</v-btn>
+      </template>
+    </FloatingDialog>
+
+    <FloatingDialog
+      v-model="batchDeleteAllAsking"
+      :initial-width="460"
+      :initial-height="260"
+      :min-width="340"
+      :min-height="200"
+    >
+      <template #title>移出并删除</template>
+      移出选中的工作副本并删除选中的分组。
+      <p class="tip">分组内的内容上移到上一级。</p>
+      <template #actions>
+        <v-spacer />
+        <v-btn variant="text" @click="batchDeleteAllAsking = false">取消</v-btn>
+        <v-btn color="error" variant="flat" @click="dropAll">删除</v-btn>
       </template>
     </FloatingDialog>
 
@@ -389,6 +393,7 @@ function setCollapsed(ids) {
 const selected = ref(new Set())
 const batchAsking = ref(false)
 const batchGroupAsking = ref(false)
+const batchDeleteAllAsking = ref(false)
 const pickedIds = computed(() => props.workspaces.filter((ws) => selected.value.has(ws.id)).map((ws) => ws.id))
 const pickedGroupIds = computed(() =>
   props.groups.filter((node) => node.kind === 'group' && selected.value.has(node.id)).map((node) => node.id),
@@ -609,6 +614,7 @@ const menuItems = computed(() => {
         icon: 'mdi-folder-outline',
         indent: g.depth,
       })),
+      { sep: true },
       { action: 'new-group-move', label: '新建分组并移入', icon: 'mdi-folder-plus-outline' },
     ]
   }
@@ -616,12 +622,17 @@ const menuItems = computed(() => {
     const items = [
       { action: 'add-in-group', label: labels.value.menuAddInGroup, icon: 'mdi-plus' },
       { action: 'new-subgroup', label: '新建子分组', icon: 'mdi-folder-plus-outline' },
+      { sep: true },
     ]
     if (menu.target?.path) {
-      items.push({ action: 'scan-group', label: '刷新此分组', icon: 'mdi-refresh' })
+      items.push(
+        { action: 'scan-group', label: '刷新此分组', icon: 'mdi-refresh' },
+        { sep: true },
+      )
     }
     items.push(
       { action: 'rename-group', label: '重命名', icon: 'mdi-rename-box' },
+      { sep: true },
       { action: 'delete-group', label: '删除分组', icon: 'mdi-trash-can-outline', danger: true },
     )
     return items
@@ -631,16 +642,27 @@ const menuItems = computed(() => {
     if (pickedIds.value.length) {
       items.push({
         action: 'batch-remove',
-        label: `移出列表（${pickedIds.value.length} 个工作副本）`,
+        label: labels.value.forgetTitle,
         icon: 'mdi-close-circle-outline',
         danger: true,
       })
     }
+    if (pickedIds.value.length && pickedGroupIds.value.length) {
+      items.push({ sep: true })
+    }
     if (pickedGroupIds.value.length) {
       items.push({
         action: 'batch-delete-groups',
-        label: `删除分组（${pickedGroupIds.value.length} 个）`,
+        label: '删除分组',
         icon: 'mdi-trash-can-outline',
+        danger: true,
+      })
+    }
+    if (pickedIds.value.length && pickedGroupIds.value.length) {
+      items.push({
+        action: 'batch-delete-all',
+        label: '移出并删除',
+        icon: 'mdi-delete-sweep-outline',
         danger: true,
       })
     }
@@ -649,9 +671,13 @@ const menuItems = computed(() => {
   if (menu.mode === 'ws') {
     return [
       { action: 'alias', label: labels.value.menuAlias, icon: 'mdi-rename-box' },
+      { sep: true },
       { action: 'copy-rel', label: labels.value.copyRel, icon: 'mdi-content-copy' },
       { action: 'copy-abs', label: labels.value.copyAbs, icon: 'mdi-content-copy' },
+      { sep: true },
       { action: 'pick', label: '移到分组', icon: 'mdi-folder-move-outline', keepOpen: true },
+      { sep: true },
+      { action: 'remove', label: labels.value.forgetTitle, icon: 'mdi-close-circle-outline', danger: true },
     ]
   }
   return [
@@ -663,6 +689,7 @@ const menuItems = computed(() => {
 function runMenu(action) {
   if (action === 'batch-remove') return askBatchRemove()
   if (action === 'batch-delete-groups') return askBatchDeleteGroups()
+  if (action === 'batch-delete-all') return askBatchDeleteAll()
   if (action === 'pick') {
     menu.mode = 'pick'
     return
@@ -670,6 +697,7 @@ function runMenu(action) {
   if (action === 'alias') return startAlias(menu.target)
   if (action === 'copy-rel') return copyPath(menu.target, 'rel')
   if (action === 'copy-abs') return copyPath(menu.target, 'abs')
+  if (action === 'remove') return confirm(menu.target)
   if (action === 'move-out') return moveTo('')
   if (action === 'new-group-move') return newGroupAndMove()
   if (action === 'add-in-group') return addInGroup(menu.target)
@@ -677,6 +705,7 @@ function runMenu(action) {
   if (action === 'scan-group') {
     const path = menu.target?.path
     menu.open = false
+    addParent.value = ''
     if (path) emit('scan', path)
     return
   }
@@ -851,6 +880,7 @@ function submit() {
 function scanPath() {
   const value = path.value.trim()
   if (!value) return
+  addParent.value = ''
   dialog.value = false
   emit('scan', value)
 }
@@ -872,13 +902,12 @@ function askBatchDeleteGroups() {
   batchGroupAsking.value = true
 }
 
-// 批量删分组同样不连坐：每个分组的子分组与工作区上提到它原来的位置。
-function dropGroups() {
-  const ids = new Set(pickedGroupIds.value)
-  batchGroupAsking.value = false
-  selected.value = new Set()
-  if (!ids.size) return
-  let nodes = fullNodes()
+function askBatchDeleteAll() {
+  closeMenu()
+  batchDeleteAllAsking.value = true
+}
+
+function deleteGroupsFrom(nodes, ids) {
   for (const id of ids) {
     const at = nodes.findIndex((node) => node.kind === 'group' && node.id === id)
     if (at < 0) continue
@@ -888,10 +917,32 @@ function dropGroups() {
       if ((node.parent || '') === id) node.parent = parent
     }
   }
-  commit(nodes)
+  return nodes
+}
+
+// 批量删分组同样不连坐：每个分组的子分组与工作区上提到它原来的位置。
+function dropGroups() {
+  const ids = new Set(pickedGroupIds.value)
+  batchGroupAsking.value = false
+  selected.value = new Set()
+  if (!ids.size) return
+  commit(deleteGroupsFrom(fullNodes(), ids))
+}
+
+function dropAll() {
+  const ids = pickedIds.value
+  const groupIds = new Set(pickedGroupIds.value)
+  batchDeleteAllAsking.value = false
+  selected.value = new Set()
+  const removed = new Set(ids)
+  let nodes = fullNodes().filter((node) => !(node.kind === 'ws' && removed.has(node.id)))
+  if (groupIds.size) nodes = deleteGroupsFrom(nodes, groupIds)
+  if (groupIds.size) commit(nodes)
+  if (ids.length) emit('remove-many', ids)
 }
 
 function confirm(ws) {
+  closeMenu()
   asking.value = ws
 }
 
@@ -986,13 +1037,6 @@ function drop() {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.forget {
-  opacity: 0;
-  transition: opacity var(--toolx-anim-dur-fast) var(--toolx-anim-ease);
-}
-.items :deep(.v-list-item:hover) .forget {
-  opacity: 1;
 }
 .tip {
   color: rgb(var(--v-theme-on-surface-variant));

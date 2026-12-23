@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-14 00:00:00
+# @LastEditTime: 2026-12-23 23:59:00
 # @FilePath: \idex\src\idex\web\routes_workspaces.py
 # @Description: 工作区列表、登记与设置页的接口。
 
@@ -71,20 +71,31 @@ def _scan_workspaces(handler, body):
         raise ApiError(400, "目录不存在：%s" % root)
     root = os.path.normpath(root)
     nodes = handler.groups.nodes() if handler.groups is not None else []
-    known = {item["root"] for item in handler.store.load()}
+    known = {os.path.normpath(item["root"]): item for item in handler.store.load()}
+    ws_nodes = {node["id"]: node for node in nodes if node.get("kind") == "ws"}
     added = 0
     existing = 0
+    changed = False
     for path in _workspace_roots(root):
         path = os.path.normpath(path)
-        if path in known:
+        item = known.get(path)
+        if item is not None:
             existing += 1
-            continue
-        item = handler.store.add(path)
-        known.add(path)
-        added += 1
+        else:
+            item = handler.store.add(path)
+            known[path] = item
+            added += 1
         parent = _group_path(nodes, root, os.path.dirname(path))
-        nodes.append({"kind": "ws", "id": item["id"], "parent": parent})
-    if added and handler.groups is not None:
+        node = ws_nodes.get(item["id"])
+        if node is None:
+            node = {"kind": "ws", "id": item["id"], "parent": parent}
+            nodes.append(node)
+            ws_nodes[item["id"]] = node
+            changed = True
+        elif node.get("parent", "") != parent:
+            node["parent"] = parent
+            changed = True
+    if (added or changed) and handler.groups is not None:
         handler.groups.set(nodes)
     return {"ok": True, "added": added, "existing": existing}
 

@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-12-14 00:00:00
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-14 00:00:00
+# @LastEditTime: 2026-12-23 23:59:00
 # @FilePath: \idex\tests\test_web_scan.py
 # @Description: 扫描目录批量登记工作副本：找到工作副本就停下，父目录逐层建成分组。
 
@@ -106,6 +106,33 @@ class ScanRouteTest(unittest.TestCase):
         self.assertEqual(parents[str(scan / "B" / "C" / "工程一")], group_c)
         self.assertEqual(parents[str(scan / "B" / "C" / "工程二")], group_c)
         self.assertEqual(parents[str(scan / "B" / "C" / "D" / "工程三")], group_d)
+
+    def test_rescan_directory_keeps_real_directory_hierarchy(self):
+        parent = self.root / "上层"
+        scan = parent / "A"
+        git_init(scan / "B" / "C" / "工程一")
+        web._scan_workspaces(self.handler, {"root": str(parent)})
+        nodes = self.groups.nodes()
+        group_a = group_id(nodes, "A")
+        group_b = group_id(nodes, "B", group_a)
+        group_c = group_id(nodes, "C", group_b)
+        by_root = {item["root"]: item["id"] for item in self.store.load()}
+        first_id = by_root[str(scan / "B" / "C" / "工程一")]
+        next(node for node in nodes if node["kind"] == "ws" and node["id"] == first_id)["parent"] = group_a
+
+        git_init(scan / "B" / "C" / "工程二")
+        result = web._scan_workspaces(self.handler, {"root": str(scan)})
+        self.assertEqual(result["added"], 1)
+        self.assertEqual(result["existing"], 1)
+        nodes = self.groups.nodes()
+        self.assertEqual(len([n for n in nodes if n["kind"] == "group" and n["name"] == "C"]), 1)
+        by_root = {item["root"]: item["id"] for item in self.store.load()}
+        parents = {
+            roots: next(node["parent"] for node in nodes if node["kind"] == "ws" and node["id"] == ws_id)
+            for roots, ws_id in by_root.items()
+        }
+        self.assertEqual(parents[str(scan / "B" / "C" / "工程一")], group_c)
+        self.assertEqual(parents[str(scan / "B" / "C" / "工程二")], group_c)
 
     def test_manual_group_without_path_is_not_bound_by_scan(self):
         scan = self.root / "A"
