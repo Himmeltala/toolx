@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-12 00:00:00
+# @LastEditTime: 2026-12-24 05:10:00
 # @FilePath: \idex\src\idex\web\browse_fs.py
 # @Description: 浏览目录的读写：列目录、取文件、保存，以及新建、改名、删除。
 
@@ -10,6 +10,7 @@ import os
 import pwd
 import shutil
 import stat
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -403,12 +404,30 @@ def move_entry(root, vcs, rel, dest_dir):
     return {"path": dest_rel, "name": name, "type": entry_kind(dest)}
 
 
+def remove_tree(path):
+    """删除目录：Linux 优先交给系统 rm -rf，层级很深时比 Python 逐层遍历快。"""
+    rm = shutil.which("rm") if os.name == "posix" else None
+    if rm:
+        try:
+            cp = subprocess.run([rm, "-rf", "--", path], capture_output=True, text=True)
+        except OSError:
+            cp = None
+        if cp is not None:
+            if cp.returncode != 0:
+                lines = (cp.stderr or "").strip().splitlines()
+                raise OSError(lines[-1] if lines else "rm -rf 失败")
+            if os.path.lexists(path):
+                raise OSError("删除后仍存在：%s" % path)
+            return
+    shutil.rmtree(path)
+
+
 def _remove_copied(path):
     try:
         if os.path.islink(path) or not os.path.isdir(path):
             os.remove(path)
         else:
-            shutil.rmtree(path)
+            remove_tree(path)
     except OSError:
         pass
 
@@ -464,7 +483,7 @@ def delete_entry(root, vcs, rel):
             if os.path.islink(target) or not os.path.isdir(target):
                 os.remove(target)
             else:
-                shutil.rmtree(target)
+                remove_tree(target)
         except OSError as exc:
             raise ApiError(403, "删不了：%s" % exc)
         return {"path": rel, "removed": True, "tracked": False}
@@ -474,7 +493,7 @@ def delete_entry(root, vcs, rel):
             if os.path.islink(target) or not os.path.isdir(target):
                 os.remove(target)
             else:
-                shutil.rmtree(target)
+                remove_tree(target)
         except OSError as exc:
             raise ApiError(403, "删不了剩下的内容：%s" % exc)
     return {"path": rel, "removed": True, "tracked": tracked}
