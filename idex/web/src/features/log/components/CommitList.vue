@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-12 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-12 00:00:00
+ * @LastEditTime: 2026-12-24 04:20:00
  * @FilePath: \idex\web\src\features\log\components\CommitList.vue
  * @Description: 提交列表：提交号、作者、时间、说明、分支标签与时间线，外加多选导出与加载更多。
 -->
@@ -16,22 +16,22 @@
       title="还没有提交记录"
     />
     <div
-      v-for="entry in entries"
-      :key="entry.revision"
+      v-for="row in rows"
+      :key="row.entry.revision"
       class="revitem"
       :class="{
-        active: current && current.revision === entry.revision,
-        incoming: !entry.local,
+        active: current && current.revision === row.entry.revision,
+        incoming: !row.entry.local,
       }"
-      @click="$emit('select', entry)"
+      @click="$emit('select', row.entry)"
     >
       <svg
-        v-if="lineOf(entry)"
+        v-if="row.line"
         class="graph"
         :style="{ width: `${graphWidth}px` }"
         aria-hidden="true"
       >
-        <template v-for="seg in lineOf(entry).segments" :key="seg.key">
+        <template v-for="seg in row.line.segments" :key="seg.key">
           <path
             v-if="seg.d"
             :d="seg.d"
@@ -51,25 +51,25 @@
             stroke-linecap="round"
           />
         </template>
-        <circle :cx="lineOf(entry).x" :cy="DOT_Y" r="3.6" :fill="lineOf(entry).color" />
+        <circle :cx="row.line.x" :cy="DOT_Y" r="3.6" :fill="row.line.color" />
       </svg>
       <div class="revbody" :style="caps.commitGraph ? { paddingLeft: `${graphWidth}px` } : null">
         <div class="line1">
-          <label v-if="pickMode" class="pick" @click.stop>
+          <label class="pick" @click.stop>
             <input
               type="checkbox"
-              :checked="picked.has(entry.revision)"
-              @change="$emit('toggle-pick', entry)"
+              :checked="picked.has(row.entry.revision)"
+              @change="$emit('toggle-pick', row.entry)"
             />
           </label>
-          <span class="rev mono">{{ revLabel(entry.revision) }}</span>
-          <span class="author">{{ entry.author || '（无作者）' }}</span>
-          <span class="date">{{ formatDateTime(entry.date) }}</span>
+          <span class="rev mono">{{ row.rev }}</span>
+          <span class="author">{{ row.entry.author || '（无作者）' }}</span>
+          <span class="date">{{ formatDateTime(row.entry.date) }}</span>
         </div>
-        <div class="msg">{{ firstLine(entry.message) }}</div>
-        <div v-if="refsOf(entry).length || stateOf(entry)" class="refs">
+        <div class="msg">{{ firstLine(row.entry.message) }}</div>
+        <div v-if="row.refs.length || row.state" class="refs">
           <span
-            v-for="mark in refsOf(entry)"
+            v-for="mark in row.refs"
             :key="mark.text"
             class="ref"
             :class="mark.kind"
@@ -78,12 +78,12 @@
             <v-icon size="11">{{ mark.icon }}</v-icon>{{ mark.text }}
           </span>
           <span
-            v-if="stateOf(entry)"
+            v-if="row.state"
             class="ref"
-            :class="stateOf(entry).kind"
-            :title="stateOf(entry).title"
+            :class="row.state.kind"
+            :title="row.state.title"
           >
-            <v-icon size="11">{{ stateOf(entry).icon }}</v-icon>{{ stateOf(entry).text }}
+            <v-icon size="11">{{ row.state.icon }}</v-icon>{{ row.state.text }}
           </span>
         </div>
       </div>
@@ -97,18 +97,18 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { EmptyState } from '@toolx/web-shared/layouts'
 import { formatDateTime } from '@toolx/web-shared/format'
 import { firstLine } from '../../../utils/format'
 import { DOT_Y } from '../lib/gitGraph'
 
-defineProps({
+const props = defineProps({
   entries: { type: Array, default: () => [] },
   current: { type: Object, default: null },
   loading: { type: Boolean, default: false },
   exhausted: { type: Boolean, default: false },
   moreLoading: { type: Boolean, default: false },
-  pickMode: { type: Boolean, default: false },
   picked: { type: Object, default: () => new Set() },
   caps: { type: Object, required: true },
   listWidth: { type: Number, default: 320 },
@@ -120,6 +120,16 @@ defineProps({
 })
 
 defineEmits(['select', 'toggle-pick', 'more'])
+
+const rows = computed(() =>
+  props.entries.map((entry) => ({
+    entry,
+    line: props.lineOf(entry),
+    refs: props.refsOf(entry),
+    state: props.stateOf(entry),
+    rev: props.revLabel(entry.revision),
+  })),
+)
 </script>
 
 <style scoped>
@@ -133,6 +143,8 @@ defineEmits(['select', 'toggle-pick', 'more'])
   padding: 8px 8px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.07);
   cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
 }
 .graph {
   position: absolute;
@@ -165,10 +177,13 @@ defineEmits(['select', 'toggle-pick', 'more'])
   gap: 8px;
 }
 .pick {
-  display: inline-flex;
+  display: none;
   align-items: center;
   align-self: center;
   cursor: pointer;
+}
+.revs.picking .pick {
+  display: inline-flex;
 }
 .pick input {
   width: 15px;

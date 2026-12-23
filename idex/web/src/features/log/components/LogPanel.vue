@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-12 15:44:39
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-13 01:42:44
+ * @LastEditTime: 2026-12-24 04:30:00
  * @FilePath: \idex\web\src\features\log\components\LogPanel.vue
  * @Description: 按时间线列出提交历史，查看提交说明与逐文件差异。
 -->
@@ -12,7 +12,7 @@
       远端没同步上：{{ remote.error }}，下面是上次同步到的记录。
     </p>
 
-    <div class="tools">
+    <div class="tools" :class="{ picking: pickMode }">
       <template v-if="pickMode">
         <span class="picked">已选 {{ picked.size }} 条</span>
         <v-btn size="small" variant="text" @click="pickAll">全选本页</v-btn>
@@ -34,13 +34,34 @@
         </v-btn>
       </template>
       <template v-else>
+        <div class="summary">
+          <template v-if="remote && remote.branch">
+            <v-icon size="14">mdi-source-branch</v-icon>
+            <span class="branch mono" :title="remote.branch">{{ remote.branch }}</span>
+            <template v-if="remote.upstream">
+              <v-icon size="12" class="arrow">mdi-arrow-right-thin</v-icon>
+              <span class="upstream mono" :title="remote.upstream">{{ remote.upstream }}</span>
+            </template>
+            <span v-if="remote.ahead" class="ab" title="领先上游的提交数">
+              <v-icon size="12">mdi-arrow-up-bold</v-icon>{{ remote.ahead }}
+            </span>
+            <span v-if="remote.behind" class="ab behind" title="落后上游的提交数">
+              <v-icon size="12">mdi-arrow-down-bold</v-icon>{{ remote.behind }}
+            </span>
+          </template>
+          <template v-else-if="remote && remote.wc_revision">
+            <v-icon size="14">mdi-source-repository</v-icon>
+            <span class="branch mono">r{{ remote.wc_revision }}</span>
+          </template>
+          <span v-else class="summary-text">时间线 · {{ entries.length }} 条</span>
+        </div>
         <v-spacer />
         <v-btn
           size="small"
           variant="text"
           prepend-icon="mdi-image-outline"
           :disabled="!entries.length"
-          @click="pickMode = true"
+          @click="startPick"
         >
           导出图片
         </v-btn>
@@ -49,12 +70,12 @@
 
     <div ref="splitRef" class="split" :class="{ resizing }">
       <CommitList
+        :class="{ picking: pickMode }"
         :entries="entries"
         :current="current"
         :loading="loading"
         :exhausted="exhausted"
         :more-loading="moreLoading"
-        :pick-mode="pickMode"
         :picked="picked"
         :caps="caps"
         :list-width="listWidth"
@@ -495,6 +516,11 @@ function togglePick(entry) {
   picked.value = next
 }
 
+function startPick() {
+  picked.value = new Set()
+  pickMode.value = true
+}
+
 function pickAll() {
   picked.value = new Set(entries.value.map((entry) => entry.revision))
 }
@@ -505,7 +531,6 @@ function clearPicked() {
 
 function cancelPick() {
   pickMode.value = false
-  picked.value = new Set()
 }
 
 // 图片里的文件清单跟列表当前的摊平方式走，但目录一律展开，免得导出缺文件。
@@ -545,16 +570,30 @@ function imageName() {
   return `${formatTime(new Date(), 'YYYY-MM-DD_HHmmss')}.png`
 }
 
+async function loadCards(list) {
+  const cards = new Array(list.length)
+  let index = 0
+  const workers = Math.min(4, list.length)
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      while (index < list.length) {
+        const at = index
+        index += 1
+        const entry = list[at]
+        cards[at] = imageCard(entry, await detailOf(entry))
+      }
+    }),
+  )
+  return cards
+}
+
 async function exportPicked() {
   const list = entries.value.filter((entry) => picked.value.has(entry.revision))
   if (!list.length || exporting.value) return
   exporting.value = true
   try {
-    const cards = []
-    for (const entry of list) {
-      cards.push(imageCard(entry, await detailOf(entry)))
-    }
-    const canvas = renderCommitSheet({
+    const cards = await loadCards(list)
+    const canvas = await renderCommitSheet({
       commits: cards,
       colors: theme.current.value.colors,
       scale: 2,
@@ -590,8 +629,50 @@ defineExpose({ load })
   align-items: center;
   gap: 4px;
   min-height: 34px;
-  padding: 2px 8px;
+  padding: 2px 10px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+.tools.picking {
+  background: rgba(var(--v-theme-primary), 0.06);
+}
+.summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+.branch {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-surface));
+}
+.upstream {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arrow {
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+.ab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 0.74rem;
+  color: rgb(var(--v-theme-primary));
+}
+.ab.behind {
+  color: rgb(var(--v-theme-warning));
+}
+.summary-text {
+  white-space: nowrap;
 }
 .picked {
   font-size: 0.78rem;

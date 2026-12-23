@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-30 10:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-30 10:00:00
+ * @LastEditTime: 2026-12-24 03:50:00
  * @FilePath: \idex\web\src\features\log\lib\commitImage.js
  * @Description: 把选中的提交说明与改动文件清单画成一张 PNG。
  */
@@ -257,12 +257,39 @@ function paintCard(ctx, layout, x, y, width, theme) {
   }
 }
 
-export function renderCommitSheet({ commits = [], colors = {}, width = 940, scale = 2 } = {}) {
+const SLICE_MS = 8
+
+function now() {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now()
+}
+
+function nextFrame() {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function' && !(typeof document !== 'undefined' && document.hidden)) {
+      requestAnimationFrame(() => resolve())
+    } else {
+      setTimeout(resolve, 0)
+    }
+  })
+}
+
+export async function renderCommitSheet({ commits = [], colors = {}, width = 940, scale = 2 } = {}) {
+  await nextFrame()
   const theme = palette(colors)
   const list = Array.isArray(commits) ? commits : []
   // 量尺寸用一张临时画布，字体设好才量得准；正式画布按算出的高度再建。
   const probe = document.createElement('canvas').getContext('2d')
-  const layouts = list.map((card) => layoutCard(probe, card, width))
+  const layouts = []
+  let slice = now()
+  for (const card of list) {
+    layouts.push(layoutCard(probe, card, width))
+    if (now() - slice >= SLICE_MS) {
+      await nextFrame()
+      slice = now()
+    }
+  }
   const height = layouts.reduce((sum, item) => sum + item.height, 0)
 
   const canvas = document.createElement('canvas')
@@ -274,7 +301,9 @@ export function renderCommitSheet({ commits = [], colors = {}, width = 940, scal
   ctx.fillRect(0, 0, width, height)
 
   let y = 0
-  layouts.forEach((layout, index) => {
+  slice = now()
+  for (let index = 0; index < layouts.length; index += 1) {
+    const layout = layouts[index]
     paintCard(ctx, layout, 0, y, width, theme)
     y += layout.height
     if (index < layouts.length - 1) {
@@ -285,7 +314,11 @@ export function renderCommitSheet({ commits = [], colors = {}, width = 940, scal
       ctx.lineTo(width, y)
       ctx.stroke()
     }
-  })
+    if (now() - slice >= SLICE_MS) {
+      await nextFrame()
+      slice = now()
+    }
+  }
   return canvas
 }
 
