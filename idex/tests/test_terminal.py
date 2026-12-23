@@ -24,7 +24,7 @@ sys.path.insert(0, str(WEB))
 from server_stores import Workspaces
 from terminal import ws
 from terminal.routes import TerminalRoutes
-from terminal.service import TerminalSession
+from terminal.service import MAX_CHUNKS, TerminalSession
 from web import ApiError
 
 
@@ -94,6 +94,53 @@ class WebSocketTest(unittest.TestCase):
             left.close()
             right.close()
 
+    def test_send_parts_handles_partial_write_and_fallback(self):
+        class PartialSocket:
+            def __init__(self):
+                self.out = bytearray()
+                self.calls = 0
+
+            def sendmsg(self, buffers):
+                flat = b"".join(bytes(buf) for buf in buffers)
+                self.calls += 1
+                keep = 2 if self.calls == 1 else len(flat)
+                self.out.extend(flat[:keep])
+                return keep
+
+        sock = PartialSocket()
+        ws.send_parts(sock, [b"abc", b"defgh"])
+        self.assertEqual(bytes(sock.out), b"abcdefgh")
+        self.assertGreater(sock.calls, 1)
+
+        class PlainSocket:
+            def __init__(self):
+                self.out = b""
+
+            def sendall(self, data):
+                self.out += data
+
+        plain = PlainSocket()
+        ws.send_parts(plain, [b"abc", b"def"])
+        self.assertEqual(plain.out, b"abcdef")
+
+    def test_send_parts_caps_iov_count(self):
+        class CountSocket:
+            def __init__(self):
+                self.out = bytearray()
+                self.sizes = []
+
+            def sendmsg(self, buffers):
+                self.sizes.append(len(buffers))
+                flat = b"".join(bytes(buf) for buf in buffers)
+                self.out.extend(flat)
+                return len(flat)
+
+        parts = [bytes([index % 256]) for index in range(ws.IOV_LIMIT + 20)]
+        sock = CountSocket()
+        ws.send_parts(sock, parts)
+        self.assertEqual(bytes(sock.out), b"".join(parts))
+        self.assertTrue(all(size <= ws.IOV_LIMIT for size in sock.sizes))
+
 
 class TerminalSessionTest(unittest.TestCase):
     def wait_for(self, session, marker, timeout=8):
@@ -161,6 +208,27 @@ class TerminalSessionTest(unittest.TestCase):
             finally:
                 session.close()
 
+    def test_chunk_count_caps_history_and_throttles_unacked(self):
+        with tempfile.TemporaryDirectory() as root:
+            session = TerminalSession("w4", root, 80, 24)
+            box = None
+            try:
+                self.wait_for(session, b"$")
+                box = session.subscribe()
+                for _ in range(MAX_CHUNKS + 20):
+                    session._append(b"x")
+                with session.lock:
+                    self.assertLessEqual(len(session.history), MAX_CHUNKS)
+                    self.assertTrue(session._over_capacity())
+                    seq = session.seq
+                session.ack(seq)
+                with session.lock:
+                    self.assertFalse(session._over_capacity())
+            finally:
+                if box is not None:
+                    session.unsubscribe(box)
+                session.close()
+
 
 class TerminalRoutesStoreTest(unittest.TestCase):
     """工作副本移出列表后终端接口照常：目录没动，还开着的终端不该断。"""
@@ -217,6 +285,27 @@ class TerminalRoutesStoreTest(unittest.TestCase):
     def test_unknown_workspace_still_rejected(self):
         with self.assertRaises(ApiError):
             self.routes._terminal_sessions({"ws": ["nope"]})
+
+
+class TerminalSendChunkTest(unittest.TestCase):
+    def test_chunk_uses_single_sendmsg(self):
+        class Conn:
+            def __init__(self):
+                self.calls = []
+
+            def sendmsg(self, buffers):
+                data = b"".join(bytes(buf) for buf in buffers)
+                self.calls.append(data)
+                return len(data)
+
+        routes = TerminalRoutes()
+        routes.connection = Conn()
+        routes._terminal_send_chunk(7, [b"ab", b"cd"])
+        self.assertEqual(len(routes.connection.calls), 1)
+        self.assertEqual(
+            routes.connection.calls[0],
+            ws.encode_frame(ws.OP_BINARY, struct.pack("!I", 7) + b"abcd"),
+        )
 
 
 class TerminalDirTest(unittest.TestCase):

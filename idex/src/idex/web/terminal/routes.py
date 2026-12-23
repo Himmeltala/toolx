@@ -125,13 +125,14 @@ class TerminalRoutes:
         with self._send_lock():
             self.connection.sendall(ws.encode_frame(opcode, payload))
 
-    # 大块输出分两次发：帧头加序号很小，数据块不再复制一遍。
+    # 帧头与序号合成一小段，数据块原样各成一段，sendmsg 一次发完。
     def _terminal_send_chunk(self, seq, payload):
+        parts = payload if isinstance(payload, (list, tuple)) else [payload]
         head = struct.pack("!I", seq)
-        frame = ws.frame_header(ws.OP_BINARY, len(head) + len(payload))
+        size = len(head) + sum(len(part) for part in parts)
+        frame = ws.frame_header(ws.OP_BINARY, size) + head
         with self._send_lock():
-            self.connection.sendall(frame + head)
-            self.connection.sendall(payload)
+            ws.send_parts(self.connection, [frame, *parts])
 
     # 会话结束时把队列里还没发的块补发完，别把重放期间的最后一屏丢掉。
     def _drain_queue(self, box, sent):
@@ -152,14 +153,14 @@ class TerminalRoutes:
             sent = seq
             if size >= BATCH_LIMIT:
                 try:
-                    self._terminal_send_chunk(sent, b"".join(parts))
+                    self._terminal_send_chunk(sent, parts)
                 except OSError:
                     return sent
                 parts = []
                 size = 0
         if parts:
             try:
-                self._terminal_send_chunk(sent, b"".join(parts))
+                self._terminal_send_chunk(sent, parts)
             except OSError:
                 pass
         return sent
@@ -194,11 +195,11 @@ class TerminalRoutes:
                     size += len(data)
                     sent = seq
                     if size >= BATCH_LIMIT:
-                        self._terminal_send_chunk(sent, b"".join(parts))
+                        self._terminal_send_chunk(sent, parts)
                         parts = []
                         size = 0
                 if parts:
-                    self._terminal_send_chunk(sent, b"".join(parts))
+                    self._terminal_send_chunk(sent, parts)
             except OSError:
                 return
             if session.done:
@@ -293,7 +294,7 @@ class TerminalRoutes:
                     payload.append(next_data)
                     size += len(next_data)
                 try:
-                    self._terminal_send_chunk(seq, b"".join(payload))
+                    self._terminal_send_chunk(seq, payload)
                 except OSError:
                     break
                 sent = seq

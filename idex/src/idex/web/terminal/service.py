@@ -25,6 +25,8 @@ BATCH_LIMIT = 256 * 1024
 SOFT_BUFFER = 1024 * 1024
 # 没有客户端看时只留最近这一段，换回来还能看到最近的屏幕内容。
 IDLE_BUFFER = 256 * 1024
+# 缓冲按字节和块数双限：输出碎成很多小块时，元组和引用开销会远大于数据本身。
+MAX_CHUNKS = 4096
 IDLE_SECONDS = 30 * 60
 
 
@@ -67,10 +69,13 @@ class TerminalSession:
         self.resize(cols, rows)
         threading.Thread(target=self._pump, name="idex-term-%s" % self.id, daemon=True).start()
 
+    def _over_capacity(self):
+        return self.buffered > SOFT_BUFFER or len(self.chunks) > MAX_CHUNKS
+
     def _pump(self):
         while not self.closed:
             with self.lock:
-                while self.buffered > SOFT_BUFFER and not self.closed:
+                while not self.closed and self._over_capacity():
                     self.lock.wait(timeout=1)
             try:
                 ready, _, _ = select.select([self.fd], [], [], 1)
@@ -79,22 +84,24 @@ class TerminalSession:
             if not ready:
                 continue
             # 先把 PTY 里现成可读的数据攒成一批，再按一个序号发出去。
-            batch = bytearray()
+            parts = []
+            size = 0
             eof = False
             try:
-                while len(batch) < BATCH_LIMIT:
-                    data = os.read(self.fd, min(READ_SIZE, BATCH_LIMIT - len(batch)))
+                while size < BATCH_LIMIT:
+                    data = os.read(self.fd, min(READ_SIZE, BATCH_LIMIT - size))
                     if not data:
                         eof = True
                         break
-                    batch.extend(data)
+                    parts.append(data)
+                    size += len(data)
                     more, _, _ = select.select([self.fd], [], [], 0)
                     if not more:
                         break
             except (OSError, ValueError):
                 eof = True
-            if batch:
-                self._append(bytes(batch))
+            if parts:
+                self._append(parts[0] if len(parts) == 1 else b"".join(parts))
             if eof:
                 break
         # shell 自己退出时顺手收掉进程，别把僵尸留到空闲回收。
@@ -114,7 +121,9 @@ class TerminalSession:
             # 历史不管有没有订阅者、确认到哪，都只留最近一段；重连从这里重放。
             self.history.append((self.seq, data))
             self.history_bytes += len(data)
-            while self.history_bytes > IDLE_BUFFER and self.history:
+            while self.history and (
+                self.history_bytes > IDLE_BUFFER or len(self.history) > MAX_CHUNKS
+            ):
                 _, old = self.history.popleft()
                 self.history_bytes -= len(old)
             self.last_active = time.monotonic()
@@ -160,7 +169,7 @@ class TerminalSession:
             self.lock.notify_all()
 
     def _trim(self, limit):
-        while self.buffered > limit and self.chunks:
+        while self.chunks and (self.buffered > limit or len(self.chunks) > MAX_CHUNKS):
             _, old = self.chunks.popleft()
             self.buffered -= len(old)
 

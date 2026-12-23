@@ -69,12 +69,15 @@ let fitTimer = 0
 
 // 输出先攒着，一帧或一批再写进 xterm；确认也攒着发，别让每个块都占一条消息。
 const FLUSH_BYTES = 256 * 1024
+// 后台标签不跟帧刷新，攒够时间或字节再写，切回来立即补上。
+const HIDDEN_FLUSH_DELAY = 200
 const ACK_DELAY = 120
 const ACK_BYTES = 256 * 1024
 let writeQueue = []
 let writeBytes = 0
 let writeRaf = 0
 let writeTimer = 0
+let writeImmediate = false
 let latestSeq = 0
 let ackSeq = 0
 let ackSent = 0
@@ -227,7 +230,7 @@ function unloadWebgl() {
   releaseWebgl(props.session)
 }
 
-// 攒够一批或到了下一帧就合并写入一次；隐藏页签用定时器，别让后台终端把输出一直压着。
+// 攒够一批或到了下一帧就合并写入一次；隐藏页签与后台标签用定时器，别让看不见的终端一直刷新。
 function scheduleFlush() {
   // 隐藏页签里 rAF 不跑，已经挂着的那一帧要撤掉换定时器，否则输出永远等不到刷新。
   if (document.hidden) {
@@ -235,11 +238,27 @@ function scheduleFlush() {
       cancelAnimationFrame(writeRaf)
       writeRaf = 0
     }
-    if (!writeTimer) writeTimer = setTimeout(flushWrites, 50)
+    if (!writeTimer) {
+      writeImmediate = false
+      writeTimer = setTimeout(flushWrites, 50)
+    }
+    return
+  }
+  if (!props.active) {
+    if (writeRaf) return
+    const fast = writeBytes >= FLUSH_BYTES
+    if (writeTimer) {
+      if (writeImmediate || !fast) return
+      clearTimeout(writeTimer)
+      writeTimer = 0
+    }
+    writeImmediate = fast
+    writeTimer = setTimeout(flushWrites, fast ? 0 : HIDDEN_FLUSH_DELAY)
     return
   }
   if (writeRaf || writeTimer) return
   if (writeBytes >= FLUSH_BYTES) {
+    writeImmediate = true
     writeTimer = setTimeout(flushWrites, 0)
     return
   }
@@ -255,13 +274,19 @@ function flushWrites() {
     clearTimeout(writeTimer)
     writeTimer = 0
   }
+  writeImmediate = false
   if (!writeQueue.length) return
   const total = writeBytes
-  const merged = new Uint8Array(total)
-  let at = 0
-  for (const part of writeQueue) {
-    merged.set(part, at)
-    at += part.byteLength
+  let merged
+  if (writeQueue.length === 1) {
+    merged = writeQueue[0]
+  } else {
+    merged = new Uint8Array(total)
+    let at = 0
+    for (const part of writeQueue) {
+      merged.set(part, at)
+      at += part.byteLength
+    }
   }
   const seq = latestSeq
   writeQueue = []
@@ -343,7 +368,8 @@ function closeFind() {
   props.session.term?.focus()
 }
 
-function fit() {
+function fit(force = false) {
+  if (!props.active && !force) return
   const el = wrap.value
   const addon = props.session.fit
   const term = props.session.term
@@ -397,12 +423,15 @@ onMounted(() => {
     buildTerminal()
   }
   nextTick(() => {
-    fit()
+    fit(true)
     connect()
     loadWebgl()
     if (props.active) props.session.term?.focus()
   })
-  observer = new ResizeObserver(scheduleFit)
+  // 后台标签本次尺寸变化不用跟，切回来时再量。
+  observer = new ResizeObserver(() => {
+    if (props.active) scheduleFit()
+  })
   observer.observe(wrap.value)
 })
 
@@ -428,6 +457,7 @@ watch(
     nextTick(() => {
       fit()
       loadWebgl()
+      flushWrites()
       props.session.term?.focus()
     })
   },

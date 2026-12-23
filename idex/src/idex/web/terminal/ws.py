@@ -18,6 +18,8 @@ OP_BINARY = 0x2
 OP_CLOSE = 0x8
 OP_PING = 0x9
 OP_PONG = 0xA
+# sendmsg 一次最多传的散段数；留余量，超过就把尾部合并。
+IOV_LIMIT = 512
 
 
 def accept_key(key):
@@ -41,9 +43,35 @@ def frame_header(opcode, size):
 
 
 def encode_frame(opcode, payload=b""):
-    """整帧一次拼好；大块输出走 frame_header + 分两次发送，省一次整块复制。"""
+    """整帧一次拼好；大块输出走 frame_header 与 send_parts，省整块复制。"""
     data = payload.encode("utf-8") if isinstance(payload, str) else bytes(payload)
     return frame_header(opcode, len(data)) + data
+
+
+def send_parts(sock, parts):
+    """多段数据一次 sendmsg 发出；内核直接收集各段，不再拼成一整块复制。"""
+    chunks = [part for part in parts if part]
+    if not chunks:
+        return
+    if len(chunks) > IOV_LIMIT:
+        chunks = chunks[: IOV_LIMIT - 1] + [b"".join(chunks[IOV_LIMIT - 1:])]
+    sender = getattr(sock, "sendmsg", None)
+    if sender is None:
+        sock.sendall(b"".join(chunks))
+        return
+    views = [memoryview(chunk) for chunk in chunks]
+    while views:
+        sent = sender(views)
+        if not sent:
+            raise OSError("连接已关闭")
+        while sent and views:
+            head = views[0]
+            if sent >= len(head):
+                sent -= len(head)
+                views.pop(0)
+            else:
+                views[0] = head[sent:]
+                sent = 0
 
 
 def unmask(payload, mask):
