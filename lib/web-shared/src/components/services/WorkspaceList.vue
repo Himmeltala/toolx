@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-11 18:40:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-24 00:35:00
+ * @LastEditTime: 2026-12-24 02:00:00
  * @FilePath: \lib\web-shared\src\components\services\WorkspaceList.vue
  * @Description: 
 -->
@@ -10,48 +10,81 @@
 <template>
   <div class="list" @contextmenu.prevent.stop="blankMenu">
     <div class="head">
-      <span v-if="labels.headTitle" class="head-title">{{ labels.headTitle }}</span>
-      <div class="head-actions">
+      <v-text-field
+        v-if="searchOpen"
+        ref="searchRef"
+        v-model="searchText"
+        density="compact"
+        variant="solo-filled"
+        rounded="lg"
+        flat
+        hide-details
+        :placeholder="labels.searchPlaceholder"
+        append-inner-icon="mdi-close"
+        class="search"
+        @click:append-inner="closeSearch"
+        @keydown.esc="closeSearch"
+      />
+      <template v-else>
         <v-btn
-          v-if="groupCount"
+          icon="mdi-magnify"
           size="x-small"
-          density="comfortable"
           variant="text"
-          :icon="true"
-          :title="collapsedAll ? labels.expandAll : labels.collapseAll"
-          @click="toggleAll"
-        >
-          <v-icon size="16">
-            {{ collapsedAll ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal' }}
-          </v-icon>
-        </v-btn>
-        <v-btn
-          v-if="scan"
-          size="x-small"
-          density="comfortable"
-          variant="text"
-          :icon="true"
-          :title="labels.refreshAll"
-          :disabled="!refreshPaths.length"
-          @click="refreshAll"
-        >
-          <v-icon size="16">mdi-refresh</v-icon>
-        </v-btn>
-        <v-btn
-          size="x-small"
-          density="comfortable"
-          variant="text"
-          :icon="true"
-          :title="labels.resetOrder"
-          @click="resetOrder"
-        >
-          <v-icon size="16">mdi-sort-variant</v-icon>
-        </v-btn>
-      </div>
+          class="head-btn"
+          :title="labels.searchTitle"
+          @click="openSearch()"
+        />
+        <span v-if="labels.headTitle" class="head-title">{{ labels.headTitle }}</span>
+        <div class="head-actions">
+          <v-btn
+            v-if="groupCount"
+            size="x-small"
+            density="comfortable"
+            variant="text"
+            :icon="true"
+            :title="collapsedAll ? labels.expandAll : labels.collapseAll"
+            :disabled="searching"
+            @click="toggleAll"
+          >
+            <v-icon size="16">
+              {{ collapsedAll ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal' }}
+            </v-icon>
+          </v-btn>
+          <v-btn
+            size="x-small"
+            density="comfortable"
+            variant="text"
+            :icon="true"
+            :title="labels.resetOrder"
+            @click="resetOrder"
+          >
+            <v-icon size="16">mdi-sort-variant</v-icon>
+          </v-btn>
+          <v-btn
+            v-if="scan"
+            size="x-small"
+            density="comfortable"
+            variant="text"
+            :icon="true"
+            :title="labels.refreshAll"
+            :disabled="!refreshPaths.length"
+            @click="refreshAll"
+          >
+            <v-icon size="16">mdi-refresh</v-icon>
+          </v-btn>
+        </div>
+      </template>
     </div>
 
     <EmptyState
-      v-if="!workspaces.length && !groupCount"
+      v-if="searching && !rows.length"
+      icon="mdi-magnify"
+      :icon-size="40"
+      :title="labels.searchEmpty"
+    />
+
+    <EmptyState
+      v-if="!searching && !workspaces.length && !groupCount"
       icon="mdi-folder-open-outline"
       :icon-size="44"
       :title="labels.empty"
@@ -79,7 +112,7 @@
         />
         <v-list-item-title v-if="row.kind === 'group'" class="gname">
           <v-icon size="16">
-            {{ collapsedIds.has(row.id) ? 'mdi-chevron-right' : 'mdi-chevron-down' }}
+            {{ !searching && collapsedIds.has(row.id) ? 'mdi-chevron-right' : 'mdi-chevron-down' }}
           </v-icon>
           <v-icon size="16">mdi-folder-outline</v-icon>
           <span class="gtext">{{ row.name }}</span>
@@ -275,7 +308,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import ContextMenu from '../../feedbacks/commons/ContextMenu.vue'
 import EmptyState from '../../layouts/commons/EmptyState.vue'
@@ -289,6 +322,7 @@ import {
   fullNodes as buildNodes,
   inSubtree as isInside,
   listGroups,
+  searchRows,
   sortSiblings,
 } from '../../utils/services/workspaceLayout.js'
 
@@ -313,6 +347,9 @@ const DEFAULTS = {
   expandAll: '一键展开分组',
   resetOrder: '恢复默认排序',
   refreshAll: '刷新所有工作副本',
+  searchTitle: '搜索项目',
+  searchPlaceholder: '搜索项目',
+  searchEmpty: '没有匹配的项目',
   empty: '还没有工作区',
   forgetTitle: '移出工作区',
   menuAlias: '设置别名',
@@ -346,6 +383,10 @@ const collapsedStore = props.storageKey
 const collapsedIds = computed(
   () => new Set(Array.isArray(collapsedStore.value) ? collapsedStore.value : []),
 )
+const searchRef = ref(null)
+const searchOpen = ref(false)
+const searchText = ref('')
+const searching = computed(() => !!searchText.value.trim())
 const dragItem = ref(null)
 const dropTarget = ref(null)
 
@@ -396,6 +437,20 @@ function refreshAll() {
   emit('refresh-all', refreshPaths.value)
 }
 
+function openSearch() {
+  searchOpen.value = true
+  nextTick(() => {
+    const field = searchRef.value && searchRef.value.$el
+    const input = field && field.querySelector('input')
+    if (input) input.focus()
+  })
+}
+
+function closeSearch() {
+  searchText.value = ''
+  searchOpen.value = false
+}
+
 function resetOrder() {
   const nodes = fullNodes().map((node) => {
     if (!('order' in node)) return node
@@ -406,7 +461,13 @@ function resetOrder() {
   commit(nodes)
 }
 
-const rows = computed(() => flattenRows(props.groups, props.workspaces, collapsedIds.value))
+const rows = computed(() => {
+  const list = flattenRows(props.groups, props.workspaces, searching.value ? new Set() : collapsedIds.value)
+  if (!searching.value) return list
+  return searchRows(list, searchText.value, (ws) =>
+    [ws.alias, baseName(ws.root), ws.root, ws.url].filter(Boolean).join(' '),
+  )
+})
 const groupChoices = computed(() => listGroups(props.groups))
 
 // 改结构之前先补成一张完整的表：没登记的工作区补到最外层，已经移出的丢掉。
@@ -475,7 +536,7 @@ const { onPointerDown: startRowDrag, consumeClick } = usePointerDrag({
 })
 
 function onRowPointerDown(event, row) {
-  if (event.target?.closest?.('button, a, input')) return
+  if (searching.value || event.target?.closest?.('button, a, input')) return
   startRowDrag(row, event)
 }
 
@@ -494,6 +555,7 @@ function rowClick(row, event) {
     emit('select', row.id)
     return
   }
+  if (searching.value) return
   const next = new Set(collapsedIds.value)
   if (next.has(row.id)) next.delete(row.id)
   else next.add(row.id)
@@ -1010,14 +1072,26 @@ function drop() {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 4px 12px;
 }
 .head-title {
+  flex: 0 0 auto;
   font-size: 0.82rem;
   letter-spacing: 0.06em;
   color: rgb(var(--v-theme-on-surface-variant));
 }
+.search {
+  width: 100%;
+}
+.head-btn {
+  opacity: 0.86;
+}
+.head-btn:hover {
+  opacity: 1;
+}
 .head-actions {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 2px;
