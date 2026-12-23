@@ -1,7 +1,7 @@
 # @Author: Himmeltala
 # @Date: 2026-11-26 09:29:54
 # @LastEditors: Himmeltala
-# @LastEditTime: 2026-12-24 05:10:00
+# @LastEditTime: 2026-12-24 05:30:00
 # @FilePath: \idex\src\idex\web\browse_fs.py
 # @Description: 浏览目录的读写：列目录、取文件、保存，以及新建、改名、删除。
 
@@ -432,6 +432,24 @@ def _remove_copied(path):
         pass
 
 
+def copy_tree(src, dest):
+    """复制目录：Linux 优先交给系统 cp -a，深层目录比 Python 逐层遍历快。"""
+    cp = shutil.which("cp") if os.name == "posix" else None
+    if cp:
+        try:
+            proc = subprocess.run([cp, "-a", "--", src, dest], capture_output=True, text=True)
+        except OSError:
+            proc = None
+        if proc is not None:
+            if proc.returncode != 0:
+                lines = (proc.stderr or "").strip().splitlines()
+                raise OSError(lines[-1] if lines else "cp 失败")
+            if not os.path.lexists(dest):
+                raise OSError("复制后没有目标目录：%s" % dest)
+            return
+    shutil.copytree(src, dest, symlinks=True)
+
+
 def copy_entries(from_root, rels, to_root, dest_dir):
     """把源工作副本里的条目复制到另一份工作副本的目录；目标重名直接拒绝。"""
     parent_rel, parent = browse_parent(to_root, dest_dir)
@@ -460,7 +478,7 @@ def copy_entries(from_root, rels, to_root, dest_dir):
         for src, name, dest_rel, dest in plan:
             targets.append(dest)
             if os.path.isdir(src) and not os.path.islink(src):
-                shutil.copytree(src, dest, symlinks=True)
+                copy_tree(src, dest)
             else:
                 shutil.copy2(src, dest, follow_symlinks=False)
     except OSError as exc:
