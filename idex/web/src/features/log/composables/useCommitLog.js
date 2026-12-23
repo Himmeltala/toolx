@@ -134,14 +134,17 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page
     texts.value = { original: '', current: '', ready: false }
     diffError.value = ''
     if (!entry) return
-    if (!entry.paths.length) {
-      // git 的列表不带路径，选中这一条时从提交详情里取一次，取到就记在这条提交上。
-      const data = await loadDetail(entry)
-      if (!current.value || current.value.revision !== entry.revision) return
-      if (data && data.paths) entry.paths = data.paths
-    } else {
-      // 日志本身带路径的实现，说明照样后台取，差异不用等它。
-      loadDetail(entry)
+    // 日志列表已经带完整说明与路径的实现不用再取详情。
+    if (!caps().logComplete) {
+      if (!entry.paths.length) {
+        // git 的列表不带路径，选中这一条时从提交详情里取一次，取到就记在这条提交上。
+        const data = await loadDetail(entry)
+        if (!current.value || current.value.revision !== entry.revision) return
+        if (data && data.paths) entry.paths = data.paths
+      } else {
+        // 日志本身带路径的实现，说明照样后台取，差异不用等它。
+        loadDetail(entry)
+      }
     }
     // 提交里的文件常常好几个，默认打开第一个，省一次点击。
     if (entry.paths.length) await openPath(entry.paths[0].path)
@@ -173,9 +176,9 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page
     }
   }
 
-  // 导出图片按提交号逐条取说明，不动当前选中；取到的路径也回填到列表条目。
+  // 导出图片按提交号取说明，不动当前选中；取到的路径也回填到列表条目。
   async function detailOf(entry) {
-    if (!entry) return null
+    if (!entry || caps().logComplete) return null
     const revision = entry.revision
     if (current.value && current.value.revision === revision && detail.value) {
       rememberDetail(revision, detail.value)
@@ -193,6 +196,60 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page
       entry.paths = data.paths
     }
     return data
+  }
+
+  // 导出多条提交时，未缓存的 git 详情合成一次请求；接口不可用时退回逐条取。
+  async function loadDetails(list) {
+    const out = new Map()
+    const pending = []
+    for (const entry of list || []) {
+      if (!entry || !entry.revision || out.has(entry.revision)) continue
+      const revision = entry.revision
+      if (caps().logComplete) {
+        out.set(revision, null)
+      } else if (current.value && current.value.revision === revision && detail.value) {
+        rememberDetail(revision, detail.value)
+        out.set(revision, detail.value)
+      } else if (detailCache.has(revision)) {
+        const data = detailCache.get(revision)
+        rememberDetail(revision, data)
+        out.set(revision, data)
+      } else {
+        pending.push(entry)
+      }
+    }
+    if (!pending.length) return out
+    const remember = (entry, data) => {
+      rememberDetail(entry.revision, data)
+      if (data && data.paths && data.paths.length && !(entry.paths || []).length) {
+        entry.paths = data.paths
+      }
+      out.set(entry.revision, data || null)
+    }
+    if (typeof client.commits === 'function') {
+      try {
+        const data = await client.commits(wsId(), pending.map((entry) => entry.revision))
+        const map = (data && data.commits) || {}
+        for (const entry of pending) remember(entry, map[entry.revision])
+        return out
+      } catch (err) {
+        // 批量接口失败时逐条取，单条读不了就按没有详情处理。
+      }
+    }
+    let index = 0
+    const workers = Math.min(4, pending.length)
+    await Promise.all(
+      Array.from({ length: workers }, async () => {
+        while (index < pending.length) {
+          const at = index
+          index += 1
+          const entry = pending[at]
+          const data = await detailOf(entry)
+          out.set(entry.revision, data || null)
+        }
+      }),
+    )
+    return out
   }
 
   async function openPath(path) {
@@ -327,6 +384,7 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page
     more,
     select,
     detailOf,
+    loadDetails,
     openPath,
     showDeferred,
   }

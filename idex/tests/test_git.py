@@ -923,6 +923,33 @@ class GitOperations(unittest.TestCase):
         self.assertEqual(second, first)
         self.assertEqual(calls, [])
 
+    def test_commit_details_batch_uses_one_git_show(self):
+        (self.work / "b.txt").write_text("b\n", "utf-8")
+        run(["git", "add", "b.txt"], cwd=self.work)
+        run(["git", "commit", "-qm", "标题\n\n批量正文"], cwd=self.work)
+        newer = git_out("rev-parse", "HEAD", cwd=self.work)
+        older = git_out("rev-parse", "HEAD~1", cwd=self.work)
+        module = gitmod.git_commit_details.__globals__
+        original = module["git"]
+        calls = []
+        gitmod.git_prefix(str(self.work))
+
+        def counted(args, *rest, **kwargs):
+            calls.append(list(args))
+            return original(args, *rest, **kwargs)
+
+        with mock.patch.dict(
+            module,
+            {"git": counted, "_DETAILS": gitmod.RecentCache(16)},
+        ):
+            details = gitmod.git_commit_details(str(self.work), [older, newer])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], "show")
+        self.assertIn("b.txt", [item["path"] for item in details[newer]["paths"]])
+        self.assertEqual(details[newer]["message"], "标题\n\n批量正文")
+        self.assertEqual(details[older]["message"], "base")
+        self.assertEqual(details[older]["revision"], older)
+
     def test_log_all_refs_covers_branches_and_tags(self):
         run(["git", "switch", "-q", "-c", "dev"], cwd=self.work)
         (self.work / "dev.txt").write_text("dev\n", "utf-8")

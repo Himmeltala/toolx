@@ -115,6 +115,7 @@ export const api = {
       `/log?ws=${encodeParam(ws)}&limit=${limit}&skip=${skip}&sync=${sync ? 1 : 0}&all=${allRefs ? 1 : 0}`
     ),
   commit: (ws, rev) => call('GET', `/commit?ws=${encodeParam(ws)}&rev=${encodeParam(rev)}`),
+  commits: (ws, revs) => call('POST', '/commits', { ws, revs }),
   revision: (ws, rev, path = '', full = false) =>
     call(
       'GET',

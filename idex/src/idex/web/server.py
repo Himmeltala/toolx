@@ -71,6 +71,7 @@ READ_ROUTES = {
     "log": lambda h, m, q, b: h._log(q),
     "revision": lambda h, m, q, b: h._revision(q),
     "commit": lambda h, m, q, b: h._commit_detail(q),
+    "commits": lambda h, m, q, b: h._commits(b) if m == "POST" else _NOT_HANDLED,
     "sync-info": lambda h, m, q, b: h._sync_info(q),
     "tree": lambda h, m, q, b: h._tree(q),
     "stat": lambda h, m, q, b: h._stat(q),

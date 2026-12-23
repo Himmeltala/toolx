@@ -380,7 +380,7 @@ const {
   load,
   more,
   select,
-  detailOf,
+  loadDetails,
   openPath,
   showDeferred,
 } = useCommitLog({
@@ -571,20 +571,8 @@ function imageName() {
 }
 
 async function loadCards(list) {
-  const cards = new Array(list.length)
-  let index = 0
-  const workers = Math.min(4, list.length)
-  await Promise.all(
-    Array.from({ length: workers }, async () => {
-      while (index < list.length) {
-        const at = index
-        index += 1
-        const entry = list[at]
-        cards[at] = imageCard(entry, await detailOf(entry))
-      }
-    }),
-  )
-  return cards
+  const details = await loadDetails(list)
+  return list.map((entry) => imageCard(entry, details.get(entry.revision) || null))
 }
 
 async function exportPicked() {

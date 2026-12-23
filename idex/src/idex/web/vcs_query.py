@@ -23,6 +23,7 @@ from git_query import (
     git_change_diff,
     git_changes,
     git_commit_detail,
+    git_commit_details,
     git_diff_of,
     git_head,
     git_head_branch,

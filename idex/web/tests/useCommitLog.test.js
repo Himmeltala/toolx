@@ -18,13 +18,13 @@ function entry(revision, paths = []) {
   return { revision, paths, message: `${revision} 说明`, date: '', local: true, pushed: true }
 }
 
-function setup(client) {
+function setup(client, caps = GIT) {
   return useCommitLog({
     wsId: () => 'w',
     refresh: () => 0,
     allBranches: ref(true),
     diffScope: ref('file'),
-    caps: () => GIT,
+    caps: () => caps,
     autoStart: false,
     client,
   })
@@ -156,4 +156,83 @@ test('重复选中同一提交复用说明缓存', async () => {
   assert.equal(commits, 2)
   await view.select(view.entries.value[0])
   assert.equal(commits, 2)
+})
+
+test('导出多条 git 提交时合并详情请求，路径回填到列表条目', async () => {
+  let commitCalls = 0
+  let batchRevs = []
+  const client = {
+    log: async () => ({
+      entries: [
+        entry('r1', [{ path: 'a.js', name: 'a.js', action: 'M' }]),
+        entry('r2'),
+        entry('r3'),
+      ],
+      remote: null,
+    }),
+    commit: async (ws, rev) => {
+      commitCalls += 1
+      return { revision: rev, paths: [], message: `单条 ${rev}` }
+    },
+    commits: async (ws, revs) => {
+      batchRevs = revs
+      return {
+        commits: Object.fromEntries(
+          revs.map((rev) => [
+            rev,
+            {
+              revision: rev,
+              paths: [{ path: `${rev}.js`, name: `${rev}.js`, action: 'A' }],
+              message: `批量 ${rev}`,
+            },
+          ]),
+        ),
+      }
+    },
+    revision: async () => ({ text: '', truncated: false }),
+  }
+  const view = setup(client)
+  await view.load()
+  commitCalls = 0
+  const [first, second, third] = view.entries.value
+  const details = await view.loadDetails([first, second, third])
+  assert.deepEqual(batchRevs, ['r2', 'r3'])
+  assert.equal(commitCalls, 0)
+  assert.equal(details.get('r1').message, '单条 r1')
+  assert.equal(details.get('r2').message, '批量 r2')
+  assert.deepEqual(second.paths.map((item) => item.path), ['r2.js'])
+  assert.deepEqual(third.paths.map((item) => item.path), ['r3.js'])
+})
+
+test('SVN 列表自带详情，选中与导出都不请求详情接口', async () => {
+  let commits = 0
+  const svn = capabilitiesOf('svn')
+  const client = {
+    log: async () => ({
+      entries: [
+        {
+          ...entry('1', [{ path: 'a.txt', name: 'a.txt', action: 'M' }]),
+          message: '完整说明',
+        },
+        entry('2', [{ path: 'b.txt', name: 'b.txt', action: 'A' }]),
+      ],
+      remote: null,
+    }),
+    commit: async () => {
+      commits += 1
+      return { paths: [], message: '' }
+    },
+    revision: async () => ({ text: '', truncated: false }),
+  }
+  const view = setup(client, svn)
+  await view.load()
+  assert.equal(commits, 0)
+  assert.equal(view.current.value.revision, '1')
+  assert.equal(view.current.value.message, '完整说明')
+  await view.select(view.entries.value[1])
+  assert.equal(commits, 0)
+  assert.equal(await view.detailOf(view.entries.value[0]), null)
+  const details = await view.loadDetails(view.entries.value)
+  assert.equal(details.get('1'), null)
+  assert.equal(commits, 0)
 })

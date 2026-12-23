@@ -278,6 +278,10 @@ class SvnWorkspace(unittest.TestCase):
         self.assertEqual(status, 200, data)
         self.assertEqual(data["entries"][0]["revision"], "1")
 
+        status, data = self.call("/commits", {"ws": wid, "revs": ["1"]})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["commits"]["1"]["message"], "first")
+
         status, data = self.call("/revision?ws=%s&rev=1" % wid)
         self.assertEqual(status, 200, data)
         self.assertIn("+hello", data["text"])

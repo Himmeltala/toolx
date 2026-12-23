@@ -18,6 +18,7 @@ from vcs_query import (
     clip,
     git_change_diff,
     git_commit_detail,
+    git_commit_details,
     git_log,
     git_original,
     git_remote_sync,
@@ -101,6 +102,20 @@ class VcsRoutes:
         else:
             data = svn_commit_detail(ws["root"], rev)
         return {"workspace": ws, **data}
+
+    def _commits(self, body):
+        ws = self.store.find(str(body.get("ws", "")))
+        if ws is None:
+            raise ApiError(404, "没有这个工作区：%s" % body.get("ws", ""))
+        revs = body.get("revs")
+        if not isinstance(revs, list):
+            raise ApiError(400, "提交号列表不对")
+        revs = [str(rev) for rev in revs if rev]
+        if ws.get("vcs") == "git":
+            return {"commits": git_commit_details(ws["root"], revs)}
+        return {
+            "commits": {rev: svn_commit_detail(ws["root"], rev) for rev in revs}
+        }
 
     def _log(self, query):
         ws = self._ws(query)

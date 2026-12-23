@@ -38,8 +38,9 @@ _prefix_cache = {}
 # 提交日志按引用状态缓存；同一状态下重复打开、翻页与收缩都不必重跑 git。
 _LOG_PAGES = RecentCache(64)
 _LOG_CONTEXTS = RecentCache(8)
-_DETAIL_TTL = 60
-_DETAILS = RecentCache(128)
+_DETAILS = RecentCache(512)
+# 提交详情一次进程取多条，字段之间用 \x1f，正文之后用 \x1d 接改动路径。
+DETAIL_FMT = "%x1e%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D%x1f%B%x1d"
 
 
 def _cache_get(cache, key):
@@ -257,27 +258,9 @@ def git_changes(root):
     return {"info": info, "files": files, "truncated": truncated}
 
 
-def git_commit_detail(root, sha):
-    """一次提交的完整说明、父提交与改动路径；日志列表里只放得下第一行。"""
-    if not re.fullmatch(r"[0-9a-fA-F]{4,40}", sha or ""):
-        raise ApiError(400, "提交号不对：%s" % sha)
-    key = (str(root), sha)
-    hit = _DETAILS.get(key)
-    if hit is not None and time.time() - hit[0] < _DETAIL_TTL:
-        return copy.deepcopy(hit[1])
-    fmt = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D%x1f%B"
-    rc, out, err = git(["show", "-s", "--no-color", "--format=" + fmt, sha], cwd=root)
-    if rc != 0:
-        raise ApiError(400, err or "读不了这个提交")
-    parts = out.decode("utf-8", "replace").split("\x1f", 7)
-    if len(parts) < 8:
-        raise ApiError(500, "git 返回的提交信息读不懂")
+def _commit_detail_record(parts, paths):
     full, short, author, email, date, parents, refs, body = parts
-    # 路径只在这一条上算，列表里不带 --name-status，省掉每条提交的树比对与改名配对。
-    names_rc, names, _ = git(
-        ["show", "--no-color", "--name-status", "-z", "--format=", sha], cwd=root
-    )
-    data = {
+    return {
         "revision": full.strip(),
         "short": short.strip(),
         "author": author.strip(),
@@ -286,10 +269,71 @@ def git_commit_detail(root, sha):
         "parents": parents.split(),
         "refs": [item.strip() for item in refs.split(",") if item.strip()],
         "message": body.strip("\n"),
-        "paths": parse_name_status(names.decode("utf-8", "replace"), git_prefix(root)) if names_rc == 0 else [],
+        "paths": paths,
     }
-    _DETAILS.put(key, (time.time(), copy.deepcopy(data)))
-    return data
+
+
+def parse_git_commit_details(text, prefix=""):
+    """git show 多条提交的合并输出：正文之后到下一个记录头之间是 --name-status -z 的路径表。"""
+    details = []
+    for chunk in text.split("\x1e"):
+        if not chunk:
+            continue
+        head, sep, rest = chunk.partition("\x1d")
+        if not sep:
+            continue
+        parts = head.split("\x1f", 7)
+        if len(parts) < 8:
+            continue
+        details.append(_commit_detail_record(parts, parse_name_status(rest.lstrip("\x00\n"), prefix)))
+    return details
+
+
+def git_commit_details(root, shas):
+    """按提交号取详情；没命中的提交合并成一次 git show，路径与说明一起取回。"""
+    if not isinstance(shas, list):
+        raise ApiError(400, "提交号列表不对")
+    wanted = []
+    seen = set()
+    for sha in shas:
+        sha = str(sha or "")
+        if not re.fullmatch(r"[0-9a-fA-F]{4,40}", sha):
+            raise ApiError(400, "提交号不对：%s" % sha)
+        if sha not in seen:
+            seen.add(sha)
+            wanted.append(sha)
+    result = {}
+    missing = []
+    for sha in wanted:
+        hit = _DETAILS.get((str(root), sha))
+        if hit is not None:
+            result[sha] = copy.deepcopy(hit)
+        else:
+            missing.append(sha)
+    if not missing:
+        return result
+    # 路径只在这一批上算，列表里不带 --name-status，省掉每条提交的树比对与改名配对。
+    rc, out, err = git(
+        ["show", "--no-color", "--name-status", "-z", "--format=" + DETAIL_FMT, *missing],
+        cwd=root,
+    )
+    if rc != 0:
+        raise ApiError(400, err or "读不了这个提交")
+    details = parse_git_commit_details(out.decode("utf-8", "replace"), git_prefix(root))
+    if len(details) != len(missing):
+        raise ApiError(500, "git 返回的提交信息读不懂")
+    for sha, data in zip(missing, details):
+        _DETAILS.put((str(root), sha), copy.deepcopy(data))
+        if data["revision"] != sha:
+            _DETAILS.put((str(root), data["revision"]), copy.deepcopy(data))
+        result[sha] = data
+    return result
+
+
+def git_commit_detail(root, sha):
+    """一次提交的完整说明、父提交与改动路径；日志列表里只放得下第一行。"""
+    return git_commit_details(root, [sha])[str(sha)]
+
 
 
 def git_diff_of(root, args, max_text=MAX_TEXT, wide_line=None):
