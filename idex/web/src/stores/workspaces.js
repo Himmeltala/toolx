@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 20:56:49
+ * @LastEditTime: 2026-12-24 00:35:00
  * @FilePath: \idex\web\src\stores\workspaces.js
  * @Description: 工作副本登记表、当前项、最近打开与状态同步；布局积木与插件服务共用一份。
  */
@@ -142,6 +142,28 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     }
   }
 
+  async function refreshAllWorkspaces(paths) {
+    const list = Array.isArray(paths) ? paths.filter(Boolean) : []
+    if (!list.length) return
+    try {
+      let added = 0
+      let existing = 0
+      for (const path of list) {
+        const data = await api.scanWorkspaces(path)
+        added += (data && data.added) || 0
+        existing += (data && data.existing) || 0
+      }
+      await refresh()
+      if (added) {
+        toast(`刷新完成：新增 ${added} 个工作副本，已有 ${existing} 个`, 'primary')
+      } else {
+        toast('刷新完成，没有新的工作副本', 'info')
+      }
+    } catch (err) {
+      toast(`刷新失败：${err.message}`, 'error')
+    }
+  }
+
   // 多选移出：逐个注销登记，全部结束后统一刷新一次列表。
   async function removeWorkspaces(ids) {
     const list = Array.isArray(ids) ? ids.filter(Boolean) : []
@@ -202,6 +224,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     setGroups,
     addWorkspace,
     scanWorkspaces,
+    refreshAllWorkspaces,
     removeWorkspaces,
     removeWorkspace,
   }

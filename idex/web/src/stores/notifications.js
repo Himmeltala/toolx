@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-22 22:06:36
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:09:22
+ * @LastEditTime: 2026-12-24 01:15:00
  * @FilePath: \idex\web\src\stores\notifications.js
  * @Description: 全局通知与进度任务的唯一状态：消息自动消失、进度更新、取消信号与订阅。
  */
@@ -14,6 +14,7 @@ import {
   clampPercent,
   defaultTimeout,
   isTerminalState,
+  messageKey,
   normalizeActions,
   normalizeLevel,
   normalizeTimeout,
@@ -84,17 +85,30 @@ export const useNotificationsStore = defineStore('notifications', () => {
 
   function pushMessage(input = {}) {
     const level = normalizeLevel(input.level)
-    const id = input.id && !find(String(input.id)) ? String(input.id) : nextId('notice')
     const timeout = normalizeTimeout(input.timeout, defaultTimeout(level))
-    const item = {
-      id,
-      kind: 'message',
+    const next = {
       level,
       title: String(input.title || ''),
       message: String(input.message || ''),
       detail: String(input.detail || ''),
-      source: input.source || null,
       actions: normalizeActions(input.actions),
+    }
+    const key = messageKey(next)
+    const existing = items.value.find((item) => item.kind === 'message' && messageKey(item) === key)
+    if (existing) {
+      existing.count = (existing.count || 1) + 1
+      existing.timeout = timeout
+      existing.createdAt = Date.now()
+      schedule(existing.id, timeout)
+      return existing.id
+    }
+    const id = input.id && !find(String(input.id)) ? String(input.id) : nextId('notice')
+    const item = {
+      id,
+      kind: 'message',
+      ...next,
+      source: input.source || null,
+      count: 1,
       timeout,
       createdAt: Date.now(),
     }

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-11-11 18:40:32
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-24 00:20:00
+ * @LastEditTime: 2026-12-24 00:35:00
  * @FilePath: \lib\web-shared\src\components\services\WorkspaceList.vue
  * @Description: 
 -->
@@ -24,6 +24,18 @@
           <v-icon size="16">
             {{ collapsedAll ? 'mdi-unfold-more-horizontal' : 'mdi-unfold-less-horizontal' }}
           </v-icon>
+        </v-btn>
+        <v-btn
+          v-if="scan"
+          size="x-small"
+          density="comfortable"
+          variant="text"
+          :icon="true"
+          :title="labels.refreshAll"
+          :disabled="!refreshPaths.length"
+          @click="refreshAll"
+        >
+          <v-icon size="16">mdi-refresh</v-icon>
         </v-btn>
         <v-btn
           size="x-small"
@@ -300,6 +312,7 @@ const DEFAULTS = {
   collapseAll: '一键收起分组',
   expandAll: '一键展开分组',
   resetOrder: '恢复默认排序',
+  refreshAll: '刷新所有工作副本',
   empty: '还没有工作区',
   forgetTitle: '移出工作区',
   menuAlias: '设置别名',
@@ -323,7 +336,7 @@ const DEFAULTS = {
 }
 const labels = computed(() => ({ ...DEFAULTS, ...props.texts }))
 
-const emit = defineEmits(['select', 'add', 'scan', 'remove', 'remove-many', 'changed', 'notice', 'groups-change'])
+const emit = defineEmits(['select', 'add', 'scan', 'refresh-all', 'remove', 'remove-many', 'changed', 'notice', 'groups-change'])
 
 // 分组结构只决定左侧怎么摆，服务端登记的工作区列表与默认选中都不动。
 // 收起的那些记在本地，下次打开还是这个样子。
@@ -347,6 +360,40 @@ const collapsedAll = computed(
 
 function toggleAll() {
   setCollapsed(collapsedAll.value ? new Set() : new Set(allGroupIds.value))
+}
+
+const refreshPaths = computed(() => {
+  const byId = new Map()
+  for (const node of props.groups) {
+    if (node && node.kind === 'group' && node.id) byId.set(node.id, node)
+  }
+  const seen = new Set()
+  const paths = []
+  for (const group of props.groups) {
+    if (!group || group.kind !== 'group' || !group.path) continue
+    let parentId = String(group.parent || '')
+    const visited = new Set()
+    let covered = false
+    while (parentId && !visited.has(parentId)) {
+      visited.add(parentId)
+      const parent = byId.get(parentId)
+      if (!parent) break
+      if (parent.path) {
+        covered = true
+        break
+      }
+      parentId = String(parent.parent || '')
+    }
+    if (covered || seen.has(group.path)) continue
+    seen.add(group.path)
+    paths.push(group.path)
+  }
+  return paths
+})
+
+function refreshAll() {
+  if (!refreshPaths.value.length) return
+  emit('refresh-all', refreshPaths.value)
 }
 
 function resetOrder() {

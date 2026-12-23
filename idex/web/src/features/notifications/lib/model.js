@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-22 22:06:36
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:09:22
+ * @LastEditTime: 2026-12-24 01:15:00
  * @FilePath: \idex\web\src\features\notifications\lib\model.js
  * @Description: 统一通知与进度任务的纯数据规则：级别、超时、进度合并与动作校验。
  */
@@ -28,6 +28,17 @@ export function normalizeLevel(value, fallback = 'info') {
   const key = String(value || '').toLowerCase()
   const mapped = LEVEL_ALIASES[key]
   return mapped || (NOTIFICATION_LEVELS.includes(key) ? key : fallback)
+}
+
+export function messageKey(item = {}) {
+  const actions = Array.isArray(item.actions) ? item.actions : []
+  return JSON.stringify([
+    normalizeLevel(item.level),
+    String(item.title || ''),
+    String(item.message || ''),
+    String(item.detail || ''),
+    actions.map((action) => [action.id || '', action.label || '', action.kind || '']),
+  ])
 }
 
 export function defaultTimeout(level) {

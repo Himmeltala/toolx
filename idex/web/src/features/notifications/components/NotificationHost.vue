@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-22 22:06:36
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:34:37
+ * @LastEditTime: 2026-12-24 01:15:00
  * @FilePath: \idex\web\src\features\notifications\components\NotificationHost.vue
  * @Description: 右下角统一通知栈：完成提示与可取消的进度任务共用同一套样式。
 -->
@@ -12,6 +12,7 @@
       <div
         v-for="item in store.items"
         :key="item.id"
+        :data-notice-id="item.id"
         class="notice"
         :class="`level-${item.level}`"
         role="status"
@@ -54,6 +55,7 @@
             </v-btn>
           </div>
         </div>
+        <span v-if="item.count > 1" class="notice-count">{{ item.count }}</span>
         <div class="notice-side">
           <v-btn
             v-if="item.kind === 'progress' && item.state === 'running' && item.cancellable"
@@ -83,9 +85,12 @@
 </template>
 
 <script setup>
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNotificationsStore } from '../../../stores/notifications'
 import { isTerminalState } from '../lib/model.js'
+
+const GAP = 8
+const EDGE = 32
 
 const store = useNotificationsStore()
 const hostRef = ref(null)
@@ -121,15 +126,51 @@ async function runAction(item, action) {
   if (!action.keepOpen && item.kind === 'message') store.close(item.id)
 }
 
-watch(
-  () => store.items.map((item) => item.id).join('|'),
-  () => {
-    nextTick(() => {
-      const el = hostRef.value?.$el
-      if (el) el.scrollTop = el.scrollHeight
-    })
-  },
-)
+function pruneOverflow() {
+  const el = hostRef.value?.$el
+  if (!el || typeof el.getBoundingClientRect !== 'function') return
+  const header = document.querySelector('.v-app-bar')
+  const top = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0
+  const limit = Math.max(0, (window.innerHeight || 0) - top - EDGE)
+  const heights = new Map()
+  for (const child of el.children) {
+    const id = child.getAttribute('data-notice-id')
+    if (id) heights.set(id, child.getBoundingClientRect().height)
+  }
+  let total = 0
+  let count = 0
+  for (const item of store.items) {
+    const height = heights.get(item.id)
+    if (height === undefined) continue
+    total += height + (count ? GAP : 0)
+    count += 1
+  }
+  if (total <= limit) return
+  const doomed = []
+  for (const item of store.items) {
+    if (total <= limit) break
+    const height = heights.get(item.id)
+    if (height === undefined) continue
+    doomed.push(item.id)
+    total -= height + (count > 1 ? GAP : 0)
+    count -= 1
+  }
+  for (const id of doomed) store.close(id)
+}
+
+let scheduled = false
+function schedulePrune() {
+  if (scheduled) return
+  scheduled = true
+  nextTick(() => {
+    scheduled = false
+    pruneOverflow()
+  })
+}
+
+watch(() => store.items, schedulePrune, { deep: true })
+onMounted(() => window.addEventListener('resize', schedulePrune))
+onBeforeUnmount(() => window.removeEventListener('resize', schedulePrune))
 </script>
 
 <style scoped>
@@ -143,13 +184,12 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 8px;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: visible;
   pointer-events: none;
-  scrollbar-width: thin;
 }
 .notice {
   --notice-accent: rgb(var(--v-theme-info));
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: flex-start;
@@ -239,6 +279,25 @@ watch(
   font-size: 0.72rem;
   color: rgb(var(--v-theme-on-surface-variant));
   white-space: nowrap;
+}
+.notice-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: rgb(var(--v-theme-error));
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 0 0 2px rgb(var(--v-theme-surface));
 }
 .notice-enter-active,
 .notice-leave-active {

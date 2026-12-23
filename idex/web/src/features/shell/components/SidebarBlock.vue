@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-21 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 21:19:21
+ * @LastEditTime: 2026-12-24 00:35:00
  * @FilePath: \idex\web\src\features\shell\components\SidebarBlock.vue
  * @Description: 工作副本侧栏积木：展开收起、拖动改宽与工作副本列表操作。
 -->
@@ -26,6 +26,7 @@
         @select="workspaces.select"
         @add="workspaces.addWorkspace"
         @scan="workspaces.scanWorkspaces"
+        @refresh-all="workspaces.refreshAllWorkspaces"
         @remove="workspaces.removeWorkspace"
         @remove-many="workspaces.removeWorkspaces"
         @changed="workspaces.refresh"

@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-22 22:06:36
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-22 22:09:22
+ * @LastEditTime: 2026-12-24 01:15:00
  * @FilePath: \idex\web\tests\notifications.test.js
  * @Description: 统一通知与进度状态机的回归测试：级别、进度合并、取消与收尾。
  */
@@ -69,6 +69,21 @@ test('普通消息按级别设置超时，关闭后移除并清计时器', async
   const quickId = store.pushMessage({ message: '很快消失', level: 'info', timeout: 5 })
   await new Promise((resolve) => setTimeout(resolve, 25))
   assert.equal(store.items.some((item) => item.id === quickId), false)
+  store.clear()
+})
+
+test('相同通知合并并累计数量', () => {
+  const store = freshStore()
+  const first = store.pushMessage({ message: '已保存', level: 'success' })
+  const second = store.pushMessage({ message: '已保存', level: 'success' })
+  assert.equal(second, first)
+  assert.equal(store.items.length, 1)
+  assert.equal(store.items[0].count, 2)
+
+  store.pushMessage({ message: '已保存', level: 'success', detail: '不同详情' })
+  assert.equal(store.items.length, 2)
+  assert.equal(store.items[0].count, 2)
+  assert.equal(store.items[1].count, 1)
   store.clear()
 })
 
