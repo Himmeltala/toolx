@@ -2,12 +2,12 @@
  * @Author: Himmeltala
  * @Date: 2026-12-20 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-23 22:45:00
+ * @LastEditTime: 2026-12-23 23:10:00
  * @FilePath: \lib\exts\idex\workspace-watch-ext\src\HeaderStatus.vue
  * @Description: 顶栏待提交工作副本图标与列表。
 -->
 <template>
-  <v-menu v-if="hasProblems" location="bottom end" :close-on-content-click="false">
+  <v-menu location="bottom end" :close-on-content-click="false">
     <template #activator="{ props: menuProps }">
       <v-btn
         v-bind="menuProps"
@@ -16,9 +16,10 @@
         class="activator"
         :title="title"
       >
-        <v-badge :content="badgeCount" :color="badgeColor">
+        <v-badge v-if="hasProblems" :content="badgeCount" :color="badgeColor">
           <v-icon>mdi-source-branch-sync</v-icon>
         </v-badge>
+        <v-icon v-else>mdi-source-branch-sync</v-icon>
       </v-btn>
     </template>
     <v-list density="compact" class="menu" max-height="460">
