@@ -2,12 +2,12 @@
  * @Author: Himmeltala
  * @Date: 2026-11-24 00:56:55
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-11-24 21:41:59
+ * @LastEditTime: 2026-12-23 23:50:00
  * @FilePath: \idex\web\src\features\workspaces\components\StartingServices.vue
  * @Description: 顶栏的运行中数量：定时取两个引擎的状态，点开列出服务，点一条跳到对应工作区与页签。
 -->
 <template>
-  <v-menu v-if="items.length" location="bottom end">
+  <v-menu location="bottom end">
     <template #activator="{ props: menuProps }">
       <v-btn
         v-bind="menuProps"
@@ -21,7 +21,10 @@
         <v-icon v-else>mdi-play-circle-outline</v-icon>
       </v-btn>
     </template>
-    <v-list density="compact" class="menu" max-height="420">
+    <v-list v-if="!items.length" density="compact" class="menu">
+      <EmptyState icon="mdi-play-circle-outline" :icon-size="32" hint="还没有运行过的服务。" />
+    </v-list>
+    <v-list v-else density="compact" class="menu" max-height="420">
       <v-list-item
         v-for="item in items"
         :key="item.key"
@@ -72,6 +75,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { EmptyState } from '@toolx/web-shared/layouts'
 import { baseName } from '../../../utils/format'
 import { STATUS_COLOR, STATUS_TEXT } from '../../engines/lib/serviceStatus'
 import { jvmApi, nodeApi } from '../../engines/lib/toolApi'

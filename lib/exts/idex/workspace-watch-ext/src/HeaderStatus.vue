@@ -2,7 +2,7 @@
  * @Author: Himmeltala
  * @Date: 2026-12-20 00:00:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-23 23:10:00
+ * @LastEditTime: 2026-12-23 23:40:00
  * @FilePath: \lib\exts\idex\workspace-watch-ext\src\HeaderStatus.vue
  * @Description: 顶栏待提交工作副本图标与列表。
 -->
@@ -23,6 +23,12 @@
       </v-btn>
     </template>
     <v-list density="compact" class="menu" max-height="460">
+      <EmptyState
+        v-if="!state.items.length"
+        icon="mdi-source-branch"
+        :icon-size="32"
+        hint="没有待提交改动。"
+      />
       <v-list-item
         v-for="item in state.items"
         :key="item.id"
@@ -80,6 +86,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { EmptyState } from '@toolx/web-shared/layouts'
 import { refreshNow } from './index.js'
 import { watchState as state } from './watchStore.js'
 
