@@ -300,7 +300,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import ContextMenu from '../../feedbacks/commons/ContextMenu.vue'
 import EmptyState from '../../layouts/commons/EmptyState.vue'
@@ -380,7 +380,7 @@ const dragItem = ref(null)
 const dropTarget = ref(null)
 
 const groupCount = computed(() => props.groups.filter((n) => n && n.kind === 'group').length)
-// 一键收起/展开：所有分组都收着时按钮改成展开。
+// 一键收起/展开：所有分组都收着时菜单项改成展开。
 const allGroupIds = computed(() =>
   props.groups.filter((node) => node.kind === 'group').map((node) => node.id),
 )

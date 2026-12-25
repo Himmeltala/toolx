@@ -27,7 +27,7 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, caps, page
   // 只留最近看过的几条：两份整文件原文不小，翻得越久越占内存。
   const textCache = new Map()
   const TEXT_CACHE_MAX = 30
-  // 说明只在选中时取；导出多选要逐条取，看过的按提交号留着，免得来回重复请求。
+  // 说明只在选中时取；导出多选批量取，看过的按提交号留着，免得来回重复请求。
   const detailCache = new Map()
   const DETAIL_CACHE_MAX = 60
   // 锁文件与构建产物不自动取差异。同一提交里点过“加载差异”的路径记下来，换回来不再拦；

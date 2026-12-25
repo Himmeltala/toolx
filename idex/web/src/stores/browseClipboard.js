@@ -19,9 +19,5 @@ export const useBrowseClipboardStore = defineStore('browseClipboard', () => {
     source.value = { wsId: String(wsId || ''), paths: list }
   }
 
-  function clear() {
-    source.value = null
-  }
-
-  return { source, has, copy, clear }
+  return { source, has, copy }
 })

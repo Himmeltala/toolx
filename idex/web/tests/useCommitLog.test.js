@@ -170,11 +170,11 @@ test('导出多条 git 提交时合并详情请求，路径回填到列表条目
       ],
       remote: null,
     }),
-    commit: async (ws, rev) => {
+    commit: async (_ws, rev) => {
       commitCalls += 1
       return { revision: rev, paths: [], message: `单条 ${rev}` }
     },
-    commits: async (ws, revs) => {
+    commits: async (_ws, revs) => {
       batchRevs = revs
       return {
         commits: Object.fromEntries(

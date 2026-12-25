@@ -346,11 +346,6 @@ function toggleMode() {
   })
 }
 
-// 清掉查询并退出范围搜索，回到目录树。
-function closeSearch() {
-  clearSearch()
-}
-
 // 全局快捷键投递搜索请求，进入资源管理器后由这里消费。
 watch(
   () => preferences.pendingSearch,
@@ -425,15 +420,12 @@ onBeforeUnmount(disposeHover)
 
 // 面板沿用原来的 treeRef.xxx() 调用，这里转给内部共用树组件。
 defineExpose({
-  openSearch,
-  closeSearch,
   reloadDir: (...args) => treeRef.value?.reloadDir(...args),
   reloadSubtree: (...args) => treeRef.value?.reloadSubtree(...args),
   reloadDirs: (...args) => treeRef.value?.reloadDirs(...args),
   reloadExpanded: () => treeRef.value?.reloadExpanded(),
   reveal: (...args) => treeRef.value?.reveal(...args),
   scrollTo: (path) => treeRef.value?.scrollTo(path, (headRef.value?.offsetHeight || 0) + 4),
-  collapseAll,
   expandedKeys: () => treeRef.value?.expandedKeys(),
   restoreExpanded: (...args) => treeRef.value?.restoreExpanded(...args),
 })
