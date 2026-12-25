@@ -51,6 +51,7 @@ class Paths:
     dsh_home: Path
     dsh_agents: Path
     dsh_sessions: Path
+    dsh_profiles: Path
     state: Path
     profiles: Path
     backups: Path
@@ -301,6 +302,9 @@ def load(explicit: str | None = None) -> Config:
     data_home = Path(os.environ.get("XDG_DATA_HOME", home / ".local" / "share")).expanduser()
     state = _state_dir(home)
     dsh_home = Path(os.environ.get("DSH_HOME", home / ".dsh")).expanduser()
+    dsh_profiles = Path(
+        os.environ.get("LLMX_DSH_PROFILES", dsh_home / "profiles")
+    ).expanduser()
     claude_dir = Path(
         os.environ.get("LLMX_CLAUDE_DIR")
         or os.environ.get("CLAUDE_CONFIG_DIR")
@@ -322,15 +326,12 @@ def load(explicit: str | None = None) -> Config:
         dsh_sessions=Path(
             os.environ.get("LLMX_DSH_SESSIONS", dsh_home / "sessions")
         ).expanduser(),
+        dsh_profiles=dsh_profiles,
         state=state,
         profiles=state / "profiles",
         backups=state / "backups",
         garbage=state / "garbage",
     )
-    dsh_profiles = Path(
-        os.environ.get("LLMX_DSH_PROFILES", dsh_home / "profiles")
-    ).expanduser()
-
     api = ApiBook.load(
         apis,
         claude_dir=paths.claude,

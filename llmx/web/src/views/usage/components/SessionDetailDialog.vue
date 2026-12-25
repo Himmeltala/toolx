@@ -88,7 +88,7 @@ watch(
         <v-spacer />
         <v-btn icon="mdi-close" variant="text" @click="emit('update:modelValue', false)" />
       </v-card-title>
-      <v-card-text class="body">
+      <v-card-text class="body" style="padding: 8px 16px 16px">
         <div v-if="loading" class="hint">正在读取请求明细…</div>
         <p v-else-if="!detail || !detail.rows.length" class="hint">这个会话在当前范围里没有记录。</p>
         <v-data-table

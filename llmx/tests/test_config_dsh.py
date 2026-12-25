@@ -40,29 +40,34 @@ class DshConfigTest(unittest.TestCase):
         self.assertEqual(config.paths.dsh_home, self.home / ".dsh")
         self.assertEqual(config.paths.dsh_agents, self.home / ".dsh" / "AGENTS.md")
         self.assertEqual(config.paths.dsh_sessions, self.home / ".dsh" / "sessions")
+        self.assertEqual(config.paths.dsh_profiles, self.home / ".dsh" / "profiles")
 
-    def test_dsh_home_moves_all_three_paths(self):
+    def test_dsh_home_moves_all_paths(self):
         harness = self.home / "harness"
         with mock.patch.dict(os.environ, {"DSH_HOME": str(harness)}):
             config = llmx_config.load()
         self.assertEqual(config.paths.dsh_home, harness)
         self.assertEqual(config.paths.dsh_agents, harness / "AGENTS.md")
         self.assertEqual(config.paths.dsh_sessions, harness / "sessions")
+        self.assertEqual(config.paths.dsh_profiles, harness / "profiles")
 
     def test_explicit_overrides_win(self):
         rules = self.home / "rules.md"
         logs = self.home / "logs"
+        profiles = self.home / "profiles"
         with mock.patch.dict(
             os.environ,
             {
                 "DSH_HOME": str(self.home / "harness"),
                 "LLMX_DSH_AGENTS": str(rules),
                 "LLMX_DSH_SESSIONS": str(logs),
+                "LLMX_DSH_PROFILES": str(profiles),
             },
         ):
             config = llmx_config.load()
         self.assertEqual(config.paths.dsh_agents, rules)
         self.assertEqual(config.paths.dsh_sessions, logs)
+        self.assertEqual(config.paths.dsh_profiles, profiles)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@
 <template>
   <FloatingDialog
     :model-value="modelValue"
+    auto-height
     :initial-width="960"
     :initial-height="720"
     :min-width="560"
@@ -239,7 +240,7 @@
     <v-dialog v-model="removeOpen" max-width="480">
       <v-card>
         <v-card-title>删除命中记录</v-card-title>
-        <v-card-text>
+        <v-card-text style="padding: 8px 16px 16px">
           把关键词「{{ appliedQuery }}」命中的 {{ total }} 条记录从源文件整行删掉。
           其中已排除的 {{ matchedExcluded }} 条也会删——删除不看排除规则，排除只管导出。
           删掉后无法恢复；Claude Code 重开会话时可能丢这几条上下文，账本统计不回退。

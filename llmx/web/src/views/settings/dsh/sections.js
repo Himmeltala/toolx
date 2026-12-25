@@ -7,10 +7,16 @@
  * @Description: 
  */
 
-// DeepSeek Harness 的功能分区；配置档交给 DSH 自己的设置页。
+// DeepSeek Harness 的功能分区。
 import { defineAsyncComponent } from 'vue'
 
 export const DSH_SECTIONS = [
+  {
+    key: 'profiles',
+    title: '配置档',
+    icon: 'mdi-file-cog-outline',
+    component: defineAsyncComponent(() => import('./widgets/DshProfiles.vue')),
+  },
   {
     key: 'instructions',
     title: '指令',

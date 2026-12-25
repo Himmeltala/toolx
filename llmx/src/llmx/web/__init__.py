@@ -39,7 +39,16 @@ from runtime import serve as serve_web
 from sse import SSE_INTERVAL, SSE_PING_SECONDS, SSEMixin, sse_data
 from web import ApiError, WebHandler
 
-from .. import budget, cli, dsh, instructions, memories, profiles, sessions
+from .. import (
+    budget,
+    cli,
+    dsh,
+    dsh_profiles,
+    instructions,
+    memories,
+    profiles,
+    sessions,
+)
 from ..config import Config, ConfigError, config_path, load, render, validate_text
 from ..sources import SOURCE_ORDER
 
@@ -247,6 +256,7 @@ def _manage(build):
         return build()
     except (
         dsh.DshError,
+        dsh_profiles.DshProfileError,
         instructions.InstructionError,
         memories.MemoryError,
         profiles.ProfileError,
@@ -337,6 +347,8 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
                 return self._dsh_sessions(method, parts[2:], body)
             if parts[:2] == ["profiles", "claude"]:
                 return self._profiles(method, parts[2:], query, body)
+            if parts[:2] == ["profiles", "dsh"]:
+                return self._dsh_profiles(method, parts[2:], query, body)
             if parts[:2] == ["claude", "settings"]:
                 self._require_local("读取生效配置")
                 return _manage(lambda: profiles.current_settings(config.paths))
@@ -396,6 +408,76 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
             if action == "purge":
                 return _manage(lambda: profiles.profile_garbage_purge(paths, body.get("ids")))
             raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/profiles/claude/{action}")
+
+        def _dsh_profiles(self, method, rest, query, body):
+            """DSH 配置档：清单按目标 profile 标出生效项。
+            """
+            if not rest:
+                if method != "GET":
+                    raise ApiError(HTTPStatus.METHOD_NOT_ALLOWED, "配置档清单只支持 GET")
+                data = _manage(
+                    lambda: dsh_profiles.list_profiles(config, _first(query, "target"))
+                )
+                data["writable"] = self._is_local()
+                return data
+            action = rest[0]
+            if action in ("file", "diff") and method == "GET":
+                self._require_local("读取配置档")
+                name = _first(query, "name")
+                if action == "diff":
+                    return _manage(
+                        lambda: dsh_profiles.profile_diff(
+                            config, name, _first(query, "target")
+                        )
+                    )
+                return _manage(lambda: dsh_profiles.read_profile(config, name))
+            if action == "garbage" and method == "GET":
+                self._require_local("读回收目录")
+                return _manage(lambda: dsh_profiles.garbage_list(config))
+            if method != "POST":
+                raise ApiError(HTTPStatus.METHOD_NOT_ALLOWED, f"配置档操作 {action} 只支持 POST")
+            self._require_local("写操作")
+            if action == "create":
+                return _manage(
+                    lambda: dsh_profiles.create_profile(
+                        config,
+                        body.get("name"),
+                        body.get("from") or "blank",
+                        body.get("source"),
+                        body.get("target"),
+                    )
+                )
+            if action == "save":
+                return _manage(
+                    lambda: dsh_profiles.save_profile(
+                        config, body.get("name"), body.get("text")
+                    )
+                )
+            if action == "rename":
+                return _manage(
+                    lambda: dsh_profiles.rename_profile(
+                        config, body.get("from"), body.get("to")
+                    )
+                )
+            if action == "delete":
+                return _manage(
+                    lambda: dsh_profiles.delete_profile(config, body.get("name"))
+                )
+            if action == "apply":
+                return _manage(
+                    lambda: dsh_profiles.apply_profile(
+                        config, body.get("name"), body.get("target")
+                    )
+                )
+            if action == "restore":
+                return _manage(
+                    lambda: dsh_profiles.garbage_restore(config, body.get("ids"))
+                )
+            if action == "purge":
+                return _manage(
+                    lambda: dsh_profiles.garbage_purge(config, body.get("ids"))
+                )
+            raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/profiles/dsh/{action}")
 
         def _instructions(self, path, backup_dir, method, body):
             """各工具的全局指令文件读写：同一个实现，只是路径与备份目录不同。

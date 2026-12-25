@@ -10,6 +10,7 @@
 <template>
   <FloatingDialog
     :model-value="modelValue"
+    auto-height
     :initial-width="460"
     :initial-height="280"
     :min-width="380"

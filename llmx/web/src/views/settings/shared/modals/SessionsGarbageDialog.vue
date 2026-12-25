@@ -10,6 +10,7 @@
 <template>
   <FloatingDialog
     :model-value="modelValue"
+    auto-height
     :initial-width="760"
     :initial-height="520"
     :min-width="540"
@@ -74,7 +75,7 @@
     <v-dialog v-model="confirmOpen" max-width="420">
       <v-card>
         <v-card-title>彻底删除</v-card-title>
-        <v-card-text>
+        <v-card-text style="padding: 8px 16px 16px">
           将永久删除选中的 {{ selected.length }} 个{{ what }}文件，删掉后无法恢复。
         </v-card-text>
         <v-card-actions>

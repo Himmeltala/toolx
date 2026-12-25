@@ -10,6 +10,7 @@
 <template>
   <FloatingDialog
     :model-value="modelValue"
+    auto-height
     :initial-width="760"
     :initial-height="560"
     :min-width="480"
@@ -21,33 +22,36 @@
   >
     <template #title>修改消息正文</template>
 
-    <p class="hint">
-      <span class="mono">{{ file }}</span>
-      <span v-if="kind"> · {{ kind }}</span>
-    </p>
-    <v-progress-linear v-if="loading" indeterminate class="mb-3" />
-    <v-textarea
-      v-else
-      v-model="text"
-      variant="outlined"
-      auto-grow
-      :rows="14"
-      :readonly="!editable"
-      hide-details
-      class="body"
-    />
-    <p v-if="reason" class="hint bad">{{ reason }}</p>
-    <p v-else class="hint">只改这条记录的正文，其他记录与账本不动；保存后无法恢复。</p>
+    <v-form :id="formId" @submit.prevent="submit">
+      <p class="hint">
+        <span class="mono">{{ file }}</span>
+        <span v-if="kind"> · {{ kind }}</span>
+      </p>
+      <v-progress-linear v-if="loading" indeterminate class="mb-3" />
+      <v-textarea
+        v-else
+        v-model="text"
+        variant="outlined"
+        auto-grow
+        :rows="14"
+        :readonly="!editable"
+        hide-details
+        class="body"
+      />
+      <p v-if="reason" class="hint bad">{{ reason }}</p>
+      <p v-else class="hint">只改这条记录的正文，其他记录与账本不动；保存后无法恢复。</p>
+    </v-form>
 
     <template #actions>
       <v-spacer />
       <v-btn variant="text" @click="close">取消</v-btn>
       <v-btn
+        type="submit"
+        :form="formId"
         color="primary"
         variant="flat"
         :loading="busy"
         :disabled="!editable || text === original"
-        @click="submit"
       >
         保存
       </v-btn>
@@ -56,7 +60,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, useId, watch } from 'vue'
 import { toast } from '../../../../composables/notice'
 import { FloatingDialog } from '@toolx/web-shared/feedbacks'
 
@@ -77,6 +81,7 @@ const editable = ref(false)
 const reason = ref('')
 const loading = ref(false)
 const busy = ref(false)
+const formId = useId()
 const error = ref('')
 watch(error, (value) => value && toast(value, 'error'))
 

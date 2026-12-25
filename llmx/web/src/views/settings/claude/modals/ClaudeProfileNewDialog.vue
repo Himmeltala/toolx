@@ -10,47 +10,59 @@
 <template>
   <FloatingDialog
     :model-value="modelValue"
+    auto-height
     :initial-width="520"
-    :initial-height="440"
+    :initial-height="320"
     :min-width="420"
-    :min-height="320"
+    :min-height="280"
     storage-key="profile-new"
     storage="llmx.dialog-layouts"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <template #title>新建配置档</template>
 
-    <v-text-field
-      v-model="name"
-      label="名称"
-      density="compact"
-      variant="outlined"
-      maxlength="64"
-      autofocus
-      @keyup.enter="submit"
-    />
-    <v-select
-      v-model="source"
-      :items="sources"
-      item-title="title"
-      item-value="key"
-      label="初始内容"
-      density="compact"
-      variant="outlined"
-    />
-    <v-select
-      v-if="source === 'profile'"
-      v-model="origin"
-      :items="existing"
-      label="复制哪一份"
-      density="compact"
-      variant="outlined"
-    />
-    <p class="hint">名称就是文件名，允许中文，不能带路径分隔符，也不能与已有配置档重名。</p>
+    <v-form :id="formId" class="form" @submit.prevent="submit">
+      <button type="submit" class="submit-proxy" tabindex="-1" aria-hidden="true" />
+      <v-text-field
+        v-model="name"
+        label="名称"
+        density="compact"
+        variant="outlined"
+        maxlength="64"
+        autofocus
+        hide-details
+      />
+      <v-select
+        v-model="source"
+        :items="sources"
+        item-title="title"
+        item-value="key"
+        label="初始内容"
+        density="compact"
+        variant="outlined"
+        hide-details
+      />
+      <v-select
+        v-if="source === 'profile'"
+        v-model="origin"
+        :items="existing"
+        label="复制哪一份"
+        density="compact"
+        variant="outlined"
+        hide-details
+      />
+    </v-form>
     <template #actions>
       <v-spacer />
       <v-btn variant="text" @click="close">取消</v-btn>
-      <v-btn color="primary" variant="flat" :loading="busy" :disabled="!name" @click="submit">
+      <v-btn
+        type="submit"
+        :form="formId"
+        color="primary"
+        variant="flat"
+        :loading="busy"
+        :disabled="!name"
+      >
         创建
       </v-btn>
     </template>
@@ -58,7 +70,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { toast } from '../../../../composables/notice'
 import { FloatingDialog } from '@toolx/web-shared/feedbacks'
 
@@ -78,6 +90,7 @@ const origin = ref('')
 const error = ref('')
 watch(error, (text) => text && toast(text, 'error'))
 const busy = ref(false)
+const formId = useId()
 
 const sources = computed(() => {
   const list = []
@@ -131,3 +144,21 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped>
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  flex: 0 0 auto;
+}
+.submit-proxy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+</style>

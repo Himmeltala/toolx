@@ -10,35 +10,39 @@
 <template>
   <FloatingDialog
     :model-value="modelValue"
+    auto-height
     :initial-width="460"
-    :initial-height="300"
+    :initial-height="220"
     :min-width="380"
-    :min-height="240"
+    :min-height="200"
     storage-key="profile-rename"
     storage="llmx.dialog-layouts"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <template #title>重命名配置档</template>
 
-    <p class="hint">原名 {{ current }}，只改文件名，不动内容。</p>
-    <v-text-field
-      v-model="name"
-      label="新名称"
-      density="compact"
-      variant="outlined"
-      maxlength="64"
-      autofocus
-      @keyup.enter="submit"
-    />
+    <v-form :id="formId" class="form" @submit.prevent="submit">
+      <button type="submit" class="submit-proxy" tabindex="-1" aria-hidden="true" />
+      <v-text-field
+        v-model="name"
+        label="新名称"
+        density="compact"
+        variant="outlined"
+        maxlength="64"
+        autofocus
+        hide-details
+      />
+    </v-form>
     <template #actions>
       <v-spacer />
       <v-btn variant="text" @click="close">取消</v-btn>
       <v-btn
+        type="submit"
+        :form="formId"
         color="primary"
         variant="flat"
         :loading="busy"
         :disabled="!name || name === current"
-        @click="submit"
       >
         改名
       </v-btn>
@@ -47,7 +51,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, useId, watch } from 'vue'
 import { toast } from '../../../../composables/notice'
 import { FloatingDialog } from '@toolx/web-shared/feedbacks'
 
@@ -62,6 +66,7 @@ const name = ref('')
 const error = ref('')
 watch(error, (text) => text && toast(text, 'error'))
 const busy = ref(false)
+const formId = useId()
 
 watch(
   () => props.modelValue,
@@ -91,3 +96,18 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped>
+.form {
+  flex: 0 0 auto;
+}
+.submit-proxy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+</style>

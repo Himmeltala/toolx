@@ -70,6 +70,7 @@ const summaries = computed(() => {
 <template>
   <FloatingDialog
     :model-value="modelValue"
+    auto-height
     :initial-width="720"
     :initial-height="580"
     :min-width="460"

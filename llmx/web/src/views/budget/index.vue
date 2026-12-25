@@ -136,119 +136,121 @@ function tone(spent, limit) {
       </v-alert>
     </div>
 
-    <section class="block">
-      <header class="block-head">总预算</header>
-      <div class="block-body">
-        <div class="totals">
-          <v-text-field
-            v-model.number="draft.daily"
-            type="number"
-            min="0"
-            label="每日上限"
-            prefix="¥"
-            density="compact"
-            variant="outlined"
-          />
-          <v-text-field
-            v-model.number="draft.weekly"
-            type="number"
-            min="0"
-            label="每周上限"
-            prefix="¥"
-            density="compact"
-            variant="outlined"
-          />
-          <v-text-field
-            v-model.number="draft.monthly"
-            type="number"
-            min="0"
-            label="每月上限"
-            prefix="¥"
-            density="compact"
-            variant="outlined"
-          />
+    <v-form @submit.prevent="save">
+      <section class="block">
+        <header class="block-head">总预算</header>
+        <div class="block-body">
+          <div class="totals">
+            <v-text-field
+              v-model.number="draft.daily"
+              type="number"
+              min="0"
+              label="每日上限"
+              prefix="¥"
+              density="compact"
+              variant="outlined"
+            />
+            <v-text-field
+              v-model.number="draft.weekly"
+              type="number"
+              min="0"
+              label="每周上限"
+              prefix="¥"
+              density="compact"
+              variant="outlined"
+            />
+            <v-text-field
+              v-model.number="draft.monthly"
+              type="number"
+              min="0"
+              label="每月上限"
+              prefix="¥"
+              density="compact"
+              variant="outlined"
+            />
+          </div>
+          <v-table density="compact" class="table">
+            <thead>
+              <tr>
+                <th>周期</th>
+                <th class="num">已花</th>
+                <th class="num">上限</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in totalRows" :key="item.key">
+                <td>{{ item.name }}</td>
+                <td class="num">¥{{ fmtMoney(item.spent) }}</td>
+                <td class="num">{{ item.limit ? `¥${fmtMoney(item.limit)}` : '不设' }}</td>
+                <td :class="tone(item.spent, item.limit)">
+                  {{ item.limit ? `${((item.spent / item.limit) * 100).toFixed(1)}%` : '-' }}
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
         </div>
-        <v-table density="compact" class="table">
-          <thead>
-            <tr>
-              <th>周期</th>
-              <th class="num">已花</th>
-              <th class="num">上限</th>
-              <th>状态</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in totalRows" :key="item.key">
-              <td>{{ item.name }}</td>
-              <td class="num">¥{{ fmtMoney(item.spent) }}</td>
-              <td class="num">{{ item.limit ? `¥${fmtMoney(item.limit)}` : '不设' }}</td>
-              <td :class="tone(item.spent, item.limit)">
-                {{ item.limit ? `${((item.spent / item.limit) * 100).toFixed(1)}%` : '-' }}
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
-      </div>
-    </section>
+      </section>
 
-    <section class="block">
-      <header class="block-head items-head">
-        分项预算
-        <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="addItem">添加</v-btn>
-      </header>
-      <div class="block-body">
-        <p class="hint">按模型、项目或 API 各设一个月度上限。</p>
-        <div v-if="!draft.items.length" class="hint">还没有分项预算。</div>
-        <div v-for="(item, index) in draft.items" :key="index" class="item-row">
-          <v-select
-            v-model="item.kind"
-            :items="KIND_ITEMS"
-            item-title="title"
-            item-value="value"
-            density="compact"
-            variant="outlined"
-            hide-details
-            class="kind"
-          />
-          <v-combobox
-            v-model="item.name"
-            :items="nameOptions[item.kind] || []"
-            label="名称"
-            density="compact"
-            variant="outlined"
-            hide-details
-            class="name"
-          />
-          <v-text-field
-            v-model.number="item.limit"
-            type="number"
-            min="0"
-            label="月度上限"
-            prefix="¥"
-            density="compact"
-            variant="outlined"
-            hide-details
-            class="limit"
-          />
-          <span class="spent" :class="tone(itemSpend(item), Number(item.limit) || 0)">
-            ¥{{ fmtMoney(itemSpend(item)) }}
-          </span>
-          <v-btn icon="mdi-delete-outline" size="small" variant="text" @click="removeItem(index)" />
+      <section class="block">
+        <header class="block-head items-head">
+          分项预算
+          <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="addItem">添加</v-btn>
+        </header>
+        <div class="block-body">
+          <p class="hint">按模型、项目或 API 各设一个月度上限。</p>
+          <div v-if="!draft.items.length" class="hint">还没有分项预算。</div>
+          <div v-for="(item, index) in draft.items" :key="index" class="item-row">
+            <v-select
+              v-model="item.kind"
+              :items="KIND_ITEMS"
+              item-title="title"
+              item-value="value"
+              density="compact"
+              variant="outlined"
+              hide-details
+              class="kind"
+            />
+            <v-combobox
+              v-model="item.name"
+              :items="nameOptions[item.kind] || []"
+              label="名称"
+              density="compact"
+              variant="outlined"
+              hide-details
+              class="name"
+            />
+            <v-text-field
+              v-model.number="item.limit"
+              type="number"
+              min="0"
+              label="月度上限"
+              prefix="¥"
+              density="compact"
+              variant="outlined"
+              hide-details
+              class="limit"
+            />
+            <span class="spent" :class="tone(itemSpend(item), Number(item.limit) || 0)">
+              ¥{{ fmtMoney(itemSpend(item)) }}
+            </span>
+            <v-btn icon="mdi-delete-outline" size="small" variant="text" @click="removeItem(index)" />
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <div class="actions">
-      <v-btn
-        color="primary"
-        variant="flat"
-        :loading="saving"
-        @click="save"
-      >
-        保存
-      </v-btn>
-      <v-btn variant="text" :loading="loading" @click="refresh()">刷新花费</v-btn>
-    </div>
+      <div class="actions">
+        <v-btn
+          type="submit"
+          color="primary"
+          variant="flat"
+          :loading="saving"
+        >
+          保存
+        </v-btn>
+        <v-btn variant="text" :loading="loading" @click="refresh()">刷新花费</v-btn>
+      </div>
+    </v-form>
   </v-container>
 </template>
 
