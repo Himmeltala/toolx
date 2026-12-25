@@ -164,7 +164,7 @@ function rowProps({ item }) {
 </script>
 
 <template>
-  <v-card variant="flat" class="table-card">
+  <div class="table-pane">
     <v-data-table
       :headers="headers"
       :items="rows"
@@ -221,33 +221,33 @@ function rowProps({ item }) {
       </template>
     </v-data-table>
     <SessionDetailDialog v-model="detailOn" :row="detailRow" />
-  </v-card>
+  </div>
 </template>
 
 <style scoped>
 
-.table-card {
+.table-pane {
   height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.table-card :deep(.click-row) {
+.table-pane :deep(.click-row) {
   cursor: pointer;
 }
 
-.table-card :deep(.v-data-table) {
+.table-pane :deep(.v-data-table) {
   flex: 1 1 auto;
   min-height: 0;
 }
 
-.table-card :deep(.v-data-table th),
-.table-card :deep(.v-data-table td) {
+.table-pane :deep(.v-data-table th),
+.table-pane :deep(.v-data-table td) {
   padding: 0 8px;
 }
 
-.table-card :deep(.v-data-table td) {
+.table-pane :deep(.v-data-table td) {
   vertical-align: middle;
   white-space: nowrap;
 }
@@ -306,6 +306,6 @@ function rowProps({ item }) {
   vertical-align: middle;
   white-space: nowrap;
   background: rgb(var(--v-theme-surface));
-  box-shadow: inset 0 1px 0 rgba(var(--v-border-color), var(--v-border-opacity));
+  box-shadow: inset 0 1px 0 rgba(var(--v-theme-on-surface), 0.12);
 }
 </style>

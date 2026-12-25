@@ -9,87 +9,85 @@
 
 <template>
   <v-container fluid class="px-0 pt-2 pb-0 page">
-    <v-sheet rounded class="filters pa-3 mb-2">
-      <div class="filters-row">
-        <v-select
-          v-model="view.command"
-          :items="COMMANDS"
-          item-title="name"
-          item-value="key"
-          label="报表"
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="pick"
-        />
-        <v-select
-          v-model="view.range"
-          :items="RANGES"
-          item-title="name"
-          item-value="key"
-          label="范围"
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="pick"
-        />
-        <v-date-input
-          v-if="view.range === 'custom'"
-          v-model="rangeDates"
-          label="日期范围"
-          density="compact"
-          variant="outlined"
-          hide-details
-          clearable
-          multiple="range"
-          class="range-pick"
-        />
-        <v-select
-          v-model="view.sources"
-          :items="SOURCES"
-          item-title="name"
-          item-value="key"
-          label="来源"
-          multiple
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="source-pick"
-        >
-          <template #item="{ props: itemProps, item }">
-            <v-list-item v-bind="itemProps">
-              <template #prepend>
-                <BrandIcon :name="item.raw.key" :size="16" />
-              </template>
-            </v-list-item>
-          </template>
-        </v-select>
-        <v-select
-          v-model="view.models"
-          :items="modelOptions"
-          label="模型"
-          multiple
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="narrow-pick"
-        />
-        <v-select
-          v-model="view.projects"
-          :items="projectOptions"
-          label="项目"
-          multiple
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="narrow-pick"
-        />
-      </div>
-    </v-sheet>
+    <div class="filters">
+      <v-select
+        v-model="view.command"
+        :items="COMMANDS"
+        item-title="name"
+        item-value="key"
+        label="报表"
+        density="compact"
+        variant="outlined"
+        hide-details
+        class="pick"
+      />
+      <v-select
+        v-model="view.range"
+        :items="RANGES"
+        item-title="name"
+        item-value="key"
+        label="范围"
+        density="compact"
+        variant="outlined"
+        hide-details
+        class="pick"
+      />
+      <v-date-input
+        v-if="view.range === 'custom'"
+        v-model="rangeDates"
+        label="日期范围"
+        density="compact"
+        variant="outlined"
+        hide-details
+        clearable
+        multiple="range"
+        class="range-pick"
+      />
+      <v-select
+        v-model="view.sources"
+        :items="SOURCES"
+        item-title="name"
+        item-value="key"
+        label="来源"
+        multiple
+        density="compact"
+        variant="outlined"
+        hide-details
+        class="source-pick"
+      >
+        <template #item="{ props: itemProps, item }">
+          <v-list-item v-bind="itemProps">
+            <template #prepend>
+              <BrandIcon :name="item.raw.key" :size="16" />
+            </template>
+          </v-list-item>
+        </template>
+      </v-select>
+      <v-select
+        v-model="view.models"
+        :items="modelOptions"
+        label="模型"
+        multiple
+        density="compact"
+        variant="outlined"
+        hide-details
+        class="narrow-pick"
+      />
+      <v-select
+        v-model="view.projects"
+        :items="projectOptions"
+        label="项目"
+        multiple
+        density="compact"
+        variant="outlined"
+        hide-details
+        class="narrow-pick"
+      />
+    </div>
 
-    <SummaryCards v-if="data" class="mb-2" />
+    <SummaryCards v-if="data" />
 
-    <UsageCharts v-if="hasRows" class="mb-2" />
+    <UsageCharts v-if="hasRows" />
     <div v-if="hasRows" class="table-area">
       <UsageTable />
     </div>
@@ -194,11 +192,13 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.filters-row {
+.filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
 
 .pick {

@@ -233,7 +233,7 @@ const unitChart = computed(() => {
 </script>
 
 <template>
-  <v-card variant="flat" class="chart-card">
+  <div class="charts">
     <div class="chart-bar">
       <v-btn-toggle
         v-if="chartMode !== 'unit'"
@@ -350,12 +350,13 @@ const unitChart = computed(() => {
         />
       </v-col>
     </v-row>
-  </v-card>
+  </div>
 </template>
 
 <style scoped>
-.chart-card {
-  padding: 12px 12px 4px;
+.charts {
+  padding: 0.5rem 0.75rem 0.4rem;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
 
 .chart-bar {

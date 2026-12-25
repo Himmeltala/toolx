@@ -9,7 +9,7 @@
 
 <template>
   <div class="memory">
-    <v-card variant="flat" class="panel">
+    <div class="panel">
       <div class="bar">
         <v-chip v-if="loaded && !info.writable" size="x-small" variant="tonal">只读</v-chip>
         <v-spacer />
@@ -23,7 +23,7 @@
           :saver="saveFile"
         />
       </div>
-    </v-card>
+    </div>
   </div>
 </template>
 

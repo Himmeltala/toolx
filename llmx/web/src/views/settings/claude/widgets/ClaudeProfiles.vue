@@ -9,7 +9,7 @@
 
 <template>
   <div ref="area" class="profiles">
-    <v-card variant="flat" class="list-card" :style="{ flexBasis: `${size}px` }">
+    <div class="list-pane" :style="{ flexBasis: `${size}px` }">
       <aside class="list">
       <div class="head">
         <v-spacer />
@@ -78,11 +78,11 @@
         </v-list-item>
         </v-list>
       </aside>
-    </v-card>
+    </div>
 
     <SplitHandle axis="x" :active="resizing" @start="start" @reset="reset" />
 
-    <v-card variant="flat" class="pane-card">
+    <div class="edit-pane">
       <section class="pane">
       <div class="bar">
         <span class="name">{{ selected ? selected.name : '未选择配置档' }}</span>
@@ -115,7 +115,7 @@
           />
         </div>
       </section>
-    </v-card>
+    </div>
 
     <NewProfileDialog
       v-model="newOpen"
@@ -353,12 +353,11 @@ onMounted(async () => {
   min-height: 0;
 }
 
-.list-card {
+.list-pane {
   flex: 0 0 auto;
   display: flex;
   min-width: 0;
   min-height: 0;
-  padding: 0.5rem;
 }
 
 .list {
@@ -373,7 +372,9 @@ onMounted(async () => {
 .head {
   display: flex;
   align-items: center;
-  padding: 0.25rem 0.5rem 0.5rem;
+  padding: 0.25rem 0.5rem 0.4rem;
+  /* 列表头部与列表之间一条线，跟右侧编辑区的工具条同一口径。 */
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .items {
@@ -381,13 +382,12 @@ onMounted(async () => {
   overflow: auto;
 }
 
-.pane-card {
+.edit-pane {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0.5rem;
 }
 
 .pane {
@@ -402,7 +402,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding-bottom: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   flex: none;
 }
 
@@ -414,12 +415,13 @@ onMounted(async () => {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  padding: 0.5rem;
 }
 
 .hint {
   font-size: 0.78rem;
   color: rgb(var(--v-theme-on-surface-variant));
-  padding: 0.25rem 0.5rem;
+  padding: 0.25rem 0;
 }
 
 .hint.bad {

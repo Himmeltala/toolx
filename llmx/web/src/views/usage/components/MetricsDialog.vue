@@ -131,7 +131,7 @@ const summaries = computed(() => {
   justify-content: space-between;
   gap: 0.8rem;
   padding: 0.28rem 0;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
 
 .label {

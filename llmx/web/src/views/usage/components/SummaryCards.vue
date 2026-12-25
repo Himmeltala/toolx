@@ -107,53 +107,68 @@ const items = computed(() => {
 </script>
 
 <template>
-  <div>
-    <v-row dense>
-      <v-col v-for="item in items" :key="item.title" cols="12" sm="6" md="4" lg>
-        <v-card class="card" variant="flat">
-          <v-card-item>
-            <template #prepend>
-              <v-icon :icon="item.icon" color="on-surface-variant" />
-            </template>
-            <v-card-subtitle>{{ item.title }}</v-card-subtitle>
-            <v-card-title class="number">{{ item.value }}</v-card-title>
-            <span v-if="item.detail" class="detail" :class="item.tone">{{ item.detail }}</span>
-          </v-card-item>
-        </v-card>
-      </v-col>
-      <v-col cols="12" sm="6" md="4" lg>
-        <v-card
-          variant="flat"
-          class="card more"
-          role="button"
-          tabindex="0"
-          @click="details = true"
-          @keydown.enter="details = true"
-          @keydown.space.prevent="details = true"
-        >
-          <v-card-item>
-            <template #prepend>
-              <v-icon icon="mdi-chart-box-outline" color="on-surface-variant" />
-            </template>
-            <v-card-subtitle>更多指标</v-card-subtitle>
-            <v-card-title class="number">查看详情</v-card-title>
-          </v-card-item>
-        </v-card>
-      </v-col>
-    </v-row>
+  <div class="summary">
+    <div class="strip">
+      <div v-for="item in items" :key="item.title" class="cell">
+        <div class="label">
+          <v-icon :icon="item.icon" size="15" color="on-surface-variant" />
+          {{ item.title }}
+        </div>
+        <div class="number">{{ item.value }}</div>
+        <span v-if="item.detail" class="detail" :class="item.tone">{{ item.detail }}</span>
+      </div>
+      <div
+        class="cell more"
+        role="button"
+        tabindex="0"
+        @click="details = true"
+        @keydown.enter="details = true"
+        @keydown.space.prevent="details = true"
+      >
+        <div class="label">
+          <v-icon icon="mdi-chart-box-outline" size="15" color="on-surface-variant" />
+          更多指标
+        </div>
+        <div class="number">查看详情</div>
+      </div>
+    </div>
     <MetricsDialog v-model="details" />
   </div>
 </template>
 
 <style scoped>
-/* 同排卡片等高：有无对比行时背景块都撑满整列。 */
-.card {
-  height: 100%;
+/* 指标条：一格一个数，格与格之间竖线，整条底下一个横线收边。 */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+
+.cell {
+  flex: 1 1 0;
+  min-width: 10.5rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+
+.cell:first-child {
+  border-left: 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  color: rgb(var(--v-theme-on-surface-variant));
 }
 
 .number {
+  margin-top: 2px;
   font-variant-numeric: tabular-nums;
-  font-size: 1.35rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .detail {
@@ -170,12 +185,6 @@ const items = computed(() => {
 .detail.good {
   color: rgb(var(--v-theme-success));
   opacity: 1;
-}
-
-:deep(.v-card-item__prepend) {
-  align-self: stretch;
-  height: 100%;
-  align-items: flex-start;
 }
 
 .more {

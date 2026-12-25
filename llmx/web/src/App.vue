@@ -9,7 +9,7 @@
 
 <template>
   <v-app>
-    <v-app-bar density="comfortable" flat border>
+    <v-app-bar density="comfortable" flat border="b">
       <v-app-bar-nav-icon title="收起或展开菜单" @click="drawer = !drawer" />
       <v-app-bar-title>
         <span class="title">llmx</span>
@@ -25,7 +25,7 @@
       </template>
     </v-app-bar>
 
-    <v-navigation-drawer v-model="drawer" :width="navWidth" class="nav-drawer">
+    <v-navigation-drawer v-model="drawer" :width="navWidth" :elevation="0" class="nav-drawer">
       <div class="nav">
         <div class="nav-body">
           <v-list nav density="compact">
@@ -46,7 +46,6 @@
         <SplitHandle
           v-show="drawer"
           axis="x"
-          :line="false"
           :active="resizing"
           @start="startSplit"
           @reset="resetSplit"
@@ -104,6 +103,8 @@ const { dark, toggle: flipTheme } = useThemeToggle({
 
 .v-main {
   transition: none;
+  /* 正文整片用 surface 底色，区域之间只靠线条划分，跟 idex 的面板一个路子。 */
+  background: rgb(var(--v-theme-surface));
 }
 
 .title {

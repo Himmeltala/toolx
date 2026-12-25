@@ -136,9 +136,9 @@ function tone(spent, limit) {
       </v-alert>
     </div>
 
-    <v-card variant="flat" class="block">
-      <v-card-title>总预算</v-card-title>
-      <v-card-text>
+    <section class="block">
+      <header class="block-head">总预算</header>
+      <div class="block-body">
         <div class="totals">
           <v-text-field
             v-model.number="draft.daily"
@@ -188,15 +188,15 @@ function tone(spent, limit) {
             </tr>
           </tbody>
         </v-table>
-      </v-card-text>
-    </v-card>
+      </div>
+    </section>
 
-    <v-card variant="flat" class="block">
-      <v-card-title class="items-head">
+    <section class="block">
+      <header class="block-head items-head">
         分项预算
         <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="addItem">添加</v-btn>
-      </v-card-title>
-      <v-card-text>
+      </header>
+      <div class="block-body">
         <p class="hint">按模型、项目或 API 各设一个月度上限。</p>
         <div v-if="!draft.items.length" class="hint">还没有分项预算。</div>
         <div v-for="(item, index) in draft.items" :key="index" class="item-row">
@@ -235,8 +235,8 @@ function tone(spent, limit) {
           </span>
           <v-btn icon="mdi-delete-outline" size="small" variant="text" @click="removeItem(index)" />
         </div>
-      </v-card-text>
-    </v-card>
+      </div>
+    </section>
 
     <div class="actions">
       <v-btn
@@ -262,27 +262,38 @@ function tone(spent, limit) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 8px;
+  padding: 0.6rem 0.75rem 0;
 }
 
+/* 分节不用卡片：节头一行加底边线，节内内容自己带内边距，节与节之间一条线收口。 */
 .block {
-  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
-.block :deep(.v-card-title) {
+
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem 0.5rem;
   font-size: 0.95rem;
-  padding-bottom: 4px;
+  font-weight: 600;
 }
+
+.block-body {
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+
 .totals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 8px;
   margin-bottom: 8px;
 }
+
 .items-head {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
 }
+
 .item-row {
   display: grid;
   grid-template-columns: 100px minmax(160px, 1fr) 150px 110px 40px;
@@ -304,6 +315,7 @@ function tone(spent, limit) {
 .actions {
   display: flex;
   gap: 8px;
+  padding: 0.6rem 0.75rem;
 }
 .hint {
   margin: 0 0 8px;

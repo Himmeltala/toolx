@@ -9,7 +9,7 @@
 
 <template>
   <div ref="area" class="memories">
-    <v-card variant="flat" class="side-card" :style="{ flexBasis: `${size}px` }">
+    <div class="side-pane" :style="{ flexBasis: `${size}px` }">
       <aside class="side">
       <v-select
         v-model="project"
@@ -63,21 +63,19 @@
         <EmptyState v-else icon="mdi-note-multiple-outline" hint="这个项目还没有记忆文件。" />
       </div>
       </aside>
-    </v-card>
+    </div>
 
     <SplitHandle axis="x" :active="resizing" @start="start" @reset="reset" />
 
     <div class="editor">
-      <v-card variant="flat" class="editor-card">
-        <FileEditor
-          v-if="name"
-          ref="editorRef"
-          root-name="Claude Code"
-          :loader="loadFile"
-          :saver="saveFile"
-        />
-        <EmptyState v-else icon="mdi-file-outline" hint="左边选一个记忆文件。" />
-      </v-card>
+      <FileEditor
+        v-if="name"
+        ref="editorRef"
+        root-name="Claude Code"
+        :loader="loadFile"
+        :saver="saveFile"
+      />
+      <EmptyState v-else icon="mdi-file-outline" hint="左边选一个记忆文件。" />
     </div>
 
     <SessionsGarbageDialog
@@ -231,12 +229,11 @@ onMounted(async () => {
   height: 100%;
   min-height: 0;
 }
-.side-card {
+.side-pane {
   flex: 0 0 auto;
   display: flex;
   min-width: 0;
   min-height: 0;
-  padding: 0.5rem;
 }
 .side {
   flex: 1 1 auto;
@@ -244,6 +241,7 @@ onMounted(async () => {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  padding: 0.5rem;
 }
 .pick {
   flex: none;
@@ -255,6 +253,8 @@ onMounted(async () => {
   align-items: center;
   gap: 0.25rem;
   padding-bottom: 0.5rem;
+  /* 工具条与文件列表之间一条线，跟配置档页同一口径。 */
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .bar :deep(.v-btn__prepend) {
   transform: translateY(1px);
@@ -265,6 +265,7 @@ onMounted(async () => {
   flex-direction: column;
   min-height: 0;
   overflow: auto;
+  padding-top: 0.4rem;
 }
 .list {
   background: transparent;
@@ -273,17 +274,7 @@ onMounted(async () => {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-}
-.editor-card {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
   padding: 0.5rem;
-}
-.editor-card > * {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 .mono {
   font-family: 'JetBrains Mono', Roboto, 'Noto Sans SC', 'Source Han Sans SC',

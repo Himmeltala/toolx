@@ -65,8 +65,8 @@ const warnings = computed(() => {
 <template>
   <v-container fluid class="px-0 pt-2 pb-0 page">
     <template v-if="status">
-      <v-card variant="flat" class="block">
-        <v-card-title class="card-head">
+      <section class="block">
+        <header class="block-head">
           账本
           <v-spacer />
           <v-btn
@@ -79,8 +79,8 @@ const warnings = computed(() => {
           >
             补录
           </v-btn>
-        </v-card-title>
-        <v-card-text class="grid">
+        </header>
+        <div class="block-body grid">
           <div class="wide"><span class="label">位置</span><span class="value mono">{{ status.path }}</span></div>
           <div><span class="label">大小</span><span class="value">{{ formatBytes(status.size || 0) }}</span></div>
           <div><span class="label">请求</span><span class="value">{{ formatNumber(status.requests) }}</span></div>
@@ -96,18 +96,18 @@ const warnings = computed(() => {
               {{ formatDateTime(status.last_at, true) || '-' }}
             </span>
           </div>
-        </v-card-text>
-      </v-card>
+        </div>
+      </section>
 
-      <v-card v-if="warnings.length" variant="flat" class="block warn">
-        <v-card-title>数据健康</v-card-title>
-        <v-card-text>
+      <section v-if="warnings.length" class="block">
+        <header class="block-head">数据健康</header>
+        <div class="block-body">
           <p v-for="item in warnings" :key="item" class="hint bad">{{ item }}</p>
-        </v-card-text>
-      </v-card>
+        </div>
+      </section>
 
-      <v-card variant="flat" class="block">
-        <v-card-title>各来源</v-card-title>
+      <section class="block">
+        <header class="block-head">各来源</header>
         <v-table density="compact">
           <thead>
             <tr>
@@ -133,7 +133,7 @@ const warnings = computed(() => {
             </tr>
           </tbody>
         </v-table>
-      </v-card>
+      </section>
     </template>
   </v-container>
 </template>
@@ -143,10 +143,25 @@ const warnings = computed(() => {
   height: calc(100vh - var(--v-layout-top));
   overflow: auto;
 }
-.card-head {
+
+/* 分节不用卡片：节头一行加内边距，节与节之间一条底边线划分。 */
+.block {
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+
+.block-head {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
+
+.block-body {
+  padding: 0.25rem 0.75rem 0.75rem;
+}
+
 .source {
   display: inline-flex;
   align-items: center;
@@ -162,13 +177,6 @@ const warnings = computed(() => {
   color: rgb(var(--v-theme-on-surface-variant));
   font-size: 0.68rem;
   font-weight: 700;
-}
-.block {
-  margin-bottom: 8px;
-}
-.block :deep(.v-card-title) {
-  font-size: 0.95rem;
-  padding-bottom: 4px;
 }
 .grid {
   display: grid;

@@ -9,7 +9,7 @@
 
 <template>
   <v-container fluid class="px-0 pt-2 pb-0 page">
-    <v-card variant="flat" class="head">
+    <div class="head">
       <v-tabs v-model="tab" density="compact" show-arrows>
         <v-tab
           v-for="item in tabs"
@@ -25,7 +25,7 @@
       <div v-if="sections.length" class="section-nav">
         <SectionNav :key="tab" v-model="section" :items="sections" />
       </div>
-    </v-card>
+    </div>
 
     <div class="body">
       <template v-if="active">
@@ -91,11 +91,12 @@ const active = computed(
 
 .head {
   flex: none;
-  padding: 0;
+  /* 页签与分区导航合起来是一块头部，上下各用一条线跟正文和分区条分开。 */
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
 
 .section-nav {
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
 
 .body {

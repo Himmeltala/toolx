@@ -9,7 +9,7 @@
 
 <template>
   <div class="sessions">
-    <v-card variant="flat" class="panel">
+    <div class="panel">
       <div class="bar">
         <slot name="filters" />
         <v-text-field
@@ -61,7 +61,7 @@
           </template>
         </v-data-table>
       </div>
-    </v-card>
+    </div>
 
     <SessionsGarbageDialog
       v-model="garbageOpen"
@@ -178,7 +178,9 @@ onMounted(refresh)
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding-bottom: 0.5rem;
+  padding-bottom: 0.4rem;
+  /* 工具条与表格之间一条线，跟配置档、记忆页同一口径。 */
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .search {
@@ -191,6 +193,7 @@ onMounted(refresh)
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-top: 0.4rem;
 }
 
 .panel {
