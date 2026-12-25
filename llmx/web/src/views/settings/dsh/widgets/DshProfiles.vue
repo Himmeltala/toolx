@@ -72,6 +72,9 @@
               <v-chip v-if="item.applied" size="x-small" color="primary" variant="flat" class="ml-2">
                 生效
               </v-chip>
+              <v-chip v-if="item.active" size="x-small" color="success" variant="tonal" class="ml-2">
+                同步
+              </v-chip>
             </v-list-item-title>
             <v-list-item-subtitle>{{ item.updated.replace('T', ' ') }}</v-list-item-subtitle>
           </v-list-item>

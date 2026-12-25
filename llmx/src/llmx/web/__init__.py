@@ -826,6 +826,7 @@ def serve(
 
     # 配置档跟着实际 settings.json 走：后台只同步当前激活的那一份。
     profiles.start_sync(config.paths)
+    dsh_profiles.start_sync(config)
 
     return serve_web(
         _make_handler(config, allow_write=allow_write),

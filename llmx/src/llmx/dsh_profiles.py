@@ -15,10 +15,12 @@ profile，网页里选中哪个就应用到哪个。
 from __future__ import annotations
 
 import difflib
+import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from contextlib import suppress
 from pathlib import Path
@@ -31,7 +33,12 @@ from . import instructions, recycle
 from .config import Config
 
 NAME_MAX = 64
+ACTIVE_FILE = ".active.json"
+SYNC_INTERVAL = 5.0
 _BAD_CHARS = set('/\\:*?"<>|')
+_ACTIVE_LOCK = threading.RLock()
+_SYNC_LOCK = threading.Lock()
+_SYNC_STARTED = set()
 _CHECK_NODE = r"""
 const fs = require('fs');
 const yaml = require('js-yaml');
@@ -129,6 +136,80 @@ def _check_name(name: object) -> str:
 
 def _profile_file(config: Config, name: object) -> Path:
     return profile_dir(config) / f"{_check_name(name)}.yml"
+
+
+def _active_file(config: Config) -> Path:
+    return profile_dir(config) / ACTIVE_FILE
+
+
+def _active_map(config: Config) -> dict[str, str]:
+    try:
+        data = json.loads(_active_file(config).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        target: name
+        for target, name in data.items()
+        if isinstance(target, str) and isinstance(name, str) and target and name
+    }
+
+
+def _save_active_map(config: Config, data: dict[str, str]) -> None:
+    path = _active_file(config)
+    if not data:
+        with suppress(OSError):
+            path.unlink()
+        return
+    _ensure_dir(profile_dir(config))
+    _write(path, json.dumps(data, ensure_ascii=False, sort_keys=True))
+
+
+def active_name(config: Config, target: object) -> str:
+    if not isinstance(target, str) or not target:
+        return ""
+    name = _active_map(config).get(target)
+    if not name:
+        return ""
+    try:
+        path = _profile_file(config, name)
+    except DshProfileError:
+        return ""
+    return name if path.is_file() else ""
+
+
+def _set_active(config: Config, target: str, name: str) -> None:
+    with _ACTIVE_LOCK:
+        data = _active_map(config)
+        data[target] = name
+        _save_active_map(config, data)
+
+
+def _clear_active(config: Config, target: str) -> None:
+    with _ACTIVE_LOCK:
+        data = _active_map(config)
+        if data.pop(target, None) is not None:
+            _save_active_map(config, data)
+
+
+def _clear_profile_active(config: Config, name: object) -> None:
+    with _ACTIVE_LOCK:
+        data = _active_map(config)
+        cleaned = {target: active for target, active in data.items() if active != name}
+        if cleaned != data:
+            _save_active_map(config, cleaned)
+
+
+def _rename_profile_active(config: Config, old: object, new: object) -> None:
+    with _ACTIVE_LOCK:
+        data = _active_map(config)
+        cleaned = {
+            target: (new if active == old else active)
+            for target, active in data.items()
+        }
+        if cleaned != data:
+            _save_active_map(config, cleaned)
 
 
 def _ensure_dir(path: Path) -> None:
@@ -238,6 +319,7 @@ def list_profiles(config: Config, target: str = "") -> dict:
     )
     target_exists = bool(target_file and target_file.is_file())
     target_text = _read(target_file, "目标补丁") if target_exists else ""
+    active = active_name(config, chosen)
 
     rows = []
     try:
@@ -256,6 +338,7 @@ def list_profiles(config: Config, target: str = "") -> dict:
                 "size": stat.st_size,
                 "updated": _iso(stat.st_mtime),
                 "applied": target_exists and _normal(text) == _normal(target_text),
+                "active": path.stem == active,
             }
         )
     rows.sort(key=lambda item: (item["updated"], item["name"]), reverse=True)
@@ -267,6 +350,7 @@ def list_profiles(config: Config, target: str = "") -> dict:
             "path": str(target_file) if target_file else "",
             "exists": target_exists,
         },
+        "active": active,
         "profiles": rows,
     }
 
@@ -288,7 +372,8 @@ def save_profile(config: Config, name: object, text: object) -> dict:
     path = _profile_file(config, name)
     check_patch(config, text)
     _ensure_dir(profile_dir(config))
-    return {"name": name, "path": str(path), "size": _write(path, text)}
+    with _ACTIVE_LOCK:
+        return {"name": name, "path": str(path), "size": _write(path, text)}
 
 
 def create_profile(
@@ -328,10 +413,12 @@ def rename_profile(config: Config, old: object, new: object) -> dict:
         raise DshProfileError(f"没有配置档 {old}")
     if dst.exists():
         raise DshProfileError(f"配置档 {new} 已经存在")
-    try:
-        src.rename(dst)
-    except OSError as exc:
-        raise DshProfileError(f"改名失败：{exc}") from exc
+    with _ACTIVE_LOCK:
+        try:
+            src.rename(dst)
+        except OSError as exc:
+            raise DshProfileError(f"改名失败：{exc}") from exc
+        _rename_profile_active(config, old, new)
     return {"name": new, "path": str(dst)}
 
 
@@ -339,14 +426,16 @@ def delete_profile(config: Config, name: object) -> dict:
     path = _profile_file(config, name)
     if not path.is_file():
         raise DshProfileError(f"没有配置档 {name}")
-    try:
-        recycle.trash(
-            profile_dir(config),
-            garbage_dir(config),
-            [{"rel": path.name, "group": path.stem, "name": path.stem, "project": ""}],
-        )
-    except recycle.RecycleError as exc:
-        raise DshProfileError(str(exc)) from exc
+    with _ACTIVE_LOCK:
+        try:
+            recycle.trash(
+                profile_dir(config),
+                garbage_dir(config),
+                [{"rel": path.name, "group": path.stem, "name": path.stem, "project": ""}],
+            )
+        except recycle.RecycleError as exc:
+            raise DshProfileError(str(exc)) from exc
+        _clear_profile_active(config, name)
     return {"name": name, "garbage": str(garbage_dir(config))}
 
 
@@ -392,9 +481,11 @@ def apply_profile(config: Config, name: object, target: object = None) -> dict:
     destination = target_patch(config, chosen)
     if not destination.parent.is_dir():
         raise DshProfileError(f"没有 DSH profile 目录 {destination.parent}")
-    data = instructions.write(
-        destination, profile["text"], config.paths.backups / "dsh-profiles" / chosen
-    )
+    with _ACTIVE_LOCK:
+        data = instructions.write(
+            destination, profile["text"], config.paths.backups / "dsh-profiles" / chosen
+        )
+        _set_active(config, chosen, str(name))
     return {
         "name": name,
         "target": chosen,
@@ -431,3 +522,140 @@ def profile_diff(config: Config, name: object, target: object = None) -> dict:
         "applied": exists and _normal(current) == _normal(profile["text"]),
         "text": "".join(lines),
     }
+
+
+def _infer_active(config: Config, text: str) -> str:
+    matches = []
+    try:
+        files = sorted(profile_dir(config).glob("*.yml"))
+    except OSError:
+        return ""
+    for path in files:
+        try:
+            other = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if _normal(other) == _normal(text):
+            matches.append(path.stem)
+    return matches[0] if len(matches) == 1 else ""
+
+
+def sync_active(config: Config, target: object) -> dict | None:
+    """目标 profile 的补丁变了就把激活配置档跟上去；同一份目标只跟一份配置档。
+    """
+    with _ACTIVE_LOCK:
+        chosen = _target_name(config, target)
+        target_file = target_patch(config, chosen)
+        if not target_file.is_file():
+            return None
+        try:
+            text = _read(target_file, "目标补丁")
+        except DshProfileError:
+            return None
+        active = active_name(config, chosen)
+        if not active:
+            if _active_map(config).get(chosen):
+                _clear_active(config, chosen)
+            active = _infer_active(config, text)
+            if not active:
+                return None
+            _set_active(config, chosen, active)
+        path = _profile_file(config, active)
+        try:
+            old = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError, DshProfileError):
+            return None
+        if _normal(old) == _normal(text):
+            return None
+        try:
+            check_patch(config, text)
+        except DshProfileError:
+            return None
+        return {"name": active, "size": _write(path, text)}
+
+
+def _infer_target(config: Config, target: object) -> str:
+    with _ACTIVE_LOCK:
+        chosen = _target_name(config, target)
+        if active_name(config, chosen):
+            return ""
+        target_file = target_patch(config, chosen)
+        if not target_file.is_file():
+            return ""
+        try:
+            text = _read(target_file, "目标补丁")
+        except DshProfileError:
+            return ""
+        if _active_map(config).get(chosen):
+            _clear_active(config, chosen)
+        name = _infer_active(config, text)
+        if name:
+            _set_active(config, chosen, name)
+        return name
+
+
+def start_sync(config: Config, interval: float = SYNC_INTERVAL):
+    """后台看着各目标 profile 的补丁；变了就更新各自的同步配置档。
+    """
+    key = f"{profile_dir(config)}|{config.paths.dsh_profiles}"
+    with _SYNC_LOCK:
+        if key in _SYNC_STARTED:
+            return None
+        _SYNC_STARTED.add(key)
+    stop = threading.Event()
+
+    def signature(path: Path):
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        return (stat.st_mtime_ns, stat.st_size)
+
+    def run():
+        try:
+            for name in targets(config):
+                try:
+                    sync_active(config, name)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        seen = {}
+        for name in targets(config):
+            try:
+                path = target_patch(config, name)
+            except DshProfileError:
+                continue
+            current = signature(path)
+            if current is not None:
+                seen[name] = current
+        while not stop.wait(interval):
+            try:
+                names = targets(config)
+            except Exception:
+                continue
+            for name in names:
+                try:
+                    current = signature(target_patch(config, name))
+                except DshProfileError:
+                    continue
+                if current is None:
+                    seen.pop(name, None)
+                    continue
+                if current != seen.get(name):
+                    seen[name] = current
+                    try:
+                        sync_active(config, name)
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        _infer_target(config, name)
+                    except Exception:
+                        pass
+            for name in list(seen):
+                if name not in names:
+                    seen.pop(name, None)
+
+    threading.Thread(target=run, name="llmx-dsh-profile-sync", daemon=True).start()
+    return stop

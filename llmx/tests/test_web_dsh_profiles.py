@@ -22,6 +22,7 @@ sys.path.insert(0, str(REPO / "llmx" / "src"))
 import testkit
 
 from llmx import config as llmx_config
+from llmx import dsh_profiles as llmx_dsh_profiles
 from llmx import web as llmx_web
 
 PATCH = "- id: llm-pi-ai\n  config:\n    providers: {}\n"
@@ -199,6 +200,8 @@ class DshProfileApiTest(Base):
 
         _, body = self.call("GET", "/profiles/dsh")
         self.assertTrue(body["profiles"][0]["applied"])
+        self.assertTrue(body["profiles"][0]["active"])
+        self.assertEqual(body["active"], "工作")
 
     def test_apply_to_missing_patch_has_no_backup(self):
         self.target_dir.mkdir(parents=True)
@@ -255,6 +258,84 @@ class DshProfileApiTest(Base):
         _, body = self.call("GET", "/profiles/dsh/garbage")
         self.assertEqual(body["files"], [])
         self.assertTrue(self.target_path.is_file())
+
+    def test_sync_updates_active_profile(self):
+        self.make_target()
+        self.create("工作")
+        self.call("POST", "/profiles/dsh/save", {"name": "工作", "text": PATCH})
+        self.call(
+            "POST", "/profiles/dsh/apply", {"name": "工作", "target": "web"}
+        )
+        self.target_path.write_text(OTHER, encoding="utf-8")
+        result = llmx_dsh_profiles.sync_active(self.config, "web")
+        self.assertIsNotNone(result)
+        self.assertEqual(
+            (self.profile_dir / "工作.yml").read_text(encoding="utf-8"), OTHER
+        )
+        _, body = self.call("GET", "/profiles/dsh")
+        self.assertTrue(body["profiles"][0]["applied"])
+        self.assertTrue(body["profiles"][0]["active"])
+
+    def test_sync_infers_single_matching_profile(self):
+        self.make_target()
+        self.create("目标", "patch")
+        _, body = self.call("GET", "/profiles/dsh")
+        self.assertEqual(body["active"], "")
+        llmx_dsh_profiles.sync_active(self.config, "web")
+        _, body = self.call("GET", "/profiles/dsh")
+        self.assertEqual(body["active"], "目标")
+        self.assertTrue(body["profiles"][0]["active"])
+
+    def test_sync_keeps_profile_when_target_is_invalid(self):
+        self.make_target()
+        self.create("工作")
+        self.call("POST", "/profiles/dsh/save", {"name": "工作", "text": PATCH})
+        self.call(
+            "POST", "/profiles/dsh/apply", {"name": "工作", "target": "web"}
+        )
+        self.target_path.write_text("id: x\n", encoding="utf-8")
+        self.assertIsNone(llmx_dsh_profiles.sync_active(self.config, "web"))
+        self.assertEqual(
+            (self.profile_dir / "工作.yml").read_text(encoding="utf-8"), PATCH
+        )
+
+    def test_rename_and_delete_move_active_marker(self):
+        self.make_target()
+        self.create("工作")
+        self.call("POST", "/profiles/dsh/save", {"name": "工作", "text": PATCH})
+        self.call(
+            "POST", "/profiles/dsh/apply", {"name": "工作", "target": "web"}
+        )
+        self.call(
+            "POST", "/profiles/dsh/rename", {"from": "工作", "to": "新"}
+        )
+        _, body = self.call("GET", "/profiles/dsh")
+        self.assertEqual(body["active"], "新")
+        self.assertTrue(body["profiles"][0]["active"])
+        self.call("POST", "/profiles/dsh/delete", {"name": "新"})
+        _, body = self.call("GET", "/profiles/dsh")
+        self.assertEqual(body["active"], "")
+
+    def test_targets_keep_active_profiles_apart(self):
+        self.make_target()
+        headless = self.home / ".dsh" / "profiles" / "headless"
+        headless.mkdir(parents=True)
+        (headless / "cordis.yml").write_text("[]\n", encoding="utf-8")
+        (headless / "cordis.patch.yml").write_text(OTHER, encoding="utf-8")
+        self.create("工作")
+        self.call("POST", "/profiles/dsh/save", {"name": "工作", "text": PATCH})
+        self.call(
+            "POST", "/profiles/dsh/apply", {"name": "工作", "target": "web"}
+        )
+        self.create("无头")
+        self.call("POST", "/profiles/dsh/save", {"name": "无头", "text": OTHER})
+        self.call(
+            "POST", "/profiles/dsh/apply", {"name": "无头", "target": "headless"}
+        )
+        _, body = self.call("GET", "/profiles/dsh?target=web")
+        self.assertEqual(body["active"], "工作")
+        _, body = self.call("GET", "/profiles/dsh?target=headless")
+        self.assertEqual(body["active"], "无头")
 
     def test_other_machines_are_refused(self):
         self.make_target()
