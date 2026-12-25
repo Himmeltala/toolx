@@ -35,6 +35,8 @@ function averageOf(payload) {
 }
 
 function rate(now, old) {
+  // 任一侧没有数就没有可比性；null 不能当成 0 参与比较。
+  if (now == null || old == null) return null
   const value = Number(now)
   const previousValue = Number(old)
   if (!Number.isFinite(value) || !Number.isFinite(previousValue) || previousValue === 0) return null
@@ -87,7 +89,8 @@ const items = computed(() => {
     },
     {
       title: '合计',
-      value: `¥${fmtMoney(totals.cost || 0)}`,
+      // 全部未计价时合计为空，写 -- 与表格、命令行一致，不兜成 ¥0.00。
+      value: totals.cost == null ? '--' : `¥${fmtMoney(totals.cost)}`,
       icon: 'mdi-sigma',
       ...compareRate(totals.cost, oldTotals.cost),
     },

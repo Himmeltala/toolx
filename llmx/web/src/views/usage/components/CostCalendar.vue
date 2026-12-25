@@ -36,19 +36,26 @@ const colors = computed(() => theme.current.value.colors)
 const dark = computed(() => theme.current.value.dark)
 
 // 同一天可能有多行（不同来源），先按日期合计。
+// 费用口径跳过未计价的行，整天都没有计价费用就不出格子，留缺口而不是涂成 0，
+// 免得和真正零花费的一天分不开；token 口径不受影响。
 const daily = computed(() => {
-  const field = props.metric === 'tokens' ? 'total_tokens' : 'cost'
+  const isCost = props.metric !== 'tokens'
+  const field = isCost ? 'cost' : 'total_tokens'
   const sums = new Map()
+  const all = new Set()
   for (const row of props.rows) {
     const date = String(row.date || '')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
+    all.add(date)
+    if (isCost && row.cost == null) continue
     sums.set(date, (sums.get(date) || 0) + (Number(row[field]) || 0))
   }
-  const dates = [...sums.keys()].sort()
+  const dates = [...all].sort()
+  const days = [...sums.keys()]
   return {
     dates,
-    data: dates.map((date) => [date, Number((sums.get(date) || 0).toFixed(6))]),
-    max: Math.max(1, ...dates.map((date) => sums.get(date) || 0)),
+    data: days.map((date) => [date, Number((sums.get(date) || 0).toFixed(6))]),
+    max: Math.max(1, ...days.map((date) => sums.get(date) || 0)),
   }
 })
 

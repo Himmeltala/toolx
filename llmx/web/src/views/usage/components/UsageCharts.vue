@@ -70,10 +70,13 @@ const flowTarget = computed(() =>
 )
 
 // 把行按横轴刻度与来源摊平：返回刻度列表与每个来源一条系列，颜色区分来源。
+// 费用口径下未计价的行没有费用可画，直接跳过，图上留缺口而不是按 0 画；
+// 整段都没有费用的来源不进图例，它的 token 线是另一条系列，照旧画。
 function split(categories, keyOf, field = 'cost') {
   const wants = new Set(categories)
   const sums = new Map()
   for (const row of rows.value) {
+    if (field === 'cost' && row.cost == null) continue
     const at = keyOf(row)
     if (!wants.has(at)) continue
     const slot = sums.get(at) || new Map()
@@ -82,14 +85,16 @@ function split(categories, keyOf, field = 'cost') {
   }
   return {
     categories,
-    series: SOURCE_LIST.filter((item) => rows.value.some((row) => row.source === item.key)).map((item) => ({
-      name: item.name,
-      color: item.color,
-      data: categories.map((at) => {
-        const value = sums.get(at)?.get(item.key)
-        return value == null ? null : Number(value.toFixed(6))
-      }),
-    })),
+    series: SOURCE_LIST.filter((item) => rows.value.some((row) => row.source === item.key))
+      .map((item) => ({
+        name: item.name,
+        color: item.color,
+        data: categories.map((at) => {
+          const value = sums.get(at)?.get(item.key)
+          return value == null ? null : Number(value.toFixed(6))
+        }),
+      }))
+      .filter((item) => item.data.some((value) => value != null)),
   }
 }
 
@@ -100,12 +105,18 @@ const days = computed(() => {
 })
 
 // 按小时报表的左上图：24 个小时各自合计，柱子按该小时属于高峰还是空闲上色。
+// 费用口径跳过未计价的行，整小时没有计价费用就留缺口，不按 0 画；token 口径不受影响。
 const clock = computed(() => {
-  const sums = Array.from({ length: 24 }, () => ({ value: 0, tokens: 0, peak: false }))
+  const isCost = metricField.value === 'cost'
+  const sums = Array.from({ length: 24 }, () => ({ value: null, tokens: 0, peak: false }))
   for (const row of rows.value) {
     const slot = sums[row.hour]
     if (!slot) continue
-    slot.value += Number(row[metricField.value]) || 0
+    if (isCost) {
+      if (row.cost != null) slot.value = (slot.value || 0) + Number(row.cost)
+    } else {
+      slot.value = (slot.value || 0) + (Number(row[metricField.value]) || 0)
+    }
     slot.tokens += Number(row.total_tokens) || 0
     if (row.label === '高峰窗口') slot.peak = true
   }
@@ -207,16 +218,19 @@ const unitChart = computed(() => {
     categories = apiChart.value.categories
     keyOf = (row) => row.api || '未记录'
   }
+  // 单位成本只从计了价的行算：分子分母同取计价子集，
+  // 免得未计价的 token 把比值拉成 0，看上去像免费；整段没有计价行的刻度留缺口。
   const cost = new Map()
   const tokens = new Map()
   for (const row of rows.value) {
+    if (row.cost == null) continue
     const key = keyOf(row)
-    cost.set(key, (cost.get(key) || 0) + (Number(row.cost) || 0))
+    cost.set(key, (cost.get(key) || 0) + Number(row.cost))
     tokens.set(key, (tokens.get(key) || 0) + (Number(row.total_tokens) || 0))
   }
   const data = categories.map((key) => {
     const total = tokens.get(key) || 0
-    if (!total) return null
+    if (!total || !cost.has(key)) return null
     return Number((((cost.get(key) || 0) / total) * 1000).toFixed(6))
   })
   return {
