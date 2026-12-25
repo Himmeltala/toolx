@@ -10,10 +10,10 @@
 <template>
   <div class="memory">
     <div class="panel">
-      <div class="bar">
+      <div v-if="loaded && (!info.writable || !info.exists)" class="bar">
         <v-chip v-if="loaded && !info.writable" size="x-small" variant="tonal">只读</v-chip>
         <v-spacer />
-        <span v-if="!info.exists" class="hint">文件还不存在，保存时新建。</span>
+        <span v-if="loaded && !info.exists" class="hint">文件还不存在，保存时新建。</span>
       </div>
       <div class="editor">
         <FileEditor

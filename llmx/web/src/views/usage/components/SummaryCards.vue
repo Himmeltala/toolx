@@ -118,7 +118,7 @@ const items = computed(() => {
           {{ item.title }}
         </div>
         <div class="number">{{ item.value }}</div>
-        <span v-if="item.detail" class="detail" :class="item.tone">{{ item.detail }}</span>
+        <span class="detail" :class="item.tone">{{ item.detail }}</span>
       </div>
       <div
         class="cell more"
@@ -176,7 +176,9 @@ const items = computed(() => {
 
 .detail {
   display: block;
+  min-height: 1.2em;
   font-size: 0.72rem;
+  line-height: 1.2;
   opacity: 0.75;
 }
 

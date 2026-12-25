@@ -152,6 +152,10 @@ onBeforeUnmount(stop)
 }
 
 .empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 240px;
   margin: 0;
   color: rgb(var(--v-theme-on-surface-variant));
   font-size: 0.85rem;

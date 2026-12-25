@@ -11,56 +11,94 @@
   <div ref="area" class="memories">
     <div class="side-pane" :style="{ flexBasis: `${size}px` }">
       <aside class="side">
-      <v-select
-        v-model="project"
-        :items="projectItems"
-        label="项目"
-        density="compact"
-        variant="outlined"
-        hide-details
-        class="pick"
-      />
       <div class="bar">
-        <v-btn
-          size="small"
-          variant="text"
-          prepend-icon="mdi-trash-can-outline"
-          @click="garbageOpen = true"
-        >
-          回收站
-        </v-btn>
-        <v-spacer />
-        <v-btn
-          size="small"
-          color="error"
-          variant="tonal"
-          prepend-icon="mdi-delete-sweep-outline"
-          :disabled="!selected.length"
-          @click="deleteOpen = true"
-        >
-          移进回收目录
-        </v-btn>
+        <v-text-field
+          v-model="query"
+          density="compact"
+          variant="solo-filled"
+          rounded="lg"
+          flat
+          hide-details
+          placeholder="搜索记忆文件"
+          class="search"
+          @keydown.esc="query = ''"
+        />
+        <v-menu location="bottom end">
+          <template #activator="{ props: menuProps }">
+            <v-btn
+              v-bind="menuProps"
+              icon="mdi-dots-horizontal"
+              size="x-small"
+              variant="text"
+              class="head-btn"
+              title="更多"
+              aria-label="更多"
+            />
+          </template>
+          <v-list density="compact">
+            <v-list-item @click="garbageOpen = true">
+              <template #prepend>
+                <v-icon size="18">mdi-trash-can-outline</v-icon>
+              </template>
+              <v-list-item-title>回收站</v-list-item-title>
+            </v-list-item>
+            <v-list-item :disabled="!selected.length" @click="deleteOpen = true">
+              <template #prepend>
+                <v-icon size="18">mdi-delete-sweep-outline</v-icon>
+              </template>
+              <v-list-item-title>移进回收目录</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
       </div>
       <div class="files">
-        <v-list v-if="files.length" density="compact" nav color="primary" class="list">
-          <v-list-item
-            v-for="file in files"
-            :key="file.name"
-            :active="file.name === name"
-            @click="open(file.name)"
+        <v-list
+          v-if="visibleProjects.length"
+          v-model:opened="opened"
+          density="compact"
+          nav
+          color="primary"
+          class="list"
+        >
+          <v-list-group
+            v-for="group in visibleProjects"
+            :key="group.id"
+            :value="group.id"
+            fluid
           >
-            <template #prepend>
-              <v-checkbox-btn
-                :model-value="selected.includes(file.name)"
-                @click.stop
-                @update:model-value="toggle(file.name)"
+            <template #activator="{ props: activatorProps }">
+              <v-list-item
+                v-bind="activatorProps"
+                :title="group.id"
+                prepend-icon="mdi-folder-outline"
               />
             </template>
-            <v-list-item-title class="mono">{{ file.name }}</v-list-item-title>
-            <v-list-item-subtitle>{{ formatBytes(file.size) }} · {{ file.updated }}</v-list-item-subtitle>
-          </v-list-item>
+            <v-list-item
+              v-for="file in group.files"
+              :key="fileKey(group.id, file.name)"
+              :active="isActive(group.id, file.name)"
+              @click="open(group.id, file.name)"
+            >
+              <template #prepend>
+                <v-checkbox-btn
+                  :model-value="selected.includes(fileKey(group.id, file.name))"
+                  @click.stop
+                  @update:model-value="toggle(fileKey(group.id, file.name))"
+                />
+              </template>
+              <v-list-item-title class="mono">{{ file.name }}</v-list-item-title>
+              <v-list-item-subtitle>
+                {{ formatBytes(file.size) }} · {{ file.updated }}
+              </v-list-item-subtitle>
+            </v-list-item>
+          </v-list-group>
         </v-list>
-        <EmptyState v-else icon="mdi-note-multiple-outline" hint="这个项目还没有记忆文件。" />
+        <EmptyState
+          v-else-if="projects.length"
+          icon="mdi-file-search-outline"
+          hint="没有匹配的记忆文件。"
+        />
+        <EmptyState v-else icon="mdi-note-multiple-outline" hint="还没有记忆文件。" />
       </div>
       </aside>
     </div>
@@ -108,16 +146,18 @@ import SessionsDeleteDialog from '../../shared/modals/SessionsDeleteDialog.vue'
 import SessionsGarbageDialog from '../../shared/modals/SessionsGarbageDialog.vue'
 
 const projects = ref([])
-const project = ref('')
+const activeProject = ref('')
 const name = ref('')
 const info = ref({ path: '', exists: false, text: '', size: 0 })
 const error = ref('')
 watch(error, (text) => text && toast(text, 'error'))
 const editorRef = ref(null)
 const selected = ref([])
+const opened = ref([])
 const garbageOpen = ref(false)
 const deleteOpen = ref(false)
 const garbagePath = ref('')
+let knownProjects = new Set()
 
 // 左侧文件列表宽度可拖动，双击分隔条还原。
 const area = ref(null)
@@ -130,14 +170,39 @@ const { size, resizing, start, reset } = useSplitPane({
   persist: 'llmx.memories-split',
 })
 
-const projectItems = computed(() => projects.value.map((item) => ({ title: item.id, value: item.id })))
-const current = computed(() => projects.value.find((item) => item.id === project.value) || null)
-const files = computed(() => (current.value ? current.value.files : []))
-const selectedRows = computed(() =>
-  files.value
-    .filter((file) => selected.value.includes(file.name))
-    .map((file) => ({ id: file.name, name: file.name, project: project.value, size: file.size }))
-)
+const query = ref('')
+const visibleProjects = computed(() => {
+  const text = query.value.trim().toLowerCase()
+  if (!text) return projects.value
+  return projects.value
+    .map((group) => ({
+      ...group,
+      files: group.files.filter((file) => file.name.toLowerCase().includes(text)),
+    }))
+    .filter((group) => group.files.length)
+})
+
+function fileKey(projectId, fileName) {
+  return `${projectId}\u0000${fileName}`
+}
+
+function isActive(projectId, fileName) {
+  return activeProject.value === projectId && name.value === fileName
+}
+
+const selectedRows = computed(() => {
+  const rows = []
+  for (const group of projects.value) {
+    for (const file of group.files) {
+      const key = fileKey(group.id, file.name)
+      if (selected.value.includes(key)) {
+        rows.push({ id: key, name: file.name, project: group.id, size: file.size })
+      }
+    }
+  }
+  return rows
+})
+
 const note = computed(
   () => `文件会移到 ${garbagePath.value}，编辑页里不再显示；要腾空间时自己清。`
 )
@@ -146,22 +211,48 @@ async function refresh() {
   const data = await get('/claude/memories')
   projects.value = data.projects || []
   garbagePath.value = data.garbage || ''
-  if (!projects.value.some((item) => item.id === project.value)) {
-    project.value = projects.value.length ? projects.value[0].id : ''
+
+  const ids = new Set(projects.value.map((item) => item.id))
+  opened.value = opened.value.filter((id) => ids.has(id))
+  for (const id of ids) {
+    if (!knownProjects.has(id)) opened.value.push(id)
+  }
+  knownProjects = ids
+
+  const validKeys = new Set()
+  for (const group of projects.value) {
+    for (const file of group.files) validKeys.add(fileKey(group.id, file.name))
+  }
+  selected.value = selected.value.filter((key) => validKeys.has(key))
+
+  if (
+    name.value &&
+    !projects.value.some(
+      (group) =>
+        group.id === activeProject.value &&
+        group.files.some((file) => file.name === name.value)
+    )
+  ) {
+    activeProject.value = ''
+    name.value = ''
+  }
+  if (query.value.trim()) {
+    opened.value = visibleProjects.value.map((group) => group.id)
   }
 }
 
-function toggle(file) {
-  const index = selected.value.indexOf(file)
+function toggle(key) {
+  const index = selected.value.indexOf(key)
   if (index >= 0) selected.value.splice(index, 1)
-  else selected.value.push(file)
+  else selected.value.push(key)
 }
 
-async function open(file) {
-  if (!project.value || !file) return
-  name.value = file
+async function open(projectId, fileName) {
+  if (!projectId || !fileName) return
+  activeProject.value = projectId
+  name.value = fileName
   info.value = await get(
-    `/claude/memories?project=${encodeURIComponent(project.value)}&name=${encodeURIComponent(file)}`
+    `/claude/memories?project=${encodeURIComponent(projectId)}&name=${encodeURIComponent(fileName)}`
   )
   // 第一次选文件时编辑器还没挂上，等这一轮渲染完再打开。
   await nextTick()
@@ -174,7 +265,7 @@ function loadFile() {
 
 async function saveFile(target, text) {
   const data = await post('/claude/memories', {
-    project: project.value,
+    project: activeProject.value,
     name: name.value,
     text,
   })
@@ -183,10 +274,16 @@ async function saveFile(target, text) {
   return data
 }
 
-async function remove(names) {
-  const items = names.map((file) => ({ project: project.value, name: file }))
+async function remove(keys) {
+  const items = keys.map((key) => {
+    const [projectId, fileName] = key.split('\u0000')
+    return { project: projectId, name: fileName }
+  })
   const data = await post('/claude/memories/delete', { items })
-  if (names.includes(name.value)) name.value = ''
+  if (keys.includes(fileKey(activeProject.value, name.value))) {
+    activeProject.value = ''
+    name.value = ''
+  }
   selected.value = []
   await refresh()
   toast(`已移走 ${data.moved} 个记忆文件`, 'success')
@@ -203,20 +300,21 @@ async function restore(ids) {
 
 const purge = (ids) => post('/claude/memories/purge', { ids })
 
-// 换项目就清空选择，并打开索引文件，没有索引再退到第一个。
-watch(project, () => {
-  selected.value = []
-  const list = files.value
-  if (!list.length) {
-    name.value = ''
-    return
-  }
-  open((list.find((file) => file.name === 'MEMORY.md') || list[0]).name)
+watch(query, (text) => {
+  if (text.trim()) opened.value = visibleProjects.value.map((group) => group.id)
 })
+
+async function openDefault() {
+  const group = projects.value[0]
+  if (!group) return
+  const file = group.files.find((item) => item.name === 'MEMORY.md') || group.files[0]
+  if (file) await open(group.id, file.name)
+}
 
 onMounted(async () => {
   try {
     await refresh()
+    await openDefault()
   } catch (err) {
     error.value = err.message
   }
@@ -243,21 +341,40 @@ onMounted(async () => {
   min-height: 0;
   padding: 0.5rem;
 }
-.pick {
-  flex: none;
-  padding-bottom: 0.5rem;
-}
 .bar {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
   padding-bottom: 0.5rem;
   /* 工具条与文件列表之间一条线，跟配置档页同一口径。 */
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
-.bar :deep(.v-btn__prepend) {
-  transform: translateY(1px);
+
+.search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.search :deep(.v-field) {
+  --v-input-control-height: 32px;
+  min-height: 32px;
+}
+
+.search :deep(.v-field__input) {
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.78rem;
+}
+
+.head-btn {
+  flex: 0 0 auto;
+  opacity: 0.86;
+}
+
+.head-btn:hover {
+  opacity: 1;
 }
 .files {
   flex: 1 1 auto;

@@ -11,36 +11,47 @@
   <div class="sessions">
     <div class="panel">
       <div class="bar">
-        <slot name="filters" />
         <v-text-field
           v-model="search"
-          :label="searchLabel"
           density="compact"
-          variant="outlined"
+          variant="solo-filled"
+          rounded="lg"
+          flat
           hide-details
-          clearable
-          prepend-inner-icon="mdi-magnify"
+          :placeholder="searchLabel"
           class="search"
+          @keydown.esc="search = ''"
         />
-        <v-btn variant="text" prepend-icon="mdi-refresh" :loading="busy" @click="refresh">
-          刷新
-        </v-btn>
-        <v-btn variant="text" prepend-icon="mdi-trash-can-outline" @click="garbageOpen = true">
-          回收站
-        </v-btn>
-        <v-spacer />
-        <span class="hint">
-          已选 {{ selectedIds.length }} 个 · {{ formatBytes(selectedSize) }}
-        </span>
         <v-btn
+          icon="mdi-refresh"
+          size="small"
+          variant="text"
+          :loading="busy"
+          title="刷新"
+          aria-label="刷新"
+          class="head-btn"
+          @click="refresh"
+        />
+        <v-btn
+          icon="mdi-trash-can-outline"
+          size="small"
+          variant="text"
+          title="回收站"
+          aria-label="回收站"
+          class="head-btn"
+          @click="garbageOpen = true"
+        />
+        <v-btn
+          icon="mdi-delete-sweep-outline"
+          size="small"
+          variant="text"
           color="error"
-          variant="tonal"
-          prepend-icon="mdi-delete-sweep-outline"
           :disabled="!selectedIds.length || !sessions.writable"
+          title="移进回收目录"
+          aria-label="移进回收目录"
+          class="head-btn"
           @click="deleteOpen = true"
-        >
-          移进回收目录
-        </v-btn>
+        />
       </div>
 
       <div class="table">
@@ -83,7 +94,6 @@
 <script setup>
 import { computed, onMounted, ref, useSlots, watch } from 'vue'
 import { toast } from '../../../../composables/notice'
-import { formatBytes } from '@toolx/web-shared/format'
 import SessionsDeleteDialog from '../modals/SessionsDeleteDialog.vue'
 import SessionsGarbageDialog from '../modals/SessionsGarbageDialog.vue'
 
@@ -92,7 +102,6 @@ const props = defineProps({
   sessions: { type: Object, required: true },
   headers: { type: Array, required: true },
   decorate: { type: Function, default: null },
-  extraFilter: { type: Function, default: null },
   note: { type: String, default: '' },
   noDataText: { type: String, default: '还没有会话' },
   searchLabel: { type: String, default: '搜索会话或项目' },
@@ -122,7 +131,6 @@ const cellKeys = computed(() =>
 const rows = computed(() => {
   const text = search.value.trim().toLowerCase()
   return props.sessions.items
-    .filter((row) => (props.extraFilter ? props.extraFilter(row) : true))
     .filter((row) => {
       if (!text) return true
       return (
@@ -140,10 +148,6 @@ const selectedIds = computed(() =>
 
 const selectedRows = computed(() =>
   props.sessions.items.filter((row) => selectedIds.value.includes(row.id))
-)
-
-const selectedSize = computed(() =>
-  selectedRows.value.reduce((sum, row) => sum + (row.size || 0), 0)
 )
 
 async function refresh() {
@@ -177,14 +181,24 @@ onMounted(refresh)
   flex: none;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.35rem;
   padding-bottom: 0.4rem;
   /* 工具条与表格之间一条线，跟配置档、记忆页同一口径。 */
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .search {
-  flex: 0 1 18rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.head-btn {
+  flex: 0 0 auto;
+  opacity: 0.86;
+}
+
+.head-btn:hover {
+  opacity: 1;
 }
 
 .table {
@@ -209,8 +223,4 @@ onMounted(refresh)
   min-height: 0;
 }
 
-.hint {
-  font-size: 0.78rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
 </style>

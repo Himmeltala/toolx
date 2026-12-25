@@ -12,25 +12,45 @@
     <div class="list-pane" :style="{ flexBasis: `${size}px` }">
       <aside class="list">
       <div class="head">
-        <v-spacer />
-        <v-btn
-          size="small"
-          variant="text"
-          prepend-icon="mdi-trash-can-outline"
-          @click="garbageOpen = true"
-        >
-          回收站
-        </v-btn>
-        <v-btn
-          size="small"
-          variant="text"
-          color="primary"
-          prepend-icon="mdi-plus"
-          :disabled="!profiles.writable"
-          @click="openNew()"
-        >
-          新建
-        </v-btn>
+        <v-text-field
+          v-model="query"
+          density="compact"
+          variant="solo-filled"
+          rounded="lg"
+          flat
+          hide-details
+          placeholder="搜索配置档"
+          class="search"
+          @keydown.esc="query = ''"
+        />
+        <v-menu location="bottom end">
+          <template #activator="{ props: menuProps }">
+            <v-btn
+              v-bind="menuProps"
+              icon="mdi-dots-horizontal"
+              size="x-small"
+              variant="text"
+              class="head-btn"
+              title="更多"
+              aria-label="更多"
+            />
+          </template>
+          <v-list density="compact">
+            <v-list-item :disabled="!profiles.writable" @click="openNew()">
+              <template #prepend>
+                <v-icon size="18">mdi-plus</v-icon>
+              </template>
+              <v-list-item-title>新建配置档</v-list-item-title>
+            </v-list-item>
+            <v-divider />
+            <v-list-item @click="garbageOpen = true">
+              <template #prepend>
+                <v-icon size="18">mdi-trash-can-outline</v-icon>
+              </template>
+              <v-list-item-title>回收站</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
       </div>
 
       <LoadingState v-if="!profiles.loaded" hint="正在读取配置档…" />
@@ -39,12 +59,13 @@
         icon="mdi-account-cog-outline"
         hint="还没有配置档。新建一份，或从当前 settings.json 复制。"
       />
-      <v-list v-else nav density="compact" color="primary" class="items">
+      <v-list v-else-if="visibleItems.length" nav density="compact" color="primary" class="items">
         <v-list-item
-          v-for="item in profiles.items"
+          v-for="item in visibleItems"
           :key="item.name"
           :active="selected?.name === item.name"
           @click="select(item)"
+          @contextmenu.prevent="openItemMenu($event, item)"
         >
           <v-list-item-title>
             {{ item.name }}
@@ -56,27 +77,9 @@
             </v-chip>
           </v-list-item-title>
           <v-list-item-subtitle>{{ item.updated.replace('T', ' ') }}</v-list-item-subtitle>
-          <template #append>
-            <v-menu>
-              <template #activator="{ props: menuProps }">
-                <v-btn
-                  v-bind="menuProps"
-                  icon="mdi-dots-vertical"
-                  size="x-small"
-                  variant="text"
-                  title="更多"
-                  @click.stop
-                />
-              </template>
-              <v-list density="compact">
-                <v-list-item title="重命名" @click="renameTarget = item" />
-                <v-list-item title="复制一份" @click="openNew(item)" />
-                <v-list-item title="移进回收目录" @click="deleteTarget = item" />
-              </v-list>
-            </v-menu>
-          </template>
         </v-list-item>
-        </v-list>
+      </v-list>
+      <EmptyState v-else icon="mdi-account-search-outline" hint="没有匹配的配置档。" />
       </aside>
     </div>
 
@@ -86,13 +89,6 @@
       <section class="pane">
       <div class="bar">
         <span class="name">{{ selected ? selected.name : '未选择配置档' }}</span>
-        <v-chip v-if="selected?.applied" size="x-small" color="primary" variant="tonal">
-          当前生效
-        </v-chip>
-        <v-chip v-else-if="selected" size="x-small" variant="tonal">未应用</v-chip>
-        <v-chip v-if="selected?.active" size="x-small" color="success" variant="tonal">
-          自动同步
-        </v-chip>
         <v-chip v-if="changed" size="x-small" variant="tonal" color="warning">已改动</v-chip>
         <v-spacer />
         <span v-if="applyHint" class="hint">{{ applyHint }}</span>
@@ -116,6 +112,14 @@
         </div>
       </section>
     </div>
+
+    <ContextMenu
+      v-model="itemMenu.open"
+      :x="itemMenu.x"
+      :y="itemMenu.y"
+      :items="itemMenuItems"
+      @select="runItemMenu"
+    />
 
     <NewProfileDialog
       v-model="newOpen"
@@ -152,7 +156,8 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { ContextMenu } from '@toolx/web-shared/feedbacks'
 import { FileEditor } from '@toolx/web-shared/editor'
 import { useSplitPane } from '@toolx/web-shared/split'
 import { EmptyState, LoadingState, SplitHandle } from '@toolx/web-shared/layouts'
@@ -199,6 +204,30 @@ const deleteTarget = ref(null)
 const applyTarget = ref(null)
 const garbageOpen = ref(false)
 
+const itemMenu = reactive({ open: false, x: 0, y: 0, target: null })
+const itemMenuItems = [
+  { action: 'rename', label: '重命名', icon: 'mdi-pencil-outline' },
+  { action: 'copy', label: '复制一份', icon: 'mdi-content-copy' },
+  { sep: true },
+  { action: 'delete', label: '移进回收目录', icon: 'mdi-trash-can-outline', danger: true },
+]
+
+function openItemMenu(event, item) {
+  const rect = event.currentTarget.getBoundingClientRect()
+  itemMenu.x = event.clientX || rect.left
+  itemMenu.y = event.clientY || rect.bottom
+  itemMenu.target = item
+  itemMenu.open = true
+}
+
+function runItemMenu(action) {
+  const item = itemMenu.target
+  if (!item) return
+  if (action === 'rename') renameTarget.value = item
+  else if (action === 'copy') openNew(item)
+  else if (action === 'delete') deleteTarget.value = item
+}
+
 const renameOpen = computed({
   get: () => !!renameTarget.value,
   set: (value) => {
@@ -219,6 +248,12 @@ const applyOpen = computed({
 })
 
 const names = computed(() => profiles.items.map((item) => item.name))
+const query = ref('')
+const visibleItems = computed(() => {
+  const text = query.value.trim().toLowerCase()
+  if (!text) return profiles.items
+  return profiles.items.filter((item) => item.name.toLowerCase().includes(text))
+})
 const changed = computed(
   () => profiles.target.exists && !profiles.items.some((item) => item.applied),
 )
@@ -226,11 +261,10 @@ const canApply = computed(
   () => !!selected.value && !selected.value.applied && profiles.writable,
 )
 
-// 按钮禁用时把原因写出来：内容一致时应用是空操作，不改动也能点会误导。
+// 不允许本机应用时写出原因。
 const applyHint = computed(() => {
   if (!selected.value) return ''
   if (!profiles.writable) return '只允许本机应用配置'
-  if (selected.value.applied) return '与当前 settings.json 一致，无需应用'
   return ''
 })
 
@@ -372,9 +406,36 @@ onMounted(async () => {
 .head {
   display: flex;
   align-items: center;
+  gap: 0.35rem;
   padding: 0.25rem 0.5rem 0.4rem;
   /* 列表头部与列表之间一条线，跟右侧编辑区的工具条同一口径。 */
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+
+.search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.search :deep(.v-field) {
+  --v-input-control-height: 32px;
+  min-height: 32px;
+}
+
+.search :deep(.v-field__input) {
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.78rem;
+}
+
+.head-btn {
+  flex: 0 0 auto;
+  opacity: 0.86;
+}
+
+.head-btn:hover {
+  opacity: 1;
 }
 
 .items {

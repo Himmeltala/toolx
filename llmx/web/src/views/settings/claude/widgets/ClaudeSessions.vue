@@ -13,21 +13,9 @@
       :sessions="sessions"
       :headers="headers"
       :decorate="decorate"
-      :extra-filter="byProject"
       no-data-text="还没有 Claude Code 会话"
       unit="个文件"
     >
-      <template #filters>
-        <v-select
-          v-model="project"
-          :items="projectOptions"
-          label="项目"
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="pick"
-        />
-      </template>
       <template #item.id="{ item }">
         <span class="mono" :title="item.id">{{ item.id }}</span>
       </template>
@@ -57,7 +45,6 @@ import SessionBrowser from '../../shared/widgets/SessionBrowser.vue'
 import SessionDetailDialog from '../modals/ClaudeSessionDetailDialog.vue'
 
 const sessions = useClaudeSessions()
-const project = ref('')
 const detailId = ref('')
 
 const detailOpen = computed({
@@ -79,20 +66,6 @@ const headers = [
   { title: '', key: 'actions', sortable: false, width: 80 },
 ]
 
-const projects = computed(() =>
-  [...new Set(sessions.items.map((item) => item.project).filter(Boolean))].sort(),
-)
-
-// 空字符串表示不筛选；给它一个可见的选项，别让下拉框显示空白。
-const projectOptions = computed(() => [
-  { title: '全部项目', value: '' },
-  ...projects.value.map((name) => ({ title: name, value: name })),
-])
-
-function byProject(row) {
-  return project.value ? row.project === project.value : true
-}
-
 function decorate(row) {
   return {
     ...row,
@@ -107,10 +80,6 @@ function decorate(row) {
 .wrap {
   height: 100%;
   min-height: 0;
-}
-
-.pick {
-  flex: 0 0 12rem;
 }
 
 .mono {
