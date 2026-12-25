@@ -181,9 +181,8 @@ def _project(path: Path) -> str:
     if not isinstance(event, dict) or event.get("type") != "session":
         return ""
     data = event.get("data")
-    if not isinstance(data, dict):
-        return ""
-    cwd = data.get("cwd")
+    payload = data if isinstance(data, dict) else event
+    cwd = payload.get("cwd")
     return cwd if isinstance(cwd, str) else ""
 
 

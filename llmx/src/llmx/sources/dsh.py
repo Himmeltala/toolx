@@ -88,9 +88,10 @@ def _session(path: Path) -> list[Record]:
             continue
         kind = event.get("type")
         data = event.get("data")
-        if kind == "session" and isinstance(data, dict):
-            session_id = str(data.get("id") or session_id)
-            project = str(data.get("cwd") or "")
+        if kind == "session":
+            payload = data if isinstance(data, dict) else event
+            session_id = str(payload.get("id") or session_id)
+            project = str(payload.get("cwd") or "")
         elif kind == "request/header" and isinstance(data, dict):
             header = data.get("header")
             config = header.get("config") if isinstance(header, dict) else None

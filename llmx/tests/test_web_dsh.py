@@ -47,7 +47,7 @@ class DshApiTest(unittest.TestCase):
     def write_session(self, project, session, cwd="/work/demo"):
         directory = self.home / ".dsh" / "sessions" / project / session
         directory.mkdir(parents=True, exist_ok=True)
-        line = json.dumps({"type": "session", "data": {"id": session, "cwd": cwd}})
+        line = json.dumps({"type": "session", "id": session, "cwd": cwd})
         (directory / "session.v4.jsonl").write_text(line + "\n", encoding="utf-8")
 
     def test_instructions_missing_then_save(self):

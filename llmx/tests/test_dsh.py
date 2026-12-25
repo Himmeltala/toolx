@@ -41,10 +41,13 @@ class DshTest(unittest.TestCase):
         self.config = llmx_config.load()
         self.sessions = self.home / ".dsh" / "sessions"
 
-    def write_session(self, project, session, cwd, compress=False):
+    def write_session(self, project, session, cwd, compress=False, nested=False):
         directory = self.sessions / project / session
         directory.mkdir(parents=True, exist_ok=True)
-        line = json.dumps({"type": "session", "data": {"id": session, "cwd": cwd}})
+        header = {"id": session, "cwd": cwd}
+        if nested:
+            header = {"data": header}
+        line = json.dumps({"type": "session", **header})
         path = directory / "session.v4.jsonl"
         path.write_text(line + "\n", encoding="utf-8")
         (directory / "session.lock").write_text("", encoding="utf-8")
@@ -63,6 +66,11 @@ class DshTest(unittest.TestCase):
         self.assertEqual(row["project"], "/work/demo")
         self.assertEqual(row["files"], 1)
         self.assertGreater(row["size"], 0)
+
+    def test_list_reads_nested_header(self):
+        self.write_session("p1", "session-a", "/work/demo", nested=True)
+        body = dsh.list_sessions(self.config)
+        self.assertEqual(body["sessions"][0]["project"], "/work/demo")
 
     @unittest.skipUnless(shutil.which("zstd"), "需要 zstd")
     def test_list_reads_compressed_header(self):
