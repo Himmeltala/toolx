@@ -74,7 +74,9 @@ const theme = useTheme()
 const colors = computed(() => theme.current.value.colors)
 const dark = computed(() => theme.current.value.dark)
 
-const multi = computed(() => props.series.length > 0)
+// 多系列看有没有横轴类别，不能看 series 是否为空：费用口径下整段未计价时
+// series 会被过滤成空，但类别仍在，叠加的 token 折线与按横轴的提示都靠它。
+const multi = computed(() => props.categories.length > 0)
 
 // 横轴刻度：多系列时用给好的类别，单系列用每根柱子自己的短名。
 const labels = computed(() =>
